@@ -2,6 +2,14 @@
 
 AEGIS v0.5.1 was tested with synthetic alerts on Linux. The integration test ran the official CrowdSec v1.8.3 Linux release, the AEGIS binary and the [Vigil API at 9148923](https://github.com/Vigil-SOC/vigil/tree/9148923fbed6232ee4f02cf0266e8a356ac3431d). Vigil used a fresh PostgreSQL 16 database migrated with its own upgrade command, its application database role and Redis. The test used separate credentials for the submitting account, intended reader and unrelated user.
 
+## v0.7.0 monitoring checks
+
+The browser test moved a disposable queue while the service was running. Liveness returned 200, readiness returned 503 and the console displayed a storage warning. Restoring the unchanged file before another write restored readiness and cleared the warning. Unauthenticated probes returned 401. Separate tests verified stale scans, journal failures, detached audit logs and refusal to overwrite an externally replaced queue.
+
+The design follows the separate liveness and readiness checks in [Prometheus](https://github.com/prometheus/prometheus/blob/main/web/web.go) and [Kubernetes](https://github.com/kubernetes/kubernetes/blob/master/staging/src/k8s.io/apiserver/pkg/server/healthz/healthz.go). The checks use AEGIS state and require no extra service.
+
+The local alert lab and Vigil request schema check passed. The most recent full three-service test remains v0.5.2.
+
 ## v0.6.0 regression checks
 
 A local HTTP test held an inference request open while the scanner completed another pass. The test also verified priority ordering, manual-only routing and processing of a deferred alert. A separate test reopened the same queue and verified that the next reservation respected the original interval.

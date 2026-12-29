@@ -40,10 +40,12 @@ type Event struct {
 
 // Queue is the persistent event store backed by a JSON file.
 type Queue struct {
-	path   string
-	mu     sync.Mutex
-	events []Event
-	nextID uint
+	path        string
+	mu          sync.Mutex
+	events      []Event
+	nextID      uint
+	snapshot    os.FileInfo
+	writeFailed bool
 }
 
 // Open loads an existing snapshot or initializes an empty queue for a new path.
@@ -65,6 +67,7 @@ func Open(path string) (*Queue, error) {
 	if !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 || info.Sys().(*syscall.Stat_t).Uid != uint32(os.Geteuid()) {
 		return nil, fmt.Errorf("queue must be an owner-only regular file")
 	}
+	q.snapshot = info
 	data, err := io.ReadAll(f)
 	if err != nil {
 		return nil, err
@@ -86,7 +89,31 @@ func Open(path string) (*Queue, error) {
 	return q, nil
 }
 
-func (q *Queue) save() error {
+// unchanged checks the last snapshot before replacement. The writer lock
+// coordinates AEGIS processes, but external restores do not take that lock.
+func (q *Queue) unchanged() bool {
+	current, err := os.Lstat(q.path)
+	if q.snapshot == nil {
+		return os.IsNotExist(err)
+	}
+	return err == nil && os.SameFile(current, q.snapshot) &&
+		current.Size() == q.snapshot.Size() && current.ModTime().Equal(q.snapshot.ModTime()) &&
+		current.Mode().Perm()&0077 == 0 && current.Sys().(*syscall.Stat_t).Uid == uint32(os.Geteuid())
+}
+
+// Healthy reports snapshot drift or an unresolved write failure without writing a test event.
+func (q *Queue) Healthy() bool {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return !q.writeFailed && q.unchanged()
+}
+
+func (q *Queue) save() (err error) {
+	defer func() { q.writeFailed = err != nil }()
+	if !q.unchanged() {
+		return fmt.Errorf("queue snapshot changed externally, stop and inspect the queue")
+	}
+
 	dir := filepath.Dir(q.path)
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return err
@@ -101,14 +128,25 @@ func (q *Queue) save() error {
 	if err == nil {
 		err = f.Sync()
 	}
+	info, statErr := f.Stat()
 	closeErr := f.Close()
+	if statErr != nil {
+		return statErr
+	}
 	if err != nil {
 		return err
 	}
 	if closeErr != nil {
 		return closeErr
 	}
-	return os.Rename(f.Name(), q.path)
+	if !q.unchanged() {
+		return fmt.Errorf("queue changed during save")
+	}
+	if err := os.Rename(f.Name(), q.path); err != nil {
+		return err
+	}
+	q.snapshot = info
+	return nil
 }
 
 // Enqueue returns the persisted event including its assigned ID.

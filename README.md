@@ -461,6 +461,23 @@ The service holds an exclusive writer lock on a sibling `.lock` file. Read-only 
 
 Pause upstream notification delivery where practical, stop AEGIS, review the intended IDs, then restart and verify the receiver. Leave the lock file in place. Linux releases the lock when the writer exits. Marking a record reviewed does not delete its history or free disk space.
 
+## Service health
+
+The console distinguishes a responsive process from a working monitor. Check both endpoints on the console listener with a viewer account. The examples prompt for the password and leave it out of shell history.
+
+```bash
+curl -u viewer --max-time 5 --fail-with-body http://127.0.0.1:8088/-/healthy
+curl -u viewer --max-time 5 --fail-with-body http://127.0.0.1:8088/-/ready
+```
+
+| Check | Expected response | What to do if it fails |
+| --- | --- | --- |
+| `/-/healthy` | HTTP 200 and `ok` | Check the process, listener and credentials. |
+| `/-/ready` | HTTP 200 with `{"ready":true,"problems":[]}` | Read the HTTP 503 response and follow the [recovery guide](RECOMMENDATIONS.md#readiness-failures). |
+| Either endpoint without credentials | HTTP 401 | Use a local viewer credential. |
+
+Readiness requires a completed local scan within the longer of twice the scan interval or 30 seconds. It also checks for journal errors, unexpected queue or audit file changes and unresolved write failures. Empty journal reads and the journal entry limit remain separate coverage warnings. The check does not send test alerts, write files, call external providers or verify firewall enforcement.
+
 ## Service metrics
 
 Read the endpoint on a normal installation with the following command.

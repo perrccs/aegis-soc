@@ -11,6 +11,7 @@ import (
 )
 
 type Progress struct {
+	Health         Health    `json:"health"`
 	ManualOnly     bool      `json:"manual_only"`
 	Assessment     string    `json:"assessment,omitempty"`
 	Journal        string    `json:"journal"`
@@ -40,6 +41,7 @@ func (s *Scheduler) Activity() Progress {
 		p.Phase = p.Assessment
 	}
 	s.progressMu.RUnlock()
+	p.Health = s.Readiness(time.Now())
 	c := s.cfg
 	if !c.Journal {
 		p.Journal = "disabled"
@@ -86,6 +88,9 @@ func (s *Scheduler) Chat(ctx context.Context, id uint, question string, history 
 	}
 	defer s.modelMu.Unlock()
 	p := s.Activity()
+	if !s.q.Healthy() {
+		return "", errors.New("Queue unavailable. No request sent.")
+	}
 	if p.Disabled != "" {
 		return "", errors.New(p.Disabled)
 	}

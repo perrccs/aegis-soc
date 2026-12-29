@@ -374,6 +374,13 @@ small,
 #refresh:hover {
   background: #ffc352;
 }
+#health {
+  margin-top: 15px;
+  padding: 10px 12px;
+  color: var(--critical);
+  background: var(--critical-bg);
+  border-left: 3px solid currentColor;
+}
 #notice {
   margin-top: 15px;
   padding: 10px;

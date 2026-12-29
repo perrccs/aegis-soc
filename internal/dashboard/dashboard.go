@@ -30,6 +30,18 @@ func Mount(mux *http.ServeMux, addr net.Addr, q *queue.Queue, sched *scheduler.S
 	}
 	root, _ := fs.Sub(assets, "web")
 	ui := http.NewServeMux()
+	ui.HandleFunc("GET /-/healthy", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		io.WriteString(w, "ok\n")
+	})
+	ui.HandleFunc("GET /-/ready", func(w http.ResponseWriter, r *http.Request) {
+		result := sched.Readiness(time.Now())
+		w.Header().Set("Content-Type", "application/json")
+		if !result.Ready {
+			w.WriteHeader(http.StatusServiceUnavailable)
+		}
+		json.NewEncoder(w).Encode(result)
+	})
 	ui.HandleFunc("POST /api/events/{id}/vigil", vigil.handoff(q))
 	ui.Handle("GET /", http.FileServerFS(root))
 	ui.HandleFunc("GET /api/events", func(w http.ResponseWriter, r *http.Request) {

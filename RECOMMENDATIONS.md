@@ -84,12 +84,21 @@ curl -u viewer -fsS http://127.0.0.1:8088/metrics
 - **Load** — Add one component at a time. If sustained swapping or webhook latency rises, pause the latest addition and repeat the measurements.
 - **Alert volume** — Compare increases in `aegis_alerts_total` and `aegis_escalations_total` over the same interval. Investigate noisy scenarios upstream. Allowlisting a source leaves its disk cost unchanged.
 
+## Readiness failures
+
+Poll [service health](README.md#service-health) from a separate local monitor. Treat timeouts and HTTP 503 as reasons to investigate. Avoid automatic restarts on storage warnings. A restart with a missing queue can begin an empty history.
+
+- **Scan overdue** — Check the clock, process load, available storage and service logs. On startup allow the first scan to finish.
+- **SSH collection failed** — Check journal access under the service account and look for storage errors. Verify a known event against the actual journal.
+- **Queue or audit changed** — Keep CrowdSec enforcement running. Pause notification delivery if possible, stop AEGIS and preserve both the active and moved files. Check for log rotation, a restore, permission changes or another writer. Identify the authoritative snapshot and its matching audit history and credentials before restarting. Never clear the audit log to silence a warning.
+- **Write failed** — Check free space, ownership and filesystem errors. After repair, verify successful delivery and readiness. Reconcile missed events with CrowdSec. AEGIS cannot guarantee that the sender will retry.
+
 ## Protect the queue
 
 The service and each review command load the entire snapshot into memory. The list limit only controls output. Marking events reviewed does not reclaim space. There is no automatic expiration or deduplication. Repeated deliveries create separate records. A growing queue increases memory use and the cost of every write.
 
 1. Before maintenance, pause notification delivery and account for alerts the sender may need to replay. Stop AEGIS. Leave CrowdSec enforcement running.
-2. Copy the stopped queue to private backup storage. Verify the copy with `cmp` and keep it under the same access controls as the original. Messages can contain sensitive log data.
+2. Copy the stopped queue, its audit log and the associated private credentials to protected backup storage. Verify the copy with `cmp` and keep it under the same access controls as the original. Messages can contain sensitive log data.
 3. To start a new queue, set `queue_path` to a fresh filename and restart. Verify a test alert before resuming delivery. Archived pending events remain in the old file and IDs can repeat across files.
 4. To restore a snapshot, stop the service and point `queue_path` back to a verified copy. Preserve newer events separately. AEGIS does not merge snapshots.
 

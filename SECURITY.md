@@ -1,6 +1,6 @@
 # AEGIS security and migration
 
-These settings apply to v0.6.0 on Linux. CrowdSec and Vigil stay separate. Do not share your NVIDIA key with either service.
+These settings apply to v0.7.0 on Linux. CrowdSec and Vigil stay separate. Do not share your NVIDIA key with either service.
 
 ## First start and upgrades
 
@@ -50,6 +50,10 @@ The live client accepts only `https://integrate.api.nvidia.com/v1`, uses standar
 Stock CrowdSec can use a static header. Copy only the contents of the `webhook` file into a protected notification definition readable by CrowdSec. Use `Authorization: "Bearer YOUR_WEBHOOK_TOKEN"`. Keep this definition out of Git. Do not log headers at debug level. A working webhook can trigger paid assessments, so protect this token even when deliveries come from localhost.
 
 For senders capable of signing requests, set `"signed_webhook": true` in the AEGIS JSON configuration. This disables the bearer fallback. Send the Unix timestamp in seconds in `X-Aegis-Timestamp` and the lowercase hex HMAC-SHA256 in `X-Aegis-Signature`. The input is the timestamp in ASCII, a literal period, then the exact POST body bytes. Use the webhook file's text without its trailing newline as the HMAC key. Keep clocks synchronized. AEGIS accepts five minutes of skew and rejects repeated signatures in the running process. The replay cache clears on restart. Static CrowdSec headers alone cannot produce dynamic signatures.
+
+## Runtime storage checks
+
+The running service checks file identity, size, modification time, ownership and permissions before queue replacement and audit append. Keep both files outside automatic log rotation. Use [stopped backups and restores](RECOMMENDATIONS.md#protect-the-queue). These metadata checks can miss changes between checks or edits that preserve metadata. They cannot guarantee disk capacity, detect a missing prior snapshot at a fresh start or protect against a compromised service account.
 
 ## Isolation and audit
 

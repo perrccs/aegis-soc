@@ -609,6 +609,10 @@ function bindCase(e, serial) {
 }
 let polling = false;
 function renderActivity(a) {
+  const health = $("health");
+  health.hidden = a.health.ready;
+  health.textContent = a.health.problems.join(" ");
+
   const journal = {
     disabled: "SSH reader off",
     waiting: "SSH check pending",
@@ -650,6 +654,7 @@ async function pollActivity() {
         : null;
     const r = await fetch(
       "/api/activity" + (eventID == null ? "" : "?event=" + eventID),
+      { signal: AbortSignal.timeout(10000) },
     );
     if (!r.ok) throw Error();
     const previous = activity;
@@ -667,7 +672,9 @@ async function pollActivity() {
         a.event === state.e.id ||
         previous?.last_scan !== a.last_scan
       ) {
-        const res = await fetch("/api/events/" + state.e.id);
+        const res = await fetch("/api/events/" + state.e.id, {
+          signal: AbortSignal.timeout(10000),
+        });
         if (res.ok) {
           const latest = await res.json();
           if (state.serial === detailRequest) {
@@ -679,6 +686,9 @@ async function pollActivity() {
     }
   } catch {
     activity = null;
+    $("health").hidden = false;
+    $("health").textContent =
+      "Monitoring status unknown. Check the AEGIS service.";
     $("activity").textContent = "Scan status unavailable";
     if (activeCase?.serial === detailRequest) showBudget(activeCase.thread);
   } finally {

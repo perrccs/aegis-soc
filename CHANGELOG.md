@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.7.0
+
+- Added authenticated liveness and readiness endpoints and a dashboard warning for interrupted monitoring.
+- Queue writes now check for unexpected changes before replacing a snapshot. Audit writes refuse a detached or changed log.
+- Added a [recovery guide](RECOMMENDATIONS.md#readiness-failures). Stop AEGIS before restoring or rotating its files.
+
 ## v0.6.0
 
 - Local scans now continue during NVIDIA requests. The console reports the last local scan independently of pending assessments.
