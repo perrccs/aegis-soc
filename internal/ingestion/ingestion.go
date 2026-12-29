@@ -4,61 +4,91 @@ package ingestion
 import (
 	"context"
 	"encoding/json"
-	"log"
+	"errors"
+	"io"
 	"net/http"
+	"net/netip"
+	"strings"
+	"time"
 
+	"aegis-soc/internal/guard"
+	"aegis-soc/internal/policy"
 	"aegis-soc/internal/queue"
 	"aegis-soc/internal/scheduler"
-	"aegis-soc/internal/policy"
+	"aegis-soc/pkg/metrics"
 )
 
 // Server is the HTTP webhook receiver for CrowdSec alerts.
 type Server struct {
 	addr   string
-	queue  *queue.Queue
 	sched  *scheduler.Scheduler
 	pol    *policy.Engine
 	server *http.Server
 }
 
 // New creates an ingestion server.
-func New(addr string, q *queue.Queue, s *scheduler.Scheduler, p *policy.Engine) *Server {
-	return &Server{addr: addr, queue: q, sched: s, pol: p}
+func New(addr string, s *scheduler.Scheduler, p *policy.Engine) *Server {
+	return &Server{addr: addr, sched: s, pol: p}
 }
 
 // Start begins listening for CrowdSec webhook alerts.
-func (s *Server) Start(ctx context.Context) error {
+func (s *Server) Start(ctx context.Context, access *guard.Access) error {
 	mux := http.NewServeMux()
-	mux.HandleFunc("/webhooks/crowdsec", s.handleCrowdSec)
-	s.server = &http.Server{Addr: s.addr, Handler: mux}
+	mux.Handle("/webhooks/crowdsec", access.Webhook(http.HandlerFunc(s.handleCrowdSec)))
+	s.server = &http.Server{Addr: s.addr, Handler: mux, ReadTimeout: 10 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 30 * time.Second}
 
-	go func() {
-		if err := s.server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-			log.Printf("webhook server error: %v", err)
+	done := make(chan error, 1)
+	go func() { done <- s.server.ListenAndServe() }()
+	select {
+	case err := <-done:
+		if errors.Is(err, http.ErrServerClosed) {
+			return nil
 		}
-	}()
-
-	<-ctx.Done()
-	return s.server.Shutdown(context.Background())
-}
-
-// Stop shuts down the HTTP server.
-func (s *Server) Stop() error {
-	return s.server.Close()
+		return err
+	case <-ctx.Done():
+		shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		return s.server.Shutdown(shutdown)
+	}
 }
 
 // handleCrowdSec processes incoming CrowdSec decision webhooks.
 func (s *Server) handleCrowdSec(w http.ResponseWriter, r *http.Request) {
 	var alert struct {
-		Scenario   string `json:"scenario"`
-		SourceIP   string `json:"source_ip"`
-		Severity   string `json:"severity"`
-		Message    string `json:"message"`
-		Timestamp  string `json:"timestamp"`
+		Scenario  string `json:"scenario"`
+		SourceIP  string `json:"source_ip"`
+		Severity  string `json:"severity"`
+		Message   string `json:"message"`
+		Timestamp string `json:"timestamp"`
 	}
 
-	if err := json.NewDecoder(r.Body).Decode(&alert); err != nil {
-		http.Error(w, "invalid json", http.StatusBadRequest)
+	if r.Method != http.MethodPost {
+		w.Header().Set("Allow", "POST")
+		http.Error(w, "POST required", 405)
+		return
+	}
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 64<<10))
+	var tooLarge *http.MaxBytesError
+	if errors.As(err, &tooLarge) {
+		http.Error(w, "alert too large", 413)
+		return
+	}
+	if err != nil || json.Unmarshal(body, &alert) != nil {
+		http.Error(w, "invalid JSON", 400)
+		return
+	}
+	ip, err := netip.ParseAddr(alert.SourceIP)
+	alert.Scenario = strings.TrimSpace(alert.Scenario)
+	if err != nil || ip.Zone() != "" || alert.Scenario == "" {
+		http.Error(w, "invalid source_ip or scenario", 400)
+		return
+	}
+	alert.SourceIP = ip.Unmap().String()
+	alert.Severity = strings.ToLower(strings.TrimSpace(alert.Severity))
+	switch alert.Severity {
+	case "info", "low", "medium", "high", "critical":
+	default:
+		http.Error(w, "invalid severity", 400)
 		return
 	}
 
@@ -68,24 +98,22 @@ func (s *Server) handleCrowdSec(w http.ResponseWriter, r *http.Request) {
 		Severity: alert.Severity,
 		SrcIP:    alert.SourceIP,
 		Payload:  alert.Message,
-		Status:   "pending",
-		Level:    0, // deterministic level 0 by default
+		Status:   "recorded",
 	}
-
-// Deterministic level-0 response: check policy before escalating
-	level := 0
 	if s.pol.ShouldEscalate(event.SrcIP, event.Severity) {
-		level = 1
+		event.Level = 1
+		event.Status = "pending"
 	}
-	event.Level = level
-
-	if err := s.queue.Enqueue(event); err != nil {
-		http.Error(w, "enqueue failed", http.StatusInternalServerError)
+	event, err = s.sched.Enqueue(event)
+	if err != nil {
+		metrics.Inc("aegis_queue_errors_total")
+		http.Error(w, "enqueue failed", 500)
 		return
 	}
-
-	if level == 1 {
-		s.sched.Schedule(event)
+	metrics.Inc("aegis_alerts_total")
+	if event.Level == 1 {
+		metrics.Inc("aegis_escalations_total")
+		metrics.Inc("aegis_ai_" + event.Decision + "_total")
 	}
 
 	w.WriteHeader(http.StatusAccepted)

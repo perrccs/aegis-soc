@@ -3,35 +3,124 @@ package scheduler
 
 import (
 	"log"
+	"strings"
+	"sync"
+	"time"
 
+	"aegis-soc/internal/guard"
+	"aegis-soc/internal/nim"
 	"aegis-soc/internal/queue"
 	"aegis-soc/pkg/config"
+	"fmt"
 )
 
 // Scheduler decides when and how to investigate queued events.
 type Scheduler struct {
-	q    *queue.Queue
-	cfg  *config.Config
+	access     *guard.Access
+	modelMu    sync.Mutex
+	progressMu sync.RWMutex
+	progress   Progress
+	client     *nim.Client
+	q          *queue.Queue
+	cfg        *config.Config
 }
 
 // New creates a scheduler.
 func New(q *queue.Queue, cfg *config.Config) *Scheduler {
-	return &Scheduler{q: q, cfg: cfg}
+	return &Scheduler{q: q, cfg: cfg, client: nim.NewClient(cfg.NIMBaseURL, cfg.NIMAPIKey, cfg.NIMModel)}
 }
 
-// Schedule queues an event for investigation based on resource mode.
-func (s *Scheduler) Schedule(event queue.Event) {
-	switch s.cfg.ResourceMode {
-	case "critical", "offline":
-		log.Printf("resource mode %s: deferring investigation for event %d", s.cfg.ResourceMode, event.ID)
+// SetAccess installs the service credentials before the worker starts.
+func (s *Scheduler) SetAccess(a *guard.Access) { s.access = a }
+
+func (s *Scheduler) record(action string, id uint) error {
+	if s.access == nil {
+		return nil
+	}
+	return s.access.Record(fmt.Sprintf("%s %d", action, id))
+}
+func (s *Scheduler) sensitive(value string) bool {
+	return guard.Redact(value, s.cfg.NIMAPIKey) != value || (s.access != nil && s.access.ContainsSecret(value))
+}
+
+// Enqueue preserves manual review independently of AI eligibility.
+func (s *Scheduler) Enqueue(e queue.Event) (queue.Event, error) {
+	if s.sensitive(e.Type) {
+		e.Type = "[redacted]"
+	}
+	if s.sensitive(e.Payload) {
+		e.Payload = "[redacted]"
+	}
+	saved, err := s.q.EnqueueWith(e, s.evaluate)
+	if err == nil && saved.Decision == "would_activate" {
+		log.Printf("shadow: would investigate event %d (risk %d, reserved %d tokens)", saved.ID, saved.Risk, saved.Reserved)
+	}
+	if err == nil && saved.Decision == "flagged" {
+		log.Printf("local risk alert: event %d score %d", saved.ID, saved.Risk)
+	}
+	return saved, err
+}
+
+func (s *Scheduler) evaluate(e *queue.Event, history []queue.Event) {
+	if e.Level != 1 {
 		return
-	case "economy":
-		if event.Level > 1 {
-			log.Printf("economy mode: downgrading event %d to level 1", event.ID)
-			event.Level = 1
-		}
+	}
+	a := s.cfg.Activation
+	if !a.Enabled {
+		e.Decision = "disabled"
+		return
 	}
 
-	log.Printf("scheduling event %d (level %d, source %s)", event.ID, event.Level, event.Source)
-	// In production, this would push to a worker pool or Redis Streams
+	switch e.Severity {
+	case "medium":
+		e.Risk = 40
+	case "high":
+		e.Risk = 60
+	case "critical":
+		e.Risk = 90
+	default:
+		e.Decision = "below_threshold"
+		return
+	}
+	remaining := a.Daily
+	correlated, duplicate := false, false
+	today := e.CreatedAt.UTC().Truncate(24 * time.Hour)
+	for i := range history {
+		prev := &history[i]
+		if !prev.CreatedAt.Before(today) && prev.Reserved > 0 {
+			remaining -= min(remaining, prev.Reserved)
+		}
+		if prev.Level != 1 || prev.SrcIP != e.SrcIP {
+			continue
+		}
+		age := e.CreatedAt.Sub(prev.CreatedAt)
+		if age < 0 {
+			continue
+		}
+		if age < a.WindowDuration && !strings.EqualFold(prev.Type, e.Type) && (e.Severity == "critical" || e.Severity == "high" || prev.Severity == "high" || prev.Severity == "critical") {
+			correlated = true
+		}
+		// A new critical signal can break through an earlier noncritical cooldown.
+		if age < a.CooldownDuration && (prev.Decision == "would_activate" || prev.Decision == "flagged") && (e.Severity != "critical" || prev.Severity == "critical") {
+			duplicate = true
+		}
+	}
+	if correlated {
+		e.Risk = min(100, max(60, e.Risk)+20)
+	}
+	switch {
+	case e.Risk < a.Threshold:
+		e.Decision = "below_threshold"
+	case s.cfg.ResourceMode == "offline" || s.cfg.ResourceMode == "critical":
+		e.Decision = "deferred"
+	case duplicate:
+		e.Decision = "cooldown"
+	case !a.Shadow:
+		e.Decision = "flagged"
+	case remaining < s.cfg.TokenBudgetPerInc:
+		e.Decision = "budget_exhausted"
+	default:
+		e.Decision = "would_activate"
+		e.Reserved = s.cfg.TokenBudgetPerInc
+	}
 }

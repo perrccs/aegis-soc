@@ -1,0 +1,39 @@
+[Unit]
+Description=AEGIS SOC local alert monitor
+After=network.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+StateDirectory=aegis-soc
+StateDirectoryMode=0700
+WorkingDirectory=/var/lib/aegis-soc
+ExecStart=/usr/local/bin/aegis-soc --config /etc/aegis-soc/config.json
+Restart=on-failure
+RestartSec=10
+UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectKernelLogs=yes
+ProtectClock=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+LimitCORE=0
+# Optional, enable together for live inference.
+# LoadCredential=nim-key:/etc/aegis-soc/nim-key
+# Environment=NIM_API_KEY_FILE=%d/nim-key
+# Optional journal access grants visibility into other services too.
+# SupplementaryGroups=systemd-journal
+
+[Install]
+WantedBy=multi-user.target

@@ -3,21 +3,44 @@ package config
 
 import (
 	"encoding/json"
+	"fmt"
+	"net/netip"
 	"os"
+	"strings"
+	"time"
+
+	"aegis-soc/internal/guard"
 )
+
+type Activation struct {
+	RoutineLimit     int           `json:"daily_request_limit"`
+	Enabled          bool          `json:"enabled"`
+	Shadow           bool          `json:"shadow_mode"`
+	Threshold        int           `json:"minimum_risk_score"`
+	Window           string        `json:"correlation_window"`
+	Cooldown         string        `json:"duplicate_cooldown"`
+	Daily            int           `json:"daily_token_budget"`
+	WindowDuration   time.Duration `json:"-"`
+	CooldownDuration time.Duration `json:"-"`
+}
 
 // Config holds the full AEGIS SOC configuration.
 type Config struct {
-	ListenAddr          string   `json:"listen_addr"`
-	CrowdSecWebhookAddr string   `json:"crowdsec_webhook_addr"`
-	QueuePath           string   `json:"queue_path"`
-	NIMBaseURL          string   `json:"nim_base_url"`
-	NIMAPIKey           string   `json:"nim_api_key"`
-	NIMModel            string   `json:"nim_model"`
-	Allowlist           []string `json:"allowlist"`
-	MaxBanDuration      string   `json:"max_ban_duration"`
-	ResourceMode        string   `json:"resource_mode"`
-	TokenBudgetPerInc   int      `json:"token_budget_per_incident"`
+	SignedWebhook       bool          `json:"signed_webhook"`
+	Journal             bool          `json:"scan_ssh_journal"`
+	ScanInterval        string        `json:"scan_interval"`
+	ScanDuration        time.Duration `json:"-"`
+	Activation          Activation    `json:"ai_activation"`
+	ListenAddr          string        `json:"listen_addr"`
+	CrowdSecWebhookAddr string        `json:"crowdsec_webhook_addr"`
+	QueuePath           string        `json:"queue_path"`
+	NIMBaseURL          string        `json:"nim_base_url"`
+	NIMAPIKey           string        `json:"-"`
+	NIMModel            string        `json:"nim_model"`
+	Allowlist           []string      `json:"allowlist"`
+	MaxBanDuration      string        `json:"max_ban_duration"`
+	ResourceMode        string        `json:"resource_mode"`
+	TokenBudgetPerInc   int           `json:"token_budget_per_incident"`
 }
 
 func getEnv(key, def string) string {
@@ -27,15 +50,16 @@ func getEnv(key, def string) string {
 	return def
 }
 
-// Load reads configuration from path, falling back to environment variables.
+// Load reads configuration from path, applying NIM environment overrides last.
 func Load(path string) (*Config, error) {
 	cfg := &Config{
-		ListenAddr:          ":8080",
-		CrowdSecWebhookAddr: ":9001",
+		Journal: true, NIMBaseURL: "https://integrate.api.nvidia.com/v1",
+		ScanInterval:        "15m",
+		Activation:          Activation{RoutineLimit: 6, Enabled: true, Shadow: false, Threshold: 80, Window: "10m", Cooldown: "1h", Daily: 20000},
+		ListenAddr:          "127.0.0.1:8080",
+		CrowdSecWebhookAddr: "127.0.0.1:9001",
 		QueuePath:           "data/events.json",
-		NIMBaseURL:          getEnv("NIM_BASE_URL", ""),
-		NIMAPIKey:           getEnv("NIM_API_KEY", ""),
-		NIMModel:            getEnv("NIM_MODEL", "nvidia/nemotron-3.5-super-vl-120b-a12b"),
+		NIMModel:            "nvidia/nemotron-3.5-super-vl-120b-a12b",
 		MaxBanDuration:      "24h",
 		ResourceMode:        "normal",
 		TokenBudgetPerInc:   5000,
@@ -46,10 +70,66 @@ func Load(path string) (*Config, error) {
 		if err != nil {
 			return nil, err
 		}
+		var legacy struct {
+			Key string `json:"nim_api_key"`
+		}
+		if err := json.Unmarshal(data, &legacy); err != nil {
+			return nil, fmt.Errorf("invalid JSON config")
+		}
+		if legacy.Key != "" {
+			return nil, fmt.Errorf("remove nim_api_key from JSON and use NIM_API_KEY_FILE or NIM_API_KEY")
+		}
 		if err := json.Unmarshal(data, cfg); err != nil {
 			return nil, err
 		}
 	}
 
+	a := &cfg.Activation
+	if a.RoutineLimit < 0 {
+		return nil, fmt.Errorf("daily_request_limit cannot be negative")
+	}
+	if a.Threshold < 1 || a.Threshold > 100 || a.Daily < 0 || cfg.TokenBudgetPerInc <= 0 {
+		return nil, fmt.Errorf("risk score must be 1–100, daily budget nonnegative and incident budget positive")
+	}
+	var err error
+	cfg.ScanDuration, err = time.ParseDuration(cfg.ScanInterval)
+	if err != nil || cfg.ScanDuration < time.Second {
+		return nil, fmt.Errorf("scan_interval must be at least 1s")
+	}
+	a.WindowDuration, err = time.ParseDuration(a.Window)
+	if err != nil || a.WindowDuration <= 0 {
+		return nil, fmt.Errorf("invalid correlation_window")
+	}
+	a.CooldownDuration, err = time.ParseDuration(a.Cooldown)
+	if err != nil || a.CooldownDuration <= 0 {
+		return nil, fmt.Errorf("invalid duplicate_cooldown")
+	}
+	for _, addr := range []string{cfg.ListenAddr, cfg.CrowdSecWebhookAddr} {
+		ap, err := netip.ParseAddrPort(addr)
+		if err != nil || !ap.Addr().IsLoopback() {
+			return nil, fmt.Errorf("listeners must use a numeric loopback IP and port")
+		}
+	}
+	cfg.NIMAPIKey = os.Getenv("NIM_API_KEY")
+	if path := os.Getenv("NIM_API_KEY_FILE"); path != "" {
+		if cfg.NIMAPIKey != "" {
+			return nil, fmt.Errorf("choose only one NIM key source")
+		}
+		cfg.NIMAPIKey, err = guard.ReadSecret(path)
+		if err != nil {
+			return nil, fmt.Errorf("cannot load NIM key file: %w", err)
+		}
+	}
+	cfg.NIMModel = getEnv("NIM_MODEL", cfg.NIMModel)
+	cfg.NIMBaseURL = strings.TrimRight(getEnv("NIM_BASE_URL", cfg.NIMBaseURL), "/")
+	if cfg.NIMBaseURL != "https://integrate.api.nvidia.com/v1" {
+		return nil, fmt.Errorf("only the official NVIDIA integration endpoint is permitted")
+	}
+	if guard.Redact(cfg.NIMModel, cfg.NIMAPIKey) != cfg.NIMModel {
+		return nil, fmt.Errorf("invalid model name")
+	}
+	if cfg.NIMAPIKey != "" && cfg.Activation.Enabled && !cfg.Activation.Shadow && cfg.TokenBudgetPerInc < 1024 {
+		return nil, fmt.Errorf("live NIM requires at least 1024 reserved tokens per incident")
+	}
 	return cfg, nil
 }

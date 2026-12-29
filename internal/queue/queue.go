@@ -3,6 +3,7 @@ package queue
 
 import (
 	"encoding/json"
+	"fmt"
 	"log"
 	"os"
 	"path/filepath"
@@ -13,6 +14,14 @@ import (
 
 // Event represents a normalized security event.
 type Event struct {
+	ChatDay         string         `json:"chat_day,omitempty"`
+	RoutineRequests int            `json:"routine_requests,omitempty"`
+	JournalCursor   string         `json:"journal_cursor,omitempty"`
+	Investigation   *Investigation `json:"investigation,omitempty"`
+	Risk            int            `json:"risk_score,omitempty"`
+	Decision        string         `json:"ai_decision,omitempty"`
+	Reserved        int            `json:"shadow_tokens,omitempty"`
+
 	ID        uint      `json:"id"`
 	Source    string    `json:"source"`
 	Type      string    `json:"type"`
@@ -61,26 +70,54 @@ func (q *Queue) load() error {
 
 func (q *Queue) save() error {
 	dir := filepath.Dir(q.path)
-	if err := os.MkdirAll(dir, 0755); err != nil {
+	if err := os.MkdirAll(dir, 0700); err != nil {
 		return err
 	}
-	data, err := json.MarshalIndent(q.events, "", "  ")
+	// Replace the previous snapshot only after the new one is complete.
+	f, err := os.CreateTemp(dir, ".events-*")
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(q.path, data, 0644)
+	defer os.Remove(f.Name())
+	err = json.NewEncoder(f).Encode(q.events)
+	if err == nil {
+		err = f.Sync()
+	}
+	closeErr := f.Close()
+	if err != nil {
+		return err
+	}
+	if closeErr != nil {
+		return closeErr
+	}
+	return os.Rename(f.Name(), q.path)
 }
 
-// Enqueue inserts a new event into the queue.
-func (q *Queue) Enqueue(e Event) error {
+// Enqueue returns the persisted event including its assigned ID.
+func (q *Queue) Enqueue(e Event) (Event, error) {
+	return q.EnqueueWith(e, nil)
+}
+
+// EnqueueWith evaluates and persists under one lock. The callback must
+// treat history as read-only and must not retain it or call queue methods.
+func (q *Queue) EnqueueWith(e Event, evaluate func(*Event, []Event)) (Event, error) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	e.ID = q.nextID
-	q.nextID++
 	e.CreatedAt = time.Now()
-	e.UpdatedAt = time.Now()
+	e.UpdatedAt = e.CreatedAt
+	if evaluate != nil {
+		evaluate(&e, q.events)
+	}
 	q.events = append(q.events, e)
-	return q.save()
+	if err := q.save(); err != nil {
+		i := len(q.events) - 1
+		q.events[i] = Event{}
+		q.events = q.events[:i]
+		return Event{}, err
+	}
+	q.nextID++
+	return e, nil
 }
 
 // Pending returns events awaiting investigation.
@@ -111,15 +148,50 @@ func (q *Queue) UpdateStatus(id uint, status string) error {
 	defer q.mu.Unlock()
 	for i := range q.events {
 		if q.events[i].ID == id {
+			if status == "reviewed" && q.events[i].Status != "pending" {
+				return fmt.Errorf("event %d is %s, only pending events can be reviewed", id, q.events[i].Status)
+			}
+			old := q.events[i]
 			q.events[i].Status = status
 			q.events[i].UpdatedAt = time.Now()
-			return q.save()
+			if err := q.save(); err != nil {
+				q.events[i] = old
+				return err
+			}
+			return nil
 		}
 	}
-	return nil
+	return fmt.Errorf("event %d not found", id)
 }
 
 // Close is a no-op for the JSON queue.
 func (q *Queue) Close() error {
 	return nil
+}
+
+// RecentPending avoids copying the entire queue for each periodic scan.
+func (q *Queue) RecentPending(since time.Time) []Event {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	var result []Event
+	for i := range q.events {
+		e := &q.events[i]
+		if e.Status == "pending" && e.Level == 1 && !e.CreatedAt.Before(since) {
+			result = append(result, *e)
+		}
+	}
+	return result
+}
+
+// Latest returns a bounded snapshot in reverse insertion order and the
+// total queue size. Investigation records are immutable once published.
+func (q *Queue) Latest(limit int) ([]Event, int) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	n := len(q.events)
+	result := make([]Event, min(n, limit))
+	for i := range result {
+		result[i] = q.events[n-1-i]
+	}
+	return result, n
 }

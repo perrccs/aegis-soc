@@ -7,7 +7,6 @@ services:
       dockerfile: docker/Dockerfile
     restart: always
     environment:
-      - NIM_API_KEY=${NIM_API_KEY}
       - NIM_BASE_URL=https://integrate.api.nvidia.com/v1
       - NIM_MODEL=nvidia/nemotron-3.5-super-vl-120b-a12b
     volumes:

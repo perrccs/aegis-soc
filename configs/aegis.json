@@ -1,12 +1,22 @@
 {
-  "listen_addr": ":8080",
-  "crowdsec_webhook_addr": ":9001",
+  "listen_addr": "127.0.0.1:8080",
+  "crowdsec_webhook_addr": "127.0.0.1:9001",
   "queue_path": "data/events.json",
   "nim_base_url": "https://integrate.api.nvidia.com/v1",
-  "nim_api_key": "",
   "nim_model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
   "allowlist": ["127.0.0.1", "192.0.2.10"],
   "max_ban_duration": "24h",
   "resource_mode": "normal",
+  "scan_interval": "15m",
+  "scan_ssh_journal": true,
+  "ai_activation": {
+    "enabled": true,
+    "shadow_mode": false,
+    "minimum_risk_score": 80,
+    "correlation_window": "10m",
+    "duplicate_cooldown": "1h",
+    "daily_request_limit": 6,
+    "daily_token_budget": 20000
+  },
   "token_budget_per_incident": 5000
 }
