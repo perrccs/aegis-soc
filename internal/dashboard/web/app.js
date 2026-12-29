@@ -238,9 +238,10 @@ async function details(list, id) {
  <div id="progress"></div>
  <dl><dt>Received</dt><dd>${utc(e.created_at)} UTC</dd><dt>Source</dt><dd>${esc(e.source)}</dd><dt>Risk score</dt><dd>${esc(e.risk_score) || "—"}</dd><dt>Decision</dt><dd>${label(e.ai_decision)}</dd><dt>Review status</dt><dd>${esc(e.status)}</dd></dl>
  <h3>Source evidence</h3><p class="evidence">${esc(e.payload) || "No message attached."}</p>
- <div id="assessment"></div>
+ <div id="assessment"></div><div id="vigil" role="status"></div>
  <h3>Timeline · ${list.length} matching</h3><p class="muted">Current selection, newest first · UTC</p><div id="timeline"></div></div>`;
     bindCase(e, serial);
+    bindVigil(e);
     const timeline = $("timeline");
     let offset = 0;
     function more() {
@@ -562,7 +563,7 @@ function bindCase(e, serial) {
     if (thread.busy || $("send").disabled) return;
     const question = thread.draft.trim();
     if (
-      /(?:nvapi-|sk-|gh[pousr]_|github_pat_)[a-z0-9_.=-]{8,}|(?:bearer|basic)\s+[a-z0-9+/_=.:-]{8,}/i.test(
+      /(?:vgl_api_|nvapi-|sk-|gh[pousr]_|github_pat_)[a-z0-9_.=-]{8,}|(?:bearer|basic)\s+[a-z0-9+/_=.:-]{8,}/i.test(
         question,
       )
     ) {
@@ -651,3 +652,47 @@ async function pollActivity() {
 }
 pollActivity();
 setInterval(pollActivity, 4000);
+
+function bindVigil(e) {
+  const panel = $("vigil");
+  if (e.vigil_case) {
+    panel.textContent = "Vigil case · " + e.vigil_case;
+    return;
+  }
+  if (e.vigil_state === "reserved") {
+    panel.textContent =
+      "Vigil submission pending or unconfirmed. Check Vigil before taking further action.";
+    return;
+  }
+  if (!e.can_send_vigil) return;
+  const button = document.createElement("button");
+  button.textContent = "Create restricted Vigil case";
+  button.id = "sendVigil";
+  panel.append(button);
+  button.onclick = async () => {
+    if (
+      !window.confirm(
+        "Send alert #" +
+          e.id +
+          ", receipt time, risk score and priority to Vigil for the configured reader? Evidence and chats stay here.",
+      )
+    )
+      return;
+    button.disabled = true;
+    button.textContent = "Opening case…";
+    try {
+      const r = await fetch("/api/events/" + e.id + "/vigil", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Aegis-Vigil": "1" },
+        body: JSON.stringify({ confirm: true, created_at: e.created_at }),
+      });
+      if (!r.ok) {
+        panel.textContent = await r.text();
+        return;
+      }
+      panel.textContent = "Vigil case · " + (await r.json()).case_id;
+    } catch {
+      panel.textContent = "Connection lost. Check Vigil and reopen the alert.";
+    }
+  };
+}

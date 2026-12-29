@@ -125,6 +125,9 @@ func Load(path string) (*Config, error) {
 	if cfg.NIMBaseURL != "https://integrate.api.nvidia.com/v1" {
 		return nil, fmt.Errorf("only the official NVIDIA integration endpoint is permitted")
 	}
+	if strings.Contains(cfg.NIMAPIKey, "vgl_api_") {
+		return nil, fmt.Errorf("Vigil credentials cannot be used for NVIDIA")
+	}
 	if guard.Redact(cfg.NIMModel, cfg.NIMAPIKey) != cfg.NIMModel {
 		return nil, fmt.Errorf("invalid model name")
 	}

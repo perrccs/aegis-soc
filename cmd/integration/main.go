@@ -73,7 +73,11 @@ func main() {
 	sched.SetAccess(access)
 	mux := http.NewServeMux()
 	mux.Handle("GET /metrics", metrics.Handler())
-	if dashboard.Mount(mux, listener.Addr(), q, sched) {
+	vigil, err := dashboard.VigilFromEnv(access.Record)
+	if err != nil {
+		log.Fatal(err)
+	}
+	if dashboard.Mount(mux, listener.Addr(), q, sched, vigil) {
 		log.Printf("Local dashboard http://%s/", listener.Addr())
 	}
 	server := &http.Server{Handler: access.Console(mux), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 40 * time.Second, IdleTimeout: 30 * time.Second}

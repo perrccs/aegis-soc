@@ -15,12 +15,12 @@ import (
 func TestConsole(t *testing.T) {
 	q := queue.NewJSON(filepath.Join(t.TempDir(), "events.json"))
 	for _, ip := range []string{"0.0.0.0", "::", "192.0.2.1"} {
-		if Mount(http.NewServeMux(), &net.TCPAddr{IP: net.ParseIP(ip), Port: 8080}, q, nil) {
+		if Mount(http.NewServeMux(), &net.TCPAddr{IP: net.ParseIP(ip), Port: 8080}, q, nil, nil) {
 			t.Fatalf("mounted on %s", ip)
 		}
 	}
 	mux := http.NewServeMux()
-	if !Mount(mux, &net.TCPAddr{IP: net.ParseIP("127.0.0.1"), Port: 8080}, q, nil) {
+	if !Mount(mux, &net.TCPAddr{IP: net.ParseIP("127.0.0.1"), Port: 8080}, q, nil, nil) {
 		t.Fatal("loopback disabled")
 	}
 	get := func(path string) *httptest.ResponseRecorder {

@@ -14,6 +14,8 @@ import (
 
 // Event represents a normalized security event.
 type Event struct {
+	VigilState      string         `json:"vigil_state,omitempty"`
+	VigilCase       string         `json:"vigil_case,omitempty"`
 	ChatDay         string         `json:"chat_day,omitempty"`
 	RoutineRequests int            `json:"routine_requests,omitempty"`
 	JournalCursor   string         `json:"journal_cursor,omitempty"`

@@ -1,6 +1,6 @@
 # AEGIS SOC
 
-> **Upgrading to v0.4.0?** [Read the security setup](SECURITY.md) before restarting. The dashboard, metrics and webhook require separate credentials. Remove keys from JSON and use a private NVIDIA key file.
+> **Upgrading to v0.5.0?** [Read the security setup](SECURITY.md) before restarting. The dashboard, metrics and webhook require separate credentials. Remove keys from JSON and use a private NVIDIA key file.
 
 **A single-host security monitor that can spend a quiet day without making a single model request.**
 
@@ -11,11 +11,11 @@ AEGIS runs as one Go process. It receives CrowdSec alerts over HTTP, checks the 
 [Open the dashboard](#security-console) · [Try the lab](#run-locally) · [Follow an incident](#six-logins-in-four-minutes) · [Connect CrowdSec](#connect-crowdsec) · [Control AI spending](#when-nvidia-gets-a-request) · [Troubleshoot](#when-something-looks-wrong)
 
 > [!IMPORTANT]
-> **Development status** — The webhook, SSH journal reader, local scoring, CLI and optional NIM worker are implemented. CrowdSec runs separately. Vigil case creation is planned. AEGIS does not execute model output or enforce firewall decisions.
+> **Development status** — The webhook, SSH journal reader, local scoring, CLI and optional NIM worker are implemented. CrowdSec runs separately. Operators can optionally [open a restricted Vigil case](#send-an-alert-to-vigil). The VM tests used simulated providers. Verify delivery on your own stack before relying on it. AEGIS does not execute model output or enforce firewall decisions.
 
 ## Security Console
 
-**AEGIS v0.4.0** includes a color theme selector beside the search field. Choose **System** to follow your device, or **Light** or **Dark** to override it. The preference stays in this browser when local storage is available. On small screens, tap the half-filled circle. Run `./aegis-soc --version` to check your build.
+**AEGIS v0.5.0** includes a color theme selector beside the search field. Choose **System** to follow your device, or **Light** or **Dark** to override it. The preference stays in this browser when local storage is available. On small screens, tap the half-filled circle. Run `./aegis-soc --version` to check your build.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/alerts-dark.png">
@@ -42,7 +42,7 @@ The console refreshes every 30 seconds while visible with the detail panel close
 
 **Local sign-in.** The service creates owner-only passwords at first startup. Sign in as `viewer` to inspect alerts or `operator` to chat. Read the corresponding file in `data/events.json.access/` privately. Metrics also require authentication. Keep the console off public proxies. See [credential roles and rotation](SECURITY.md).
 
-The Go binary embeds all console assets. No JavaScript build step, remote fonts, external analytics or separate dashboard service are required. The UI draws on [CrowdSec’s Alerts Explorer](https://docs.crowdsec.net/) and [Vigil’s findings workflow](https://github.com/Vigil-SOC/vigil). It reads the AEGIS queue directly. There is no live Vigil connection.
+The Go binary embeds all console assets. No JavaScript build step, remote fonts, external analytics or separate dashboard service are required. The UI draws on [CrowdSec’s Alerts Explorer](https://docs.crowdsec.net/) and [Vigil’s findings workflow](https://github.com/Vigil-SOC/vigil). It reads the AEGIS queue directly. Vigil is optional and receives data only after operator confirmation.
 
 ## Ask AEGIS about an alert
 
@@ -83,7 +83,7 @@ The long-term design connects two upstream projects through a small decision lay
 | --- | --- | --- |
 | [CrowdSec](https://github.com/crowdsecurity/crowdsec) | Detect behavior in logs and HTTP traffic. Its remediation components enforce decisions. | Configure its HTTP notification plugin to deliver one normalized alert at a time. |
 | **AEGIS** | Score alerts, look for related events, maintain a review queue and decide whether a model request is worth making. | This repository builds and runs the service. |
-| [Vigil](https://github.com/Vigil-SOC/vigil) | Organize findings, cases, investigations and approvals. | A future adapter could open a case for a human reviewer. No case data goes to Vigil today. |
+| [Vigil](https://github.com/Vigil-SOC/vigil) | Organize findings, cases, investigations and approvals. | A confirmed dashboard action opens a restricted case for one configured human reader. |
 
 ```mermaid
 flowchart TD
@@ -101,16 +101,31 @@ flowchart TD
     G -->|Yes, with key| N[NVIDIA NIM]
     G -->|No| R
     N -->|Advisory report| Q
-    R -. Future case handoff .-> F[Vigil]
+    R -. Operator confirms .-> F[Vigil]
 ```
 
 The independent CrowdSec path matters during maintenance. If you stop AEGIS to review an event, CrowdSec can continue its own detection and enforcement. Whether missed notifications get delivered again depends on the sender.
 
-### Where Vigil would connect
+### Send an alert to Vigil
 
-At the [Vigil revision inspected for this guide](https://github.com/Vigil-SOC/vigil/blob/9148923fbed6232ee4f02cf0266e8a356ac3431d/core/api/v1/cases_router.py), the authenticated `POST /api/v1/cases` route accepts a title, a list of finding IDs and optional case details. That makes it a candidate for an explicit handoff after review.
+Start without Vigil. Follow [first start and upgrades](SECURITY.md#first-start-and-upgrades), confirm the dashboard receives a test alert and check that your SSH journal is readable. AEGIS has no built-in firewall enforcement. Keep CrowdSec and its remediation component running independently if you rely on blocking.
 
-A useful first adapter would store the Vigil case ID beside the AEGIS event, preserve access restrictions and avoid duplicate cases on retries. AEGIS event IDs are local integers. They cannot be substituted for Vigil finding IDs. The two systems need a deliberate mapping before that connection is ready.
+To add case creation, use a separate, trusted Vigil installation with restricted cases enabled. Demo mode refuses them. Verify your release against the [Vigil API used here](https://github.com/Vigil-SOC/vigil/blob/9148923fbed6232ee4f02cf0266e8a356ac3431d/core/api/v1/cases_router.py). Use a dedicated API token with `cases.read` and `cases.write`. Obtain the intended human reader’s **principal ID** from Vigil. The token owner may lose access after creation if they are outside the reader list.
+
+Save the token outside the repository in a file owned by the AEGIS process user with mode `0600`. Stop the previous AEGIS process and set all three variables in its launch environment. Replace the example origin and reader before starting.
+
+```bash
+export AEGIS_VIGIL_URL=https://vigil.example.org
+export AEGIS_VIGIL_TOKEN_FILE="$HOME/.config/aegis/vigil.token"
+export AEGIS_VIGIL_READER=person-id-from-vigil
+./scripts/run.sh
+```
+
+Sign in as **operator**, open a pending test alert and select **Create restricted Vigil case**. Cancel once to check that no case appears. Then confirm and verify the displayed case ID in Vigil as the intended reader. Verify that an unrelated account cannot see it. A viewer cannot submit cases.
+
+AEGIS sends a single `POST /api/v1/cases` with the local alert number, UTC receipt time, risk score, priority, the reader ID and fixed case text. The finding list is empty because AEGIS IDs belong to a different database. IP addresses, raw messages, chat history and NVIDIA reports stay out of the request. This action uses no NVIDIA tokens. AEGIS stores the returned case ID locally. Further status and comment changes do not sync.
+
+If the result is **unconfirmed**, search Vigil for the alert number and UTC time and check its readers. Timeouts, redirects, unexpected responses and crashes can leave a reservation in the queue. AEGIS blocks resubmission across restarts. There is no automatic reconciliation. If no case exists after verification, create one manually in Vigil. For an explicit rejection, correct the configuration and reopen the alert. AEGIS never retries as a public case.
 
 ## Run locally
 
@@ -565,6 +580,6 @@ go vet ./...
 - **Better evidence for humans** — Link all contributing event IDs to a scan finding so a reviewer can reconstruct a sequence without searching neighboring rows.
 - **Bounded storage** — Add retention rules that preserve unresolved cases and active reservation history. Test upgrades and rollback against existing JSON queues.
 - **A verified CrowdSec profile** — Exercise the notification template against an installed engine with IP and non-IP scenarios, grouped deliveries and sender retries.
-- **An explicit Vigil handoff** — Give an operator a way to create a restricted case, record the returned ID and safely repeat a failed handoff.
+- **Vigil reconciliation** — Let an operator verify and link a remote case after an interrupted submission.
 
 Until those pieces ship, the quickest way to understand AEGIS is the four-alert lab. Change one scenario name back to the original, repeat the exercise with a fresh queue and watch what happens to the third row.

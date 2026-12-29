@@ -72,3 +72,11 @@ func TestCredentialIsolation(t *testing.T) {
 		}
 	}
 }
+
+func TestRejectVigilTokenForNIM(t *testing.T) {
+	t.Setenv("NIM_API_KEY_FILE", "")
+	t.Setenv("NIM_API_KEY", "vgl_api_synthetic_test_only")
+	if _, err := Load("../../configs/aegis.json"); err == nil {
+		t.Fatal("accepted Vigil token for NVIDIA")
+	}
+}

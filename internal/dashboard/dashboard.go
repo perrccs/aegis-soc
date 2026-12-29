@@ -23,13 +23,14 @@ var assets embed.FS
 const limit = 5000
 
 // Mount keeps the console off wildcard and non-loopback metrics listeners.
-func Mount(mux *http.ServeMux, addr net.Addr, q *queue.Queue, sched *scheduler.Scheduler) bool {
+func Mount(mux *http.ServeMux, addr net.Addr, q *queue.Queue, sched *scheduler.Scheduler, vigil *Vigil) bool {
 	tcp, ok := addr.(*net.TCPAddr)
 	if !ok || !tcp.IP.IsLoopback() {
 		return false
 	}
 	root, _ := fs.Sub(assets, "web")
 	ui := http.NewServeMux()
+	ui.HandleFunc("POST /api/events/{id}/vigil", vigil.handoff(q))
 	ui.Handle("GET /", http.FileServerFS(root))
 	ui.HandleFunc("GET /api/events", func(w http.ResponseWriter, r *http.Request) {
 		events, total := q.Latest(limit)
@@ -60,7 +61,10 @@ func Mount(mux *http.ServeMux, addr net.Addr, q *queue.Queue, sched *scheduler.S
 		}
 		e.JournalCursor = ""
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(e)
+		json.NewEncoder(w).Encode(struct {
+			queue.Event
+			CanSend bool `json:"can_send_vigil"`
+		}{e, vigil != nil && r.Header.Get("X-Aegis-Role") == "operator" && e.Status == "pending" && e.VigilState == ""})
 	})
 	ui.HandleFunc("GET /api/activity", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")

@@ -14,7 +14,7 @@ import (
 	"syscall"
 )
 
-var token = regexp.MustCompile(`(?i)(?:nvapi-|sk-|gh[pousr]_|github_pat_)[a-z0-9_.=-]{8,}|(?:bearer|basic)[ \t]+[a-z0-9+/_=.:-]{8,}`)
+var token = regexp.MustCompile(`(?i)(?:vgl_api_|nvapi-|sk-|gh[pousr]_|github_pat_)[a-z0-9_.=-]{8,}|(?:bearer|basic)[ \t]+[a-z0-9+/_=.:-]{8,}`)
 
 // Redact exact configured secrets and common token formats in untrusted text.
 func Redact(s string, secrets ...string) string {

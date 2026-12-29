@@ -49,7 +49,7 @@ func TestChatSafetyAndBudget(t *testing.T) {
 		}
 	}
 	mux := http.NewServeMux()
-	Mount(mux, &net.TCPAddr{IP: net.ParseIP("127.0.0.1"), Port: 8080}, q, scheduler.New(q, c))
+	Mount(mux, &net.TCPAddr{IP: net.ParseIP("127.0.0.1"), Port: 8080}, q, scheduler.New(q, c), nil)
 	const origin = "http://127.0.0.1:8080"
 	id := "0"
 	post := func(site string) *httptest.ResponseRecorder {
