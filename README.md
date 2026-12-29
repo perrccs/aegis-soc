@@ -43,6 +43,26 @@ aegis_escalations_total 1
 
 Check `data/events.json` in the repository for a level 1 event with status `pending`. Repeat with `"severity":"low"` and only the alert count should increase. Press Ctrl+C in the first terminal to stop. Events persist across restarts. Counters reset.
 
+## Review alerts locally
+
+Run these commands from the repository root. The first two work while the service is running. Replace `0` with an ID from your list.
+
+```bash
+./scripts/run.sh pending 10
+./scripts/run.sh show 0
+```
+
+`pending` lists the oldest alerts first and omits message bodies. The default is 20 rows, with a maximum of 1,000. `show` prints the full event as JSON, including potentially sensitive log data.
+
+After investigating, stop the service during a maintenance window, mark the event reviewed and restart.
+
+```bash
+./scripts/run.sh review 0
+./scripts/run.sh
+```
+
+Only pending events can be marked reviewed. This preserves the event and updates its status and timestamp without taking any firewall action. If you use a custom config, pass it before each command, for example `./scripts/run.sh --config /path/to/config.json pending`. IDs are local to each queue file.
+
 ## Connect CrowdSec
 
 Configure the HTTP notification template to POST one JSON object per request to the webhook above. Map the source IP to a plain address string and supply a severity from the table. The receiver accepts up to 64 KiB and expects a nonempty `scenario`, a valid `source_ip` and a `severity`. The `message` field is optional. Batched arrays and nested source objects require conversion before delivery.

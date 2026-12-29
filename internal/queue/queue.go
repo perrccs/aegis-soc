@@ -3,6 +3,7 @@ package queue
 
 import (
 	"encoding/json"
+	"fmt"
 	"log"
 	"os"
 	"path/filepath"
@@ -130,6 +131,9 @@ func (q *Queue) UpdateStatus(id uint, status string) error {
 	defer q.mu.Unlock()
 	for i := range q.events {
 		if q.events[i].ID == id {
+			if status == "reviewed" && q.events[i].Status != "pending" {
+				return fmt.Errorf("event %d is %s, only pending events can be reviewed", id, q.events[i].Status)
+			}
 			old := q.events[i]
 			q.events[i].Status = status
 			q.events[i].UpdatedAt = time.Now()
@@ -140,7 +144,7 @@ func (q *Queue) UpdateStatus(id uint, status string) error {
 			return nil
 		}
 	}
-	return nil
+	return fmt.Errorf("event %d not found", id)
 }
 
 // Close is a no-op for the JSON queue.
