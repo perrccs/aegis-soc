@@ -6,19 +6,21 @@ import (
 	"strings"
 	"time"
 
+	"aegis-soc/internal/nim"
 	"aegis-soc/internal/queue"
 	"aegis-soc/pkg/config"
 )
 
 // Scheduler decides when and how to investigate queued events.
 type Scheduler struct {
-	q   *queue.Queue
-	cfg *config.Config
+	client *nim.Client
+	q      *queue.Queue
+	cfg    *config.Config
 }
 
 // New creates a scheduler.
 func New(q *queue.Queue, cfg *config.Config) *Scheduler {
-	return &Scheduler{q: q, cfg: cfg}
+	return &Scheduler{q: q, cfg: cfg, client: nim.NewClient(cfg.NIMBaseURL, cfg.NIMAPIKey, cfg.NIMModel)}
 }
 
 // Enqueue preserves manual review independently of AI eligibility.

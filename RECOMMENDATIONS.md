@@ -27,13 +27,29 @@ Edit the local file, then restart with `./scripts/run.sh`. Git ignores this file
 | `queue_path` | Use a private local directory and one writer per file. Leave the adjacent `.lock` file in place. Linux releases the lock when the writer exits. Avoid shared storage. |
 | `resource_mode` | Leave `normal` for the initial test. In `critical` and `offline` the scheduler records deferral for qualifying alerts. Events still accumulate. The current level 1 path behaves the same in `economy` and `normal`. |
 
-Leave credentials unset during ingestion tests. Nonempty `NIM_API_KEY`, `NIM_MODEL` and `NIM_BASE_URL` environment values override JSON. They do not activate an investigation worker.
+Leave credentials unset during ingestion tests. Nonempty `NIM_API_KEY`, `NIM_MODEL` and `NIM_BASE_URL` environment values override JSON. A configured key enables live requests with the default settings. Check the endpoint and model before starting.
 
 ## Tune local checks
 
 The default `scan_interval` is `15m`. The minimum is `1s` for testing. The lookback is one hour or one interval, whichever is longer. Watch `aegis_scans_total` for completed checks and `aegis_scan_findings_total` for findings. An unchanged finding stays quiet until restart. A new pending alert from that source can trigger another log entry.
 
-Existing local JSON files override the sample. Set `ai_activation.shadow_mode` to false for immediate local flags. Verify with two high alerts from one source using different scenarios. The second should say `flagged` on a fresh queue. Neither mode sends data to a model.
+Existing local JSON files override the sample. Set `ai_activation.shadow_mode` to false for immediate local flags. Verify with two high alerts from one source using different scenarios. The second should say `flagged` on a fresh queue. Use a fresh queue and no key for this test.
+
+### SSH journal checks
+
+Set `scan_ssh_journal` to false on hosts without systemd. Otherwise the service user needs permission to read the SSH service journal. Check visibility as that user with `journalctl -n 5 _COMM=sshd _COMM=sshd-session _COMM=sshd-auth`. Missing access may look like an empty journal. Avoid running AEGIS as root.
+
+Each scan reads up to 5,000 recent SSH entries over the longer of 30 minutes and two scan intervals. It recognizes standard English OpenSSH password, public-key and keyboard-interactive PAM messages. It groups attempts by IP, ignores allowlisted sources and skips already stored journal cursors. High volume or long downtime can leave gaps. Monitor `aegis_journal_findings_total` and `aegis_journal_errors_total`.
+
+### NVIDIA setup and spending limits
+
+Supply `NIM_API_KEY` through your service environment. Check `NIM_MODEL` against your NVIDIA account. Keep `NIM_BASE_URL` set to a trusted endpoint. The default is `https://integrate.api.nvidia.com/v1`. A custom endpoint receives your key. Clear both the environment key and JSON key to stay local.
+
+On startup and each scan, one worker checks recent pending events in descending risk order. Only `flagged` events at or above both 80 and the configured threshold qualify. Broader periodic pattern matches alone stay local. Offline, critical resource mode, disabled activation and shadow mode prevent live requests. Previously flagged events can qualify on restart.
+
+The model receives a generic event category, severity, score, same-source event count and whether scenarios differ. IPs, raw messages, scenario strings and user names stay local. View `investigation.report` with `./scripts/run.sh show ID`. Validate the advice independently.
+
+Each attempt reserves the full incident allowance in the queue before sending. Default limits are 5,000 per attempt and 20,000 per UTC day with a 512-token output cap. Reservations limit attempts and do not measure the provider bill. One request per IP per cooldown is allowed. A failed or interrupted request keeps its reservation and is never retried automatically. Three consecutive failures pause requests for 30 minutes. Changing queue files resets the history. Monitor `aegis_nim_requests_total` and `aegis_nim_errors_total`.
 
 ### Optional shadow simulation
 
@@ -42,7 +58,7 @@ Set `ai_activation.shadow_mode` to true to simulate a budget for a week. Use the
 - Compare `aegis_ai_would_activate_total` with `aegis_escalations_total` over the same period. The latter counts all manual escalations. Inspect `below_threshold`, `cooldown`, `deferred` and `budget_exhausted` decisions for missed incidents before raising the threshold.
 - Tune `minimum_risk_score`, `correlation_window` and `duplicate_cooldown` in the local JSON. The engine uses receipt time. Distinct scenario names from a shared IP can describe unrelated activity. Review sender mappings and NAT traffic before trusting the signal.
 - Each simulated activation reserves the full `token_budget_per_incident`. The daily allowance resets at midnight UTC. Cooldowns and reservations survive restarts and manual review through the queue file. Switching to a fresh file resets this history. Metrics reset on restart.
-- Set `ai_activation.enabled` to false to turn off scoring. Periodic local checks run independently. Live inference is unavailable. A key alone never enables it.
+- Set `ai_activation.enabled` to false to turn off scoring. Periodic local checks run independently. This also disables live inference.
 
 ## Measure before adding services
 

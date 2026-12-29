@@ -1,82 +1,79 @@
-// Package nim handles NVIDIA NIM API communication with retry, backoff, and circuit breaker.
+// Package nim provides a bounded, single-attempt chat completion client.
 package nim
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"time"
 )
 
-// Client is a minimal NIM API client with circuit breaker support.
 type Client struct {
-	baseURL    string
-	apiKey     string
-	model      string
-	httpClient *http.Client
-	failures   int
-	circuitOpen bool
-	circuitOpenUntil time.Time
+	baseURL, key, model string
+	httpClient          *http.Client
+	failures            int
+	until               time.Time
 }
 
-// NewClient creates a NIM client.
-func NewClient(baseURL, apiKey, model string) *Client {
-	return &Client{
-		baseURL:    baseURL,
-		apiKey:     apiKey,
-		model:      model,
-		httpClient: &http.Client{Timeout: 30 * time.Second},
-	}
+// NewClient is used by the single scan worker. Never forward a key on redirect.
+func NewClient(baseURL, key, model string) *Client {
+	return &Client{baseURL: strings.TrimRight(baseURL, "/"), key: key, model: model, httpClient: &http.Client{
+		Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}}
 }
 
-// Investigate sends an investigation request to NIM and returns the response.
-func (c *Client) Investigate(prompt string) (string, error) {
-	if c.circuitOpen && time.Now().Before(c.circuitOpenUntil) {
-		return "", fmt.Errorf("circuit breaker open")
+func (c *Client) Ready() bool { return !time.Now().Before(c.until) }
+
+func (c *Client) Investigate(ctx context.Context, prompt string) (string, error) {
+	if !c.Ready() {
+		return "", errors.New("NIM circuit open")
 	}
-	if c.circuitOpen && time.Now().After(c.circuitOpenUntil) {
-		c.circuitOpen = false
+	result, err := c.request(ctx, prompt)
+	if err != nil {
+		c.failures++
+		if c.failures >= 3 {
+			c.until = time.Now().Add(30 * time.Minute)
+		}
+	} else {
 		c.failures = 0
 	}
+	return result, err
+}
 
-	body := map[string]interface{}{
-		"model": c.model,
-		"messages": []map[string]string{
-			{"role": "user", "content": prompt},
-		},
-		"max_tokens": 1000,
+func (c *Client) request(ctx context.Context, prompt string) (string, error) {
+	body, err := json.Marshal(map[string]any{"model": c.model, "messages": []map[string]string{{"role": "user", "content": prompt}}, "max_tokens": 512})
+	if err != nil {
+		return "", err
 	}
-	jsonBody, _ := json.Marshal(body)
-
-	req, _ := http.NewRequest("POST", c.baseURL+"/chat/completions", bytes.NewReader(jsonBody))
-	req.Header.Set("Authorization", "Bearer "+c.apiKey)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+"/chat/completions", bytes.NewReader(body))
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Authorization", "Bearer "+c.key)
 	req.Header.Set("Content-Type", "application/json")
-
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		c.recordFailure()
 		return "", err
 	}
 	defer resp.Body.Close()
-
-	if resp.StatusCode == 429 || resp.StatusCode >= 500 {
-		c.recordFailure()
-		return "", fmt.Errorf("nim error: %d", resp.StatusCode)
+	if resp.StatusCode != 200 {
+		return "", fmt.Errorf("NIM status %d", resp.StatusCode)
 	}
-
-	c.failures = 0
-	c.circuitOpen = false
-
-	data, _ := io.ReadAll(resp.Body)
-	return string(data), nil
-}
-
-func (c *Client) recordFailure() {
-	c.failures++
-	if c.failures >= 5 {
-		c.circuitOpen = true
-		c.circuitOpenUntil = time.Now().Add(2 * time.Minute)
+	var reply struct {
+		Choices []struct{ Message struct{ Content string } }
 	}
+	data, err := io.ReadAll(io.LimitReader(resp.Body, 256<<10))
+	if err != nil || json.Unmarshal(data, &reply) != nil || len(reply.Choices) == 0 {
+		return "", errors.New("invalid NIM response")
+	}
+	text := strings.TrimSpace(reply.Choices[0].Message.Content)
+	if text == "" || len(text) > 16384 {
+		return "", errors.New("invalid NIM report length")
+	}
+	return text, nil
 }

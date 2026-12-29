@@ -4,6 +4,8 @@ package config
 import (
 	"encoding/json"
 	"fmt"
+	"net/netip"
+	"net/url"
 	"os"
 	"time"
 )
@@ -21,6 +23,7 @@ type Activation struct {
 
 // Config holds the full AEGIS SOC configuration.
 type Config struct {
+	Journal             bool          `json:"scan_ssh_journal"`
 	ScanInterval        string        `json:"scan_interval"`
 	ScanDuration        time.Duration `json:"-"`
 	Activation          Activation    `json:"ai_activation"`
@@ -46,6 +49,7 @@ func getEnv(key, def string) string {
 // Load reads configuration from path, applying NIM environment overrides last.
 func Load(path string) (*Config, error) {
 	cfg := &Config{
+		Journal: true, NIMBaseURL: "https://integrate.api.nvidia.com/v1",
 		ScanInterval:        "15m",
 		Activation:          Activation{Enabled: true, Shadow: false, Threshold: 80, Window: "10m", Cooldown: "1h", Daily: 20000},
 		ListenAddr:          "127.0.0.1:8080",
@@ -87,5 +91,18 @@ func Load(path string) (*Config, error) {
 	cfg.NIMAPIKey = getEnv("NIM_API_KEY", cfg.NIMAPIKey)
 	cfg.NIMModel = getEnv("NIM_MODEL", cfg.NIMModel)
 	cfg.NIMBaseURL = getEnv("NIM_BASE_URL", cfg.NIMBaseURL)
+	if cfg.NIMAPIKey != "" && cfg.Activation.Enabled && !cfg.Activation.Shadow {
+		endpoint, err := url.Parse(cfg.NIMBaseURL)
+		if err != nil || endpoint.Hostname() == "" || endpoint.User != nil || endpoint.RawQuery != "" || endpoint.Fragment != "" {
+			return nil, fmt.Errorf("invalid NIM base URL")
+		}
+		ip, _ := netip.ParseAddr(endpoint.Hostname())
+		if endpoint.Scheme != "https" && !(endpoint.Scheme == "http" && ip.IsLoopback()) {
+			return nil, fmt.Errorf("NIM requires HTTPS except on loopback")
+		}
+		if cfg.TokenBudgetPerInc < 1024 {
+			return nil, fmt.Errorf("live NIM requires at least 1024 reserved tokens per incident")
+		}
+	}
 	return cfg, nil
 }
