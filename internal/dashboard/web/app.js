@@ -182,7 +182,7 @@ function render(resetPage = true) {
   $("subtitle").textContent =
     view === "Investigations" ? "Assessment history" : "Alert activity";
   $("summary").textContent = grouped
-    ? fmt(groups.length) + " source IPs"
+    ? fmt(groups.length) + (groups.length === 1 ? " source IP" : " source IPs")
     : "Individual events";
   drawRows();
 }
@@ -278,9 +278,9 @@ function guide() {
   $("details").innerHTML =
     `<h3>Alerts Explorer</h3><p>View up to 5,000 recent queue events. Times are UTC. Search by IP, scenario or #ID. Select a legend entry to search for its label.</p>
  <h3>Grouped rows</h3><p>The scenario and time come from the latest matching event. Severity and risk show the highest values in the group. A group stays pending while any matching alert needs review. Select a row to inspect its timeline.</p>
- <h3>Investigations</h3><p>The folder view shows saved NVIDIA attempts, including failures. Reports are advisory. Reservations are estimates, not billed usage.</p>
- <h3>SSH Journal</h3><p>The terminal view shows SSH findings stored by the journal reader. It does not stream the raw system journal.</p>
- <h3>Local access</h3><p>Use Ask AEGIS for a manual NVIDIA request. Review status remains read-only. Automatic refresh every 30 seconds. The download button saves filtered summaries without messages or reports. Use the CLI for review.</p>`;
+ <h3>Investigations</h3><p>The folder view shows saved NVIDIA attempts, including failures. Reports are advisory. Check billed usage with NVIDIA.</p>
+ <h3>SSH Journal</h3><p>The status bar counts visible SSH journal entries in the last scan window. The table shows saved findings. If expected logins are missing, check journal access for the service account.</p>
+ <h3>Local access</h3><p>Operators can ask NVIDIA a question and, when configured, open a restricted Vigil case. Use the CLI to mark an alert reviewed. The table refreshes every 30 seconds when the drawer is closed.</p>`;
 }
 async function refresh() {
   if (loading) return;
@@ -605,6 +605,38 @@ function bindCase(e, serial) {
   draw();
 }
 let polling = false;
+function renderActivity(a) {
+  const journal = {
+    disabled: "SSH reader off",
+    waiting: "SSH check pending",
+    empty: "No recent SSH entries visible",
+    error: "SSH check failed. Check service logs.",
+    limit: "SSH entry limit reached. Check coverage.",
+    partial: "Some SSH entries were unreadable.",
+    read:
+      fmt(a.journal_entries) +
+      " SSH " +
+      (a.journal_entries === 1 ? "entry" : "entries") +
+      " read",
+  };
+  const warning = ["error", "limit", "partial"].includes(a.journal);
+  const phase = a.phase + (a.event == null ? "" : " · #" + a.event);
+  const last = a.last_scan.startsWith("0001")
+    ? "First scan underway"
+    : "Last scan " +
+      utc(a.last_scan) +
+      " UTC · " +
+      a.findings +
+      (a.findings === 1 ? " source group" : " source groups");
+  const balance =
+    a.disabled || a.remaining + " / " + a.limit + " routine requests left";
+  $("activity").innerHTML = `<strong>${icon("pulse")}${esc(phase)}</strong>
+ <span>Every ${esc(a.interval)}</span>
+ <span>${esc(last)}</span>
+ <span class="${warning ? "coverageWarning" : ""}">${esc(journal[a.journal])}</span>
+ <span class="balance">${esc(balance)}</span>`;
+}
+
 async function pollActivity() {
   if (polling || document.hidden) return;
   polling = true;
@@ -621,8 +653,7 @@ async function pollActivity() {
     activity = await r.json();
     activity.eventID = eventID;
     const a = activity;
-    $("activity").innerHTML =
-      `<strong>${icon("pulse")}${esc(a.phase)}${a.event == null ? "" : " · #" + a.event}</strong><span>Every ${esc(a.interval)}</span><span>${a.last_scan.startsWith("0001") ? "First scan underway" : "Last scan " + utc(a.last_scan).slice(11) + " UTC · " + a.findings + (a.findings === 1 ? " source group" : " source groups")}</span><span class="balance">${esc(a.disabled) || a.remaining + " / " + a.limit + " routine requests left"}</span>`;
+    renderActivity(a);
     const state = activeCase;
     if ($("drawer").open && state?.serial === detailRequest) {
       showBudget(state.thread);

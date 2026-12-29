@@ -4,11 +4,12 @@ package queue
 import (
 	"encoding/json"
 	"fmt"
-	"log"
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -45,29 +46,44 @@ type Queue struct {
 	nextID uint
 }
 
-// NewJSON creates or opens a JSON-based queue.
-func NewJSON(path string) *Queue {
+// Open loads an existing snapshot or initializes an empty queue for a new path.
+// Never follow an indirect path to another file or block on a named pipe.
+func Open(path string) (*Queue, error) {
 	q := &Queue{path: path}
-	if err := q.load(); err != nil && !os.IsNotExist(err) {
-		log.Fatalf("failed to load queue: %v", err)
+	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	if os.IsNotExist(err) {
+		return q, nil
 	}
-	return q
-}
-
-func (q *Queue) load() error {
-	data, err := os.ReadFile(q.path)
 	if err != nil {
-		return err
+		return nil, fmt.Errorf("open queue: %w", err)
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 || info.Sys().(*syscall.Stat_t).Uid != uint32(os.Geteuid()) {
+		return nil, fmt.Errorf("queue must be an owner-only regular file")
+	}
+	data, err := io.ReadAll(f)
+	if err != nil {
+		return nil, err
 	}
 	if err := json.Unmarshal(data, &q.events); err != nil {
-		return err
+		return nil, fmt.Errorf("decode queue: %w", err)
 	}
+	if q.events == nil {
+		return nil, fmt.Errorf("queue must contain a JSON array")
+	}
+	seen := make(map[uint]bool, len(q.events))
 	for _, e := range q.events {
-		if e.ID >= q.nextID {
-			q.nextID = e.ID + 1
+		if seen[e.ID] || e.ID == ^uint(0) {
+			return nil, fmt.Errorf("invalid or duplicate event ID %d", e.ID)
 		}
+		seen[e.ID] = true
+		q.nextID = max(q.nextID, e.ID+1)
 	}
-	return nil
+	return q, nil
 }
 
 func (q *Queue) save() error {
@@ -164,11 +180,6 @@ func (q *Queue) UpdateStatus(id uint, status string) error {
 		}
 	}
 	return fmt.Errorf("event %d not found", id)
-}
-
-// Close is a no-op for the JSON queue.
-func (q *Queue) Close() error {
-	return nil
 }
 
 // RecentPending avoids copying the entire queue for each periodic scan.

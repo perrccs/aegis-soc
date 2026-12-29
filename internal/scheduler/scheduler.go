@@ -2,6 +2,7 @@
 package scheduler
 
 import (
+	"fmt"
 	"log"
 	"strings"
 	"sync"
@@ -11,7 +12,6 @@ import (
 	"aegis-soc/internal/nim"
 	"aegis-soc/internal/queue"
 	"aegis-soc/pkg/config"
-	"fmt"
 )
 
 // Scheduler decides when and how to investigate queued events.
@@ -39,6 +39,7 @@ func (s *Scheduler) record(action string, id uint) error {
 	}
 	return s.access.Record(fmt.Sprintf("%s %d", action, id))
 }
+
 func (s *Scheduler) sensitive(value string) bool {
 	return guard.Redact(value, s.cfg.NIMAPIKey) != value || (s.access != nil && s.access.ContainsSecret(value))
 }

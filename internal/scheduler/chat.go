@@ -11,16 +11,18 @@ import (
 )
 
 type Progress struct {
-	Phase     string    `json:"phase"`
-	Event     *uint     `json:"event"`
-	LastScan  time.Time `json:"last_scan"`
-	Findings  int       `json:"findings"`
-	Interval  string    `json:"interval"`
-	Model     string    `json:"model"`
-	Disabled  string    `json:"disabled"`
-	Limit     int       `json:"limit"`
-	HighRisk  bool      `json:"high_risk"`
-	Remaining int       `json:"remaining"`
+	Journal        string    `json:"journal"`
+	JournalEntries int       `json:"journal_entries"`
+	Phase          string    `json:"phase"`
+	Event          *uint     `json:"event"`
+	LastScan       time.Time `json:"last_scan"`
+	Findings       int       `json:"findings"`
+	Interval       string    `json:"interval"`
+	Model          string    `json:"model"`
+	Disabled       string    `json:"disabled"`
+	Limit          int       `json:"limit"`
+	HighRisk       bool      `json:"high_risk"`
+	Remaining      int       `json:"remaining"`
 }
 
 func (s *Scheduler) phase(name string, id *uint) {
@@ -35,6 +37,11 @@ func (s *Scheduler) Activity() Progress {
 	p := s.progress
 	s.progressMu.RUnlock()
 	c := s.cfg
+	if !c.Journal {
+		p.Journal = "disabled"
+	} else if p.Journal == "" {
+		p.Journal = "waiting"
+	}
 	p.Interval = c.ScanInterval
 	p.Model = c.NIMModel
 	p.Limit = c.Activation.RoutineLimit
@@ -47,7 +54,7 @@ func (s *Scheduler) Activity() Progress {
 	case c.ResourceMode != "normal" && c.ResourceMode != "economy":
 		p.Disabled = "Resource mode pauses NVIDIA requests."
 	case c.NIMAPIKey == "":
-		p.Disabled = "Set NIM_API_KEY and restart AEGIS to enable chat."
+		p.Disabled = "Chat disabled. Configure NIM_API_KEY_FILE and restart."
 	}
 	return p
 }

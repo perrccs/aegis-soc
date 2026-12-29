@@ -2,6 +2,7 @@
 package config
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"net/netip"
@@ -69,20 +70,39 @@ func Load(path string) (*Config, error) {
 		if err != nil {
 			return nil, err
 		}
-		var legacy struct {
-			Key string `json:"nim_api_key"`
+		// Recognize retired fields so upgrades can keep their local file.
+		var file struct {
+			*Config
+			LegacyKey string `json:"nim_api_key"`
+			LegacyBan string `json:"max_ban_duration"`
 		}
-		if err := json.Unmarshal(data, &legacy); err != nil {
-			return nil, fmt.Errorf("invalid JSON config")
+		file.Config = cfg
+		if !json.Valid(data) || bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+			return nil, fmt.Errorf("expected one JSON configuration object")
 		}
-		if legacy.Key != "" {
-			return nil, fmt.Errorf("remove nim_api_key from JSON and use NIM_API_KEY_FILE or NIM_API_KEY")
+		dec := json.NewDecoder(bytes.NewReader(data))
+		dec.DisallowUnknownFields()
+		if err := dec.Decode(&file); err != nil {
+			return nil, fmt.Errorf("invalid configuration: %w", err)
 		}
-		if err := json.Unmarshal(data, cfg); err != nil {
-			return nil, err
+		if file.LegacyKey != "" {
+			return nil, fmt.Errorf("remove nim_api_key from JSON and use NIM_API_KEY_FILE")
 		}
 	}
-
+	if strings.TrimSpace(cfg.QueuePath) == "" {
+		return nil, fmt.Errorf("queue_path is required")
+	}
+	switch cfg.ResourceMode {
+	case "normal", "economy", "critical", "offline":
+	default:
+		return nil, fmt.Errorf("resource_mode must be normal, economy, critical or offline")
+	}
+	for i, raw := range cfg.Allowlist {
+		ip, err := netip.ParseAddr(raw)
+		if err != nil || ip.Zone() != "" {
+			return nil, fmt.Errorf("allowlist entry %d must be a single IP address", i+1)
+		}
+	}
 	a := &cfg.Activation
 	if a.RoutineLimit < 0 {
 		return nil, fmt.Errorf("daily_request_limit cannot be negative")

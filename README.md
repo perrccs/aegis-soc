@@ -11,6 +11,10 @@ AEGIS is a single-host alert monitor for Linux. It receives CrowdSec notificatio
 
 [First start](SECURITY.md#first-start-and-upgrades) · [Integration checks](docs/verification.md) · [Security and upgrades](SECURITY.md) · [CrowdSec setup](#connect-crowdsec) · [Vigil setup](#send-an-alert-to-vigil) · [NVIDIA settings](#when-nvidia-gets-a-request) · [Operations](RECOMMENDATIONS.md)
 
+## Deployment boundary
+
+AEGIS connects separate installations of CrowdSec and Vigil. The dashboard, queue, SSH checks and NVIDIA request policy belong to AEGIS. Run the [delivery and access checks](docs/verification.md) on each deployment. A dashboard alert confirms receipt only. Verify decisions and bouncer activity independently in CrowdSec.
+
 ## Security console
 
 The theme selector is beside the search field. Choose **System** to follow your device, or **Light** or **Dark** to override it. The preference stays in this browser when local storage is available. On small screens, tap the half-filled circle. Run `./aegis-soc --version` to check your build.
@@ -143,10 +147,11 @@ cat > "$lab/config.json" <<EOF
   "scan_ssh_journal": false
 }
 EOF
+unset AEGIS_VIGIL_URL AEGIS_VIGIL_TOKEN_FILE AEGIS_VIGIL_READER
 NIM_API_KEY_FILE='' NIM_API_KEY='' ./scripts/run.sh --config "$lab/config.json"
 ```
 
-The lab credentials are in `$lab/events.json.access/`. Use the viewer or operator file for the corresponding browser login. These ports belong to the lab. Normal installations use `8080` and `9001`. If a lab port is occupied, change it in both the temporary configuration and the commands below.
+The lab credentials are in `$lab/events.json.access/`. Use the viewer or operator file for the corresponding browser login. These ports belong to the lab. Normal installations use `8088` and `9001`. If a lab port is occupied, change it in both the temporary configuration and the commands below.
 
 ### 3. Send four alerts
 
@@ -313,6 +318,8 @@ Use [CrowdSec's notification documentation](https://docs.crowdsec.net/docs/notif
 
 ## Read the SSH journal
 
+The console reports the latest SSH read separately from the scan timer. An empty read can mean a quiet window or missing access. A failed read, unreadable entries or a scan at the entry limit warrants checking the journal directly.
+
 The default reader uses `journalctl` to query `sshd`, `sshd-session` and `sshd-auth`. Check visibility as the account that runs AEGIS.
 
 ```bash
@@ -464,6 +471,7 @@ Counters appear on first use and reset when the process restarts. Compare change
 | `aegis_scans_total` | Periodic checks that reached the local findings stage |
 | `aegis_scan_findings_total` | Findings logged for a new or changed source group |
 | `aegis_journal_findings_total` | SSH findings saved from the journal |
+| `aegis_journal_incomplete_total` | Reads with unreadable entries or at the 5,000-entry limit |
 | `aegis_journal_errors_total` | Journal collection or storage errors |
 | `aegis_nim_requests_total` | Automatic and manual attempts |
 | `aegis_chat_requests_total` | Manual attempts included in the NIM total |
@@ -555,7 +563,5 @@ Follow one event through the code in this order.
 Use a Linux Go environment with a C compiler for the race detector. The [live worker tests](internal/scheduler/live_test.go) use an in-process HTTP server and synthetic authentication messages. They do not require paid credentials.
 
 ```bash
-go test -race -count=1 ./...
-go vet ./...
-./scripts/build.sh
+./scripts/check.sh
 ```

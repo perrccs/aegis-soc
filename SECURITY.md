@@ -1,8 +1,10 @@
 # AEGIS security and migration
 
-These settings apply to v0.5.1 on Linux. CrowdSec and Vigil stay separate. Do not share your NVIDIA key with either service.
+These settings apply to v0.5.2 on Linux. CrowdSec and Vigil stay separate. Do not share your NVIDIA key with either service.
 
 ## First start and upgrades
+
+For v0.5.2, check that the queue is a regular file owned by the service account with mode `0600`. Back up the queue and review ownership before changing permissions. AEGIS refuses queue symlinks, duplicate IDs and files readable by other users. Unknown configuration fields, unsupported resource modes and invalid allowlist entries also stop startup. Both loopback listeners must bind before scanning begins.
 
 1. Use Go 1.26.12 or a newer patched version. Run AEGIS under a dedicated unprivileged account on a trusted host.
 2. Remove nonempty `nim_api_key` values from JSON. Rotate any credential that was committed, logged or shared. Removing a file does not erase its history. For local-only operation leave both NIM key variables and all three AEGIS_VIGIL_* variables unset.

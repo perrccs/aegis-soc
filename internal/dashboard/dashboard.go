@@ -4,6 +4,7 @@ package dashboard
 import (
 	"embed"
 	"encoding/json"
+	"io"
 	"io/fs"
 	"net"
 	"net/http"
@@ -14,7 +15,6 @@ import (
 	"aegis-soc/internal/queue"
 	"aegis-soc/internal/scheduler"
 	"aegis-soc/internal/version"
-	"io"
 )
 
 //go:embed web/*

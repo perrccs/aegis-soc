@@ -10,10 +10,11 @@ import (
 	"testing"
 
 	"aegis-soc/internal/queue"
+	"aegis-soc/internal/testutil"
 )
 
 func TestConsole(t *testing.T) {
-	q := queue.NewJSON(filepath.Join(t.TempDir(), "events.json"))
+	q := testutil.Queue(t, filepath.Join(t.TempDir(), "events.json"))
 	for _, ip := range []string{"0.0.0.0", "::", "192.0.2.1"} {
 		if Mount(http.NewServeMux(), &net.TCPAddr{IP: net.ParseIP(ip), Port: 8080}, q, nil, nil) {
 			t.Fatalf("mounted on %s", ip)

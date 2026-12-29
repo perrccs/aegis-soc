@@ -30,7 +30,11 @@ func review(path string, args []string, out io.Writer) error {
 			}
 			limit = n
 		}
-		events, err := queue.NewJSON(path).Pending(0)
+		q, err := queue.Open(path)
+		if err != nil {
+			return err
+		}
+		events, err := q.Pending(0)
 		if err != nil {
 			return err
 		}
@@ -56,7 +60,11 @@ func review(path string, args []string, out io.Writer) error {
 		}
 		id := uint(n)
 		if args[0] == "show" {
-			e, err := queue.NewJSON(path).Lookup(id)
+			q, err := queue.Open(path)
+			if err != nil {
+				return err
+			}
+			e, err := q.Lookup(id)
 			if err != nil {
 				return err
 			}
@@ -77,7 +85,11 @@ func review(path string, args []string, out io.Writer) error {
 		if err := access.Record(fmt.Sprintf("cli.review.requested %d", id)); err != nil {
 			return err
 		}
-		if err := queue.NewJSON(path).UpdateStatus(id, "reviewed"); err != nil {
+		q, err := queue.Open(path)
+		if err != nil {
+			return err
+		}
+		if err := q.UpdateStatus(id, "reviewed"); err != nil {
 			return err
 		}
 		if err := access.Record(fmt.Sprintf("cli.review.complete %d", id)); err != nil {

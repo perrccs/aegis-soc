@@ -898,6 +898,13 @@ dt {
 .activity svg {
   color: var(--purple);
 }
+.coverageWarning {
+  color: var(--high);
+  background: var(--high-bg);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-weight: 600;
+}
 .balance {
   margin-left: auto;
 }

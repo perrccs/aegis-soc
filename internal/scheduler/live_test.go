@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"aegis-soc/internal/queue"
+	"aegis-soc/internal/testutil"
 	"aegis-soc/pkg/config"
 )
 
@@ -40,7 +41,7 @@ func TestJournalAndLiveGate(t *testing.T) {
 	cfg.Activation.Daily = 5000
 	cfg.Allowlist = []string{"192.0.2.2"}
 	path := filepath.Join(t.TempDir(), "events.json")
-	s := New(queue.NewJSON(path), cfg)
+	s := New(testutil.Queue(t, path), cfg)
 	run := func() { s.investigate(context.Background(), s.q.RecentPending(time.Now().Add(-time.Hour))) }
 	var lines strings.Builder
 	for ip := 1; ip <= 2; ip++ {
@@ -52,7 +53,8 @@ func TestJournalAndLiveGate(t *testing.T) {
 			fmt.Fprintf(&lines, "{\"__CURSOR\":\"%d-%d\",\"MESSAGE\":\"%s password for secret from 192.0.2.%d port 4444 ssh2\"}\n", ip, i, action, ip)
 		}
 	}
-	events, err := journalAlerts(strings.NewReader(lines.String()))
+	batch, err := journalAlerts(strings.NewReader(lines.String()))
+	events := batch.events
 	if err != nil || len(events) != 2 {
 		t.Fatal(events, err)
 	}
@@ -78,7 +80,7 @@ func TestJournalAndLiveGate(t *testing.T) {
 		t.Fatal("unexpected request")
 	}
 	run()
-	s = New(queue.NewJSON(path), cfg)
+	s = New(testutil.Queue(t, path), cfg)
 	event, err := s.q.Lookup(0)
 	if err != nil || event.Investigation == nil || event.Investigation.Report != "Check authentication records" || event.Status != "pending" {
 		t.Fatal(event, err)
@@ -109,7 +111,7 @@ func TestNoRetryOnProviderFailure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := New(queue.NewJSON(filepath.Join(t.TempDir(), "events.json")), cfg)
+	s := New(testutil.Queue(t, filepath.Join(t.TempDir(), "events.json")), cfg)
 	for _, severity := range []string{"high", "critical"} {
 		if _, err := s.Enqueue(queue.Event{Source: "crowdsec", SrcIP: "192.0.2.1", Type: "test", Severity: severity, Level: 1, Status: "pending"}); err != nil {
 			t.Fatal(err)

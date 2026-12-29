@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"aegis-soc/internal/queue"
+	"aegis-soc/internal/testutil"
 )
 
 const fakeVigil = "vgl_api_synthetic_test_only"
@@ -70,7 +71,7 @@ func TestVigilHandoff(t *testing.T) {
 	defer srv.Close()
 	v := testVigil(t, srv.URL)
 	path := t.TempDir() + "/events"
-	q := queue.NewJSON(path)
+	q := testutil.Queue(t, path)
 	e, err := q.Enqueue(queue.Event{Status: "pending", Payload: "private", SrcIP: "private", Type: "private", Risk: 90})
 	if err != nil {
 		t.Fatal(err)
@@ -98,7 +99,7 @@ func TestVigilHandoff(t *testing.T) {
 	if a, b := <-results, <-results; !(a == 200 && b == 409 || a == 409 && b == 200) {
 		t.Fatal(a, b)
 	}
-	q2 := queue.NewJSON(path)
+	q2 := testutil.Queue(t, path)
 	got, _ := q2.Lookup(e.ID)
 	if got.VigilCase != "case-2026-01-01-abcdef01" || post(q2, "operator", origin, e.CreatedAt) != 409 || count.Load() != 1 {
 		t.Fatal("lost or duplicated case")
@@ -122,12 +123,12 @@ func TestVigilUnconfirmed(t *testing.T) {
 		}
 	}
 	path := t.TempDir() + "/queue"
-	q := queue.NewJSON(path)
+	q := testutil.Queue(t, path)
 	e, _ := q.Enqueue(queue.Event{Status: "pending"})
 	if _, err := q.ChangeVigil(e.ID, e.CreatedAt, "reserved", ""); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := queue.NewJSON(path).ChangeVigil(e.ID, e.CreatedAt, "reserved", ""); err == nil {
+	if _, err := testutil.Queue(t, path).ChangeVigil(e.ID, e.CreatedAt, "reserved", ""); err == nil {
 		t.Fatal("duplicate after crash")
 	}
 }

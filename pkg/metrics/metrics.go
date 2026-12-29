@@ -1,48 +1,35 @@
-// Package metrics provides a minimal in-memory metrics endpoint using stdlib only.
+// Package metrics exports process-local counters in Prometheus text format.
 package metrics
 
 import (
 	"fmt"
+	"maps"
 	"net/http"
+	"slices"
 	"sync"
 )
 
-// Counter tracks a single metric.
-type Counter struct {
-	mu   sync.Mutex
-	val  int64
-	name string
-}
-
 var (
-	counters = make(map[string]*Counter)
-	globalMu sync.Mutex
+	mu       sync.Mutex
+	counters = make(map[string]uint64)
 )
 
-// Inc increments a counter by 1.
+// Inc increments a fixed metric name. Never include user-supplied labels.
 func Inc(name string) {
-	globalMu.Lock()
-	c, ok := counters[name]
-	if !ok {
-		c = &Counter{name: name}
-		counters[name] = c
-	}
-	globalMu.Unlock()
-	c.mu.Lock()
-	c.val++
-	c.mu.Unlock()
+	mu.Lock()
+	counters[name]++
+	mu.Unlock()
 }
 
-// Handler returns an HTTP handler that exposes metrics in Prometheus text format.
+// Handler snapshots counters before writing so a slow scrape cannot stall ingestion.
 func Handler() http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		globalMu.Lock()
-		defer globalMu.Unlock()
-		w.Header().Set("Content-Type", "text/plain; version=0.0.4")
-		for name, c := range counters {
-			c.mu.Lock()
-			fmt.Fprintf(w, "# HELP %s AEGIS SOC metric\n# TYPE %s counter\n%s %d\n", name, name, name, c.val)
-			c.mu.Unlock()
+	return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		mu.Lock()
+		snapshot := maps.Clone(counters)
+		mu.Unlock()
+		w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
+		for _, name := range slices.Sorted(maps.Keys(snapshot)) {
+			fmt.Fprintf(w, "# TYPE %s counter\n%s %d\n", name, name, snapshot[name])
 		}
 	})
 }

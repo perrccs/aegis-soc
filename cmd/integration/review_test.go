@@ -7,11 +7,12 @@ import (
 	"testing"
 
 	"aegis-soc/internal/queue"
+	"aegis-soc/internal/testutil"
 )
 
 func TestReview(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "events.json")
-	q := queue.NewJSON(path)
+	q := testutil.Queue(t, path)
 	for _, status := range []string{"pending", "recorded", "pending"} {
 		if _, err := q.Enqueue(queue.Event{Type: "scenario\n\x1b[31m", Payload: "private", Status: status}); err != nil {
 			t.Fatal(err)
@@ -44,7 +45,7 @@ func TestReview(t *testing.T) {
 			t.Fatalf("accepted %v", args)
 		}
 	}
-	e, err := queue.NewJSON(path).Lookup(0)
+	e, err := testutil.Queue(t, path).Lookup(0)
 	if err != nil || e.Status != "reviewed" || e.Payload != "private" {
 		t.Fatal(e, err)
 	}

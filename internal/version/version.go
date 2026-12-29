@@ -1,4 +1,4 @@
 // Package version identifies the AEGIS build in the CLI and dashboard.
 package version
 
-const Version = "v0.5.1"
+const Version = "v0.5.2"

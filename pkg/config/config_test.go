@@ -98,3 +98,15 @@ func TestStockCrowdSecCoexistence(t *testing.T) {
 		}
 	}
 }
+
+func TestInvalidDeploymentSettings(t *testing.T) {
+	path := t.TempDir() + "/config.json"
+	for _, body := range []string{"null", `{"signed_webhok":true}`, `{"ai_activation":{"daily_request_limt":0}}`, `{"resource_mode":"offlne"}`, `{"allowlist":["192.0.2.0/24"]}`, `{"queue_path":""}`} {
+		if err := os.WriteFile(path, []byte(body), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := Load(path); err == nil {
+			t.Errorf("accepted %s", body)
+		}
+	}
+}

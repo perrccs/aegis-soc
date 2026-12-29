@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"aegis-soc/internal/queue"
+	"aegis-soc/internal/testutil"
 	"aegis-soc/pkg/config"
 )
 
@@ -60,7 +61,7 @@ func TestConcurrentReservationAndRestart(t *testing.T) {
 	}
 	cfg.Activation.Shadow = true
 	path := filepath.Join(t.TempDir(), "events.json")
-	s := New(queue.NewJSON(path), cfg)
+	s := New(testutil.Queue(t, path), cfg)
 	e := queue.Event{Level: 1, Severity: "critical", SrcIP: "192.0.2.1", Status: "pending"}
 	var wg sync.WaitGroup
 	for range 8 {
@@ -71,7 +72,7 @@ func TestConcurrentReservationAndRestart(t *testing.T) {
 		})
 	}
 	wg.Wait()
-	q := queue.NewJSON(path)
+	q := testutil.Queue(t, path)
 	pending, _ := q.Pending(0)
 	sum := 0
 	for _, p := range pending {
@@ -110,7 +111,7 @@ func TestLocalScan(t *testing.T) {
 	if cfg.Activation.Shadow || cfg.ScanDuration != 15*time.Minute {
 		t.Fatal("unexpected defaults")
 	}
-	q := queue.NewJSON(filepath.Join(t.TempDir(), "events.json"))
+	q := testutil.Queue(t, filepath.Join(t.TempDir(), "events.json"))
 	s := New(q, cfg)
 	add := func(ip, scenario, severity string) queue.Event {
 		t.Helper()

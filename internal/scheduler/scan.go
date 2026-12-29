@@ -55,14 +55,27 @@ func (s *Scheduler) RunScans(ctx context.Context) {
 	ticks := time.NewTicker(s.cfg.ScanDuration)
 	defer ticks.Stop()
 	var previous map[string]uint
-	for {
+	for ctx.Err() == nil {
 		s.phase("Checking queue", nil)
 		if s.cfg.Journal {
 			s.phase("Reading SSH journal", nil)
-			if err := s.readJournal(ctx, time.Now()); err != nil && ctx.Err() == nil {
+			batch, err := s.readJournal(ctx, time.Now())
+			if ctx.Err() != nil {
+				return
+			}
+			state := batch.state()
+			if err != nil {
+				state = "error"
 				metrics.Inc("aegis_journal_errors_total")
 				log.Printf("SSH journal unavailable: %v", err)
+			} else if state == "limit" || state == "partial" {
+				metrics.Inc("aegis_journal_incomplete_total")
+				log.Printf("SSH journal coverage warning: %s (%d entries, %d unreadable)", state, batch.entries, batch.skipped)
 			}
+			s.progressMu.Lock()
+			s.progress.Journal = state
+			s.progress.JournalEntries = batch.entries
+			s.progressMu.Unlock()
 		}
 		s.phase("Correlating alerts", nil)
 		events := s.q.RecentPending(time.Now().Add(-max(time.Hour, s.cfg.ScanDuration)))

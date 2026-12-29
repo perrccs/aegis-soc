@@ -27,6 +27,7 @@ func (a *auditLog) tag(line string) string {
 	io.WriteString(m, a.last+" "+line)
 	return hex.EncodeToString(m.Sum(nil))
 }
+
 func openAudit(path, key string) (*auditLog, error) {
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR|os.O_APPEND|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0600)
 	if err != nil {
@@ -60,6 +61,7 @@ func openAudit(path, key string) (*auditLog, error) {
 	}
 	return a, nil
 }
+
 func (a *auditLog) append(action string) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()

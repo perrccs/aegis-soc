@@ -14,6 +14,7 @@ import (
 
 	"aegis-soc/internal/queue"
 	"aegis-soc/internal/scheduler"
+	"aegis-soc/internal/testutil"
 	"aegis-soc/pkg/config"
 )
 
@@ -41,7 +42,7 @@ func TestChatSafetyAndBudget(t *testing.T) {
 		t.Fatal("default limit")
 	}
 	path := filepath.Join(t.TempDir(), "q.json")
-	q := queue.NewJSON(path)
+	q := testutil.Queue(t, path)
 	for i := range 2 {
 		score := 60 + i*20
 		if _, err := q.Enqueue(queue.Event{SrcIP: "192.0.2.1", Type: "PRIVATE_FIXTURE", Payload: "PRIVATE_FIXTURE", Source: "crowdsec", Severity: "high", Level: 1, Risk: score, Decision: "flagged", Status: "pending"}); err != nil {
@@ -97,7 +98,7 @@ func TestChatSafetyAndBudget(t *testing.T) {
 	if post(origin).Code == 200 {
 		t.Fatal("reviewed event retained exemption")
 	}
-	reopened := queue.NewJSON(path)
+	reopened := testutil.Queue(t, path)
 	if reopened.Remaining(time.Now(), 6) != 0 {
 		t.Fatal("limit lost on restart")
 	}

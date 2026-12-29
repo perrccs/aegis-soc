@@ -2,14 +2,12 @@
 package ingestion
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
 	"net/netip"
 	"strings"
-	"time"
 
 	"aegis-soc/internal/guard"
 	"aegis-soc/internal/policy"
@@ -18,42 +16,20 @@ import (
 	"aegis-soc/pkg/metrics"
 )
 
-// Server is the HTTP webhook receiver for CrowdSec alerts.
-type Server struct {
-	addr   string
-	sched  *scheduler.Scheduler
-	pol    *policy.Engine
-	server *http.Server
-}
-
-// New creates an ingestion server.
-func New(addr string, s *scheduler.Scheduler, p *policy.Engine) *Server {
-	return &Server{addr: addr, sched: s, pol: p}
-}
-
-// Start begins listening for CrowdSec webhook alerts.
-func (s *Server) Start(ctx context.Context, access *guard.Access) error {
+// Handler accepts authenticated CrowdSec notifications.
+func Handler(sched *scheduler.Scheduler, pol *policy.Engine, access *guard.Access) http.Handler {
 	mux := http.NewServeMux()
-	mux.Handle("/webhooks/crowdsec", access.Webhook(http.HandlerFunc(s.handleCrowdSec)))
-	s.server = &http.Server{Addr: s.addr, Handler: mux, ReadTimeout: 10 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 30 * time.Second}
-
-	done := make(chan error, 1)
-	go func() { done <- s.server.ListenAndServe() }()
-	select {
-	case err := <-done:
-		if errors.Is(err, http.ErrServerClosed) {
-			return nil
-		}
-		return err
-	case <-ctx.Done():
-		shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		return s.server.Shutdown(shutdown)
-	}
+	receiver := &receiver{sched: sched, pol: pol}
+	mux.Handle("/webhooks/crowdsec", access.Webhook(http.HandlerFunc(receiver.handleCrowdSec)))
+	return mux
 }
 
-// handleCrowdSec processes incoming CrowdSec decision webhooks.
-func (s *Server) handleCrowdSec(w http.ResponseWriter, r *http.Request) {
+type receiver struct {
+	sched *scheduler.Scheduler
+	pol   *policy.Engine
+}
+
+func (s *receiver) handleCrowdSec(w http.ResponseWriter, r *http.Request) {
 	var alert struct {
 		Scenario  string `json:"scenario"`
 		SourceIP  string `json:"source_ip"`

@@ -2,7 +2,13 @@
 
 AEGIS v0.5.1 was tested with synthetic alerts on Linux. The integration test ran the official CrowdSec v1.8.3 Linux release, the AEGIS binary and the [Vigil API at 9148923](https://github.com/Vigil-SOC/vigil/tree/9148923fbed6232ee4f02cf0266e8a356ac3431d). Vigil used a fresh PostgreSQL 16 database migrated with its own upgrade command, its application database role and Redis. The test used separate credentials for the submitting account, intended reader and unrelated user.
 
-## Observed behavior
+## v0.5.2 retest
+
+The updated binary passed a second test with the same CrowdSec and Vigil versions. CrowdSec accepted a synthetic machine alert (HTTP 201). The HTTP notification reached AEGIS. A Chromium session signed in as the operator and opened a restricted case (HTTP 200). Vigil returned 200 to the reader and 404 to both other accounts. The case contained no test IP. The SSH reader reported no visible recent entries in this environment.
+
+The regression suite covers a busy webhook port with a pending high-risk alert, invalid configuration, unsafe queue permissions, duplicate IDs and incomplete journal reads. Run `./scripts/check.sh` for formatting, vet, race tests and a local build.
+
+## v0.5.1 integration baseline
 
 | Check | Result |
 | --- | --- |
@@ -18,6 +24,19 @@ AEGIS v0.5.1 was tested with synthetic alerts on Linux. The integration test ran
 Vigil logged that the restricted case opened without a default SLA. Verify ownership and deadlines inside Vigil if your process depends on them. The case ID confirms creation only.
 
 The test started at the CrowdSec local API with a synthetic alert. It did not exercise production log parsers, firewall enforcement, live SSH traffic, systemd service permissions, Vigil background investigations or NVIDIA billing. Listener ports were isolated for testing. Local configuration and service versions can change the outcome.
+
+## Verify CrowdSec enforcement separately
+
+On the CrowdSec host, inspect the service and the configured remediation component. The following commands are read-only. Use the equivalent service name and commands for your installation.
+
+```bash
+systemctl is-active crowdsec
+cscli bouncers list
+cscli decisions list
+cscli metrics
+```
+
+Check that the expected bouncer is enabled and polling recently. Confirm the matching firewall or reverse proxy records in your own environment. An active decision alone does not establish that traffic was blocked. An empty list of decisions can be normal. Keep independent administrative access available when testing enforcement.
 
 ## Before enabling live traffic
 
