@@ -49,7 +49,9 @@ On startup and each scan, one worker checks recent pending events in descending 
 
 The model receives a generic event category, severity, score, same-source event count and whether scenarios differ. IPs, raw messages, scenario strings and user names stay local. View `investigation.report` with `./scripts/run.sh show ID`. Validate the advice independently.
 
-Each attempt reserves the full incident allowance in the queue before sending. Default limits are 5,000 per attempt and 20,000 per UTC day with a 512-token output cap. Reservations limit attempts and do not measure the provider bill. One request per IP per cooldown is allowed. A failed or interrupted request keeps its reservation and is never retried automatically. Three consecutive failures pause requests for 30 minutes. Changing queue files resets the history. Monitor `aegis_nim_requests_total` and `aegis_nim_errors_total`.
+Routine chat defaults to six attempts per UTC day across the queue. Set `ai_activation.daily_request_limit` to adjust it. Automatic investigations and manual follow-ups on active high-risk events have no daily cap. The default eligibility window is one hour. Reviewed events lose the exemption. NVIDIA billing and rate limits still apply. Restrict webhook access because forged alerts can generate costs.
+
+The automatic worker records one reservation per attempt and observes a per-IP cooldown. A failed or interrupted request keeps its reservation and is never retried automatically. Three consecutive failures pause requests for 30 minutes. Changing queue files resets the history. Monitor `aegis_nim_requests_total` and `aegis_nim_errors_total`.
 
 ### Optional shadow simulation
 

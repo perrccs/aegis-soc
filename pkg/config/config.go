@@ -11,6 +11,7 @@ import (
 )
 
 type Activation struct {
+	RoutineLimit     int           `json:"daily_request_limit"`
 	Enabled          bool          `json:"enabled"`
 	Shadow           bool          `json:"shadow_mode"`
 	Threshold        int           `json:"minimum_risk_score"`
@@ -51,7 +52,7 @@ func Load(path string) (*Config, error) {
 	cfg := &Config{
 		Journal: true, NIMBaseURL: "https://integrate.api.nvidia.com/v1",
 		ScanInterval:        "15m",
-		Activation:          Activation{Enabled: true, Shadow: false, Threshold: 80, Window: "10m", Cooldown: "1h", Daily: 20000},
+		Activation:          Activation{RoutineLimit: 6, Enabled: true, Shadow: false, Threshold: 80, Window: "10m", Cooldown: "1h", Daily: 20000},
 		ListenAddr:          "127.0.0.1:8080",
 		CrowdSecWebhookAddr: "127.0.0.1:9001",
 		QueuePath:           "data/events.json",
@@ -72,6 +73,9 @@ func Load(path string) (*Config, error) {
 	}
 
 	a := &cfg.Activation
+	if a.RoutineLimit < 0 {
+		return nil, fmt.Errorf("daily_request_limit cannot be negative")
+	}
 	if a.Threshold < 1 || a.Threshold > 100 || a.Daily < 0 || cfg.TokenBudgetPerInc <= 0 {
 		return nil, fmt.Errorf("risk score must be 1–100, daily budget nonnegative and incident budget positive")
 	}

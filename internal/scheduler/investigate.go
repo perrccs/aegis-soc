@@ -22,22 +22,16 @@ func (s *Scheduler) investigate(ctx context.Context, events []queue.Event) {
 	}
 	s.modelMu.Lock()
 	defer s.modelMu.Unlock()
-	pol := policy.New(c.Allowlist, c.MaxBanDuration)
+	now := time.Now()
 	sort.SliceStable(events, func(i, j int) bool { return events[i].Risk > events[j].Risk })
 	for _, e := range events {
 		if ctx.Err() != nil || !s.client.Ready() {
 			return
 		}
-		if e.Decision != "flagged" || e.Investigation != nil || e.Risk < max(80, c.Activation.Threshold) || !pol.CanBlock(e.SrcIP) {
+		if e.Investigation != nil || !s.HighRisk(e, now) {
 			continue
 		}
-		if e.Severity != "medium" && e.Severity != "high" && e.Severity != "critical" {
-			continue
-		}
-		if e.Source != "journal" && e.Source != "crowdsec" {
-			continue
-		}
-		ok, err := s.q.Reserve(e.ID, time.Now(), c.TokenBudgetPerInc, c.Activation.Daily, c.Activation.CooldownDuration)
+		ok, err := s.q.Reserve(e.ID, time.Now(), c.TokenBudgetPerInc, c.Activation.CooldownDuration)
 		if err != nil {
 			log.Printf("NIM reservation failed: %v", err)
 			return
@@ -77,4 +71,18 @@ func (s *Scheduler) investigate(ctx context.Context, events []queue.Event) {
 			log.Printf("NIM report saved for event %d", e.ID)
 		}
 	}
+}
+
+// HighRisk uses the saved decision and current policy, never a client-supplied
+// score. The same eligibility rule governs automatic and interactive requests.
+func (s *Scheduler) HighRisk(e queue.Event, now time.Time) bool {
+	c := s.cfg
+	age := now.Sub(e.CreatedAt)
+	if age < 0 || age > max(time.Hour, c.ScanDuration) || e.Status != "pending" || e.Level != 1 || e.Decision != "flagged" || e.Risk < max(80, c.Activation.Threshold) {
+		return false
+	}
+	if e.Source != "journal" && e.Source != "crowdsec" {
+		return false
+	}
+	return policy.New(c.Allowlist, c.MaxBanDuration).ShouldEscalate(e.SrcIP, e.Severity)
 }

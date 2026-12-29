@@ -35,19 +35,23 @@ func TestChatSafetyAndBudget(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c.Activation.Daily = c.TokenBudgetPerInc
+	if c.Activation.RoutineLimit != 6 {
+		t.Fatal("default limit")
+	}
 	path := filepath.Join(t.TempDir(), "q.json")
 	q := queue.NewJSON(path)
-	for range 2 {
-		if _, err := q.Enqueue(queue.Event{SrcIP: "192.0.2.1", Type: "PRIVATE_FIXTURE", Payload: "PRIVATE_FIXTURE", Source: "crowdsec", Severity: "high", Risk: 80, Decision: "flagged", Status: "pending"}); err != nil {
+	for i := range 2 {
+		score := 60 + i*20
+		if _, err := q.Enqueue(queue.Event{SrcIP: "192.0.2.1", Type: "PRIVATE_FIXTURE", Payload: "PRIVATE_FIXTURE", Source: "crowdsec", Severity: "high", Level: 1, Risk: score, Decision: "flagged", Status: "pending"}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	mux := http.NewServeMux()
 	Mount(mux, &net.TCPAddr{IP: net.ParseIP("127.0.0.1"), Port: 8080}, q, scheduler.New(q, c))
 	const origin = "http://127.0.0.1:8080"
+	id := "0"
 	post := func(site string) *httptest.ResponseRecorder {
-		r := httptest.NewRequest("POST", origin+"/api/events/0/chat", strings.NewReader(`{"question":"What should I check next?","history":[{"question":"previous question","answer":"sample"}]}`))
+		r := httptest.NewRequest("POST", origin+"/api/events/"+id+"/chat", strings.NewReader(`{"question":"What should I check next?","history":[{"question":"previous question","answer":"sample"}]}`))
 		r.Header.Set("Origin", site)
 		r.Header.Set("Content-Type", "application/json")
 		r.Header.Set("X-Aegis-Chat", "1")
@@ -67,14 +71,35 @@ func TestChatSafetyAndBudget(t *testing.T) {
 	if w.Code != 200 || !strings.Contains(w.Body.String(), "Check session logs.") || strings.Contains(w.Body.String(), "internal") {
 		t.Fatal(w.Body.String())
 	}
-	if post(origin).Code == 200 || calls.Load() != 1 {
-		t.Fatal("budget exceeded")
+
+	for range 5 {
+		if post(origin).Code != 200 {
+			t.Fatal("rejected routine request")
+		}
+	}
+	if post(origin).Code == 200 || calls.Load() != 6 {
+		t.Fatal("seventh routine request sent")
+	}
+	id = "1"
+	for range 8 {
+		if post(origin).Code != 200 {
+			t.Fatal("high risk request blocked")
+		}
+	}
+	if calls.Load() != 14 {
+		t.Fatal(calls.Load())
+	}
+	if err := q.UpdateStatus(1, "reviewed"); err != nil {
+		t.Fatal(err)
+	}
+	if post(origin).Code == 200 {
+		t.Fatal("reviewed event retained exemption")
 	}
 	reopened := queue.NewJSON(path)
-	if ok, err := reopened.Reserve(1, time.Now(), c.TokenBudgetPerInc, c.Activation.Daily, time.Hour); err != nil || ok {
-		t.Fatal("auto worker ignored chat spending after restart")
+	if reopened.Remaining(time.Now(), 6) != 0 {
+		t.Fatal("limit lost on restart")
 	}
-	if reopened.Remaining(time.Now().Add(24*time.Hour), c.Activation.Daily) != c.Activation.Daily {
-		t.Fatal("daily reset failed")
+	if reopened.Remaining(time.Now().Add(24*time.Hour), 6) != 6 {
+		t.Fatal("UTC reset failed")
 	}
 }

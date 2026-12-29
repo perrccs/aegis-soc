@@ -18,7 +18,8 @@ type Progress struct {
 	Interval  string    `json:"interval"`
 	Model     string    `json:"model"`
 	Disabled  string    `json:"disabled"`
-	Cost      int       `json:"cost"`
+	Limit     int       `json:"limit"`
+	HighRisk  bool      `json:"high_risk"`
 	Remaining int       `json:"remaining"`
 }
 
@@ -36,8 +37,8 @@ func (s *Scheduler) Activity() Progress {
 	c := s.cfg
 	p.Interval = c.ScanInterval
 	p.Model = c.NIMModel
-	p.Cost = c.TokenBudgetPerInc
-	p.Remaining = s.q.Remaining(time.Now(), c.Activation.Daily)
+	p.Limit = c.Activation.RoutineLimit
+	p.Remaining = s.q.Remaining(time.Now(), p.Limit)
 	switch {
 	case !c.Activation.Enabled:
 		p.Disabled = "AI activation is disabled."
@@ -47,8 +48,6 @@ func (s *Scheduler) Activity() Progress {
 		p.Disabled = "Resource mode pauses NVIDIA requests."
 	case c.NIMAPIKey == "":
 		p.Disabled = "Set NIM_API_KEY and restart AEGIS to enable chat."
-	case p.Remaining < p.Cost:
-		p.Disabled = "Daily budget exhausted. Resets at midnight UTC."
 	}
 	return p
 }
@@ -97,16 +96,24 @@ func (s *Scheduler) Chat(ctx context.Context, id uint, question string, history 
 	if ctx.Err() != nil {
 		return "", ctx.Err()
 	}
-	ok, err := s.q.ReserveChat(id, time.Now(), p.Cost, s.cfg.Activation.Daily)
-	if err != nil || !ok {
-		return "", errors.New("Budget reservation failed. No request sent.")
+	now := time.Now()
+	if !s.HighRisk(e, now) {
+		ok, err := s.q.ReserveChat(id, now, p.Limit)
+		if err != nil {
+			return "", errors.New("Could not save request count. No request sent.")
+		}
+		if !ok {
+			return "", errors.New("Routine request limit reached. Resets at midnight UTC.")
+		}
+	} else {
+		metrics.Inc("aegis_high_risk_chats_total")
 	}
 	metrics.Inc("aegis_nim_requests_total")
 	metrics.Inc("aegis_chat_requests_total")
 	reply, err := s.client.Investigate(ctx, prompt)
 	if err != nil {
 		metrics.Inc("aegis_nim_errors_total")
-		return "", errors.New("NVIDIA request failed. Check your key, model access and endpoint. Reservation retained.")
+		return "", errors.New("NVIDIA request failed. Check your key, model access and endpoint. Failed routine attempts count toward the daily limit.")
 	}
 	return reply, nil
 }

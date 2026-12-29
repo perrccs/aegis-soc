@@ -64,7 +64,15 @@ func Mount(mux *http.ServeMux, addr net.Addr, q *queue.Queue, sched *scheduler.S
 	})
 	ui.HandleFunc("GET /api/activity", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(sched.Activity())
+		p := sched.Activity()
+		if raw := r.URL.Query().Get("event"); raw != "" {
+			if id, err := strconv.ParseUint(raw, 10, strconv.IntSize); err == nil {
+				if e, err := q.Lookup(uint(id)); err == nil {
+					p.HighRisk = sched.HighRisk(e, time.Now())
+				}
+			}
+		}
+		json.NewEncoder(w).Encode(p)
 	})
 	ui.HandleFunc("POST /api/events/{id}/chat", func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Origin") != "http://"+r.Host || r.Header.Get("Content-Type") != "application/json" || r.Header.Get("X-Aegis-Chat") != "1" {
