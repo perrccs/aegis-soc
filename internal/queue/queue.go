@@ -14,13 +14,13 @@ import (
 
 // Event represents a normalized security event.
 type Event struct {
-	ChatDay       string         `json:"chat_day,omitempty"`
-	ChatTokens    int            `json:"chat_tokens,omitempty"`
-	JournalCursor string         `json:"journal_cursor,omitempty"`
-	Investigation *Investigation `json:"investigation,omitempty"`
-	Risk          int            `json:"risk_score,omitempty"`
-	Decision      string         `json:"ai_decision,omitempty"`
-	Reserved      int            `json:"shadow_tokens,omitempty"`
+	ChatDay         string         `json:"chat_day,omitempty"`
+	RoutineRequests int            `json:"routine_requests,omitempty"`
+	JournalCursor   string         `json:"journal_cursor,omitempty"`
+	Investigation   *Investigation `json:"investigation,omitempty"`
+	Risk            int            `json:"risk_score,omitempty"`
+	Decision        string         `json:"ai_decision,omitempty"`
+	Reserved        int            `json:"shadow_tokens,omitempty"`
 
 	ID        uint      `json:"id"`
 	Source    string    `json:"source"`

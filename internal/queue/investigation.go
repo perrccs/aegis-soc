@@ -16,18 +16,18 @@ type Investigation struct {
 
 // Reserve persists the attempt before network I/O. An interrupted request
 // still counts because the provider may have received it.
-func (q *Queue) Reserve(id uint, now time.Time, cost, daily int, cooldown time.Duration) (bool, error) {
+func (q *Queue) Reserve(id uint, now time.Time, cost int, cooldown time.Duration) (bool, error) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	index := -1
-	daily = q.remaining(now, daily)
+
 	for i := range q.events {
 		e := &q.events[i]
 		if e.ID == id {
 			index = i
 		}
 	}
-	if index < 0 || cost <= 0 || daily < cost {
+	if index < 0 || cost <= 0 {
 		return false, nil
 	}
 	e := &q.events[index]
@@ -84,17 +84,13 @@ func (q *Queue) HasCursor(cursor string) bool {
 	return false
 }
 
-// remaining runs under q.mu. Chat and automated attempts share a UTC budget.
+// remaining counts routine chat attempts across this queue under q.mu.
 func (q *Queue) remaining(now time.Time, daily int) int {
-	today := now.UTC().Truncate(24 * time.Hour)
-	day := today.Format(time.DateOnly)
+	day := now.UTC().Format(time.DateOnly)
 	for i := range q.events {
 		e := &q.events[i]
-		if a := e.Investigation; a != nil && !a.Started.Before(today) {
-			daily -= min(daily, a.Tokens)
-		}
 		if e.ChatDay == day {
-			daily -= min(daily, e.ChatTokens)
+			daily -= min(daily, e.RoutineRequests)
 		}
 	}
 	return daily
@@ -107,10 +103,10 @@ func (q *Queue) Remaining(now time.Time, daily int) int {
 }
 
 // ReserveChat counts explicit operator requests without saving the conversation.
-func (q *Queue) ReserveChat(id uint, now time.Time, cost, daily int) (bool, error) {
+func (q *Queue) ReserveChat(id uint, now time.Time, daily int) (bool, error) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	if cost <= 0 || q.remaining(now, daily) < cost {
+	if q.remaining(now, daily) <= 0 {
 		return false, nil
 	}
 	day := now.UTC().Format(time.DateOnly)
@@ -122,9 +118,9 @@ func (q *Queue) ReserveChat(id uint, now time.Time, cost, daily int) (bool, erro
 		old := *e
 		if e.ChatDay != day {
 			e.ChatDay = day
-			e.ChatTokens = 0
+			e.RoutineRequests = 0
 		}
-		e.ChatTokens += cost
+		e.RoutineRequests++
 		if err := q.save(); err != nil {
 			*e = old
 			return false, err

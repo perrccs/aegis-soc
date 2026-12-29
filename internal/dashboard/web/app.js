@@ -430,7 +430,7 @@ let activity;
 let activeCase;
 const decisions = {
   flagged:
-    "Risk reached the flag threshold. A live assessment still requires an eligible scan and budget.",
+    "Risk reached the flag threshold. Eligible high-risk assessments have no daily cap.",
   below_threshold: "Risk fell below the configured activation threshold.",
   cooldown: "An earlier flag for this IP suppressed a repeat escalation.",
   disabled: "Automated scoring was disabled at arrival.",
@@ -487,16 +487,26 @@ function showProgress(e) {
 }
 
 function showBudget(thread) {
-  const blocked = !activity ? "Connecting to AEGIS…" : activity.disabled;
+  const exempt = activity?.eventID === activeCase.e.id && activity?.high_risk;
+  const blocked =
+    !activity || activity.eventID !== activeCase.e.id
+      ? "Checking request limit…"
+      : activity.disabled ||
+        (!exempt && activity.remaining === 0
+          ? "Routine limit reached · resets at 00:00 UTC"
+          : "");
   $("cost").textContent = thread.busy
     ? "Waiting for NVIDIA…"
     : blocked ||
-      `${fmt(activity.cost)} tokens reserved per send · ${fmt(activity.remaining)} left today`;
+      (exempt
+        ? "High risk · No daily cap · Provider charges apply"
+        : `${activity.remaining} of ${activity.limit} routine requests left today`);
   $("send").disabled = thread.busy || !!blocked || !$("question").value.trim();
 }
 
 function bindCase(e, serial) {
   activeCase = { e, serial };
+  pollActivity();
   showProgress(e);
   const thread = threads.get(e.id) || {
     turns: [],
@@ -589,13 +599,20 @@ async function pollActivity() {
   if (polling || document.hidden) return;
   polling = true;
   try {
-    const r = await fetch("/api/activity");
+    const eventID =
+      $("drawer").open && activeCase?.serial === detailRequest
+        ? activeCase.e.id
+        : null;
+    const r = await fetch(
+      "/api/activity" + (eventID == null ? "" : "?event=" + eventID),
+    );
     if (!r.ok) throw Error();
     const previous = activity;
     activity = await r.json();
+    activity.eventID = eventID;
     const a = activity;
     $("activity").innerHTML =
-      `<strong>${icon("pulse")}${esc(a.phase)}${a.event == null ? "" : " · #" + a.event}</strong><span>Every ${esc(a.interval)}</span><span>${a.last_scan.startsWith("0001") ? "First scan underway" : "Last scan " + utc(a.last_scan).slice(11) + " UTC · " + a.findings + (a.findings === 1 ? " source group" : " source groups")}</span><span class="balance">${esc(a.disabled) || fmt(a.remaining) + " tokens available today"}</span>`;
+      `<strong>${icon("pulse")}${esc(a.phase)}${a.event == null ? "" : " · #" + a.event}</strong><span>Every ${esc(a.interval)}</span><span>${a.last_scan.startsWith("0001") ? "First scan underway" : "Last scan " + utc(a.last_scan).slice(11) + " UTC · " + a.findings + (a.findings === 1 ? " source group" : " source groups")}</span><span class="balance">${esc(a.disabled) || a.remaining + " / " + a.limit + " routine requests left"}</span>`;
     const state = activeCase;
     if ($("drawer").open && state?.serial === detailRequest) {
       showBudget(state.thread);

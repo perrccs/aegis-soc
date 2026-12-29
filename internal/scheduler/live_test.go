@@ -83,8 +83,8 @@ func TestJournalAndLiveGate(t *testing.T) {
 		t.Fatal(err)
 	}
 	run()
-	if calls.Load() != 1 {
-		t.Fatal("budget or restart guard failed")
+	if calls.Load() != 2 {
+		t.Fatal("high-risk incident blocked by token estimate or restart guard failed")
 	}
 }
 
@@ -113,5 +113,27 @@ func TestNoRetryOnProviderFailure(t *testing.T) {
 	e, _ := s.q.Lookup(1)
 	if calls.Load() != 1 || e.Investigation == nil || e.Investigation.State != "failed" {
 		t.Fatal(e, calls.Load())
+	}
+}
+
+func TestRiskExemption(t *testing.T) {
+	cfg, err := config.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := New(nil, cfg)
+	now := time.Now()
+	e := queue.Event{CreatedAt: now, Level: 1, Status: "pending", Risk: 80, Decision: "flagged", Source: "crowdsec", Severity: "high", SrcIP: "192.0.2.1"}
+	if !s.HighRisk(e, now) || s.HighRisk(e, now.Add(61*time.Minute)) {
+		t.Fatal("incorrect time window")
+	}
+	cfg.Activation.Threshold = 90
+	if s.HighRisk(e, now) {
+		t.Fatal("ignored updated threshold")
+	}
+	cfg.Activation.Threshold = 80
+	cfg.Allowlist = []string{e.SrcIP}
+	if s.HighRisk(e, now) {
+		t.Fatal("ignored allowlist")
 	}
 }

@@ -13,7 +13,7 @@ AEGIS runs as one Go process. It receives CrowdSec alerts over HTTP, checks the 
 
 ## Security Console
 
-**AEGIS v0.2.0** includes a color theme selector beside the search field. Choose **System** to follow your device, or **Light** or **Dark** to override it. The preference stays in this browser when local storage is available. On small screens, tap the half-filled circle. Run `./aegis-soc --version` to check your build.
+**AEGIS v0.3.0** includes a color theme selector beside the search field. Choose **System** to follow your device, or **Light** or **Dark** to override it. The preference stays in this browser when local storage is available. On small screens, tap the half-filled circle. Run `./aegis-soc --version` to check your build.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/alerts-dark.png">
@@ -44,7 +44,7 @@ The Go binary embeds all console assets. No JavaScript build step, remote fonts,
 
 ## Ask AEGIS about an alert
 
-Open a row and select **Ask AEGIS**. The Overview tab shows the local scoring rule and saved assessment. The console checks worker status every four seconds, so quick stages can finish between updates. The status bar shows the last scan, matching source groups and remaining reservation budget. Looking at progress consumes no model tokens.
+Open a row and select **Ask AEGIS**. The Overview tab shows the local scoring rule and saved assessment. The console checks worker status every four seconds, so quick stages can finish between updates. The status bar shows the last scan, matching source groups and remaining routine requests. Looking at progress consumes no model tokens.
 
 ![Simulated two-turn investigation chat](docs/alert-chat.png)
 
@@ -60,9 +60,9 @@ unset NIM_API_KEY
 
 One key is enough for a model your account can access. Set `NIM_MODEL` if the default is unavailable. Do not paste the key into chat. The first scan runs on startup and can immediately assess eligible pending alerts. Use a private queue for testing.
 
-**Manual questions spend the same daily allowance as automatic assessments.** Sending explicitly requests a reply for the selected event regardless of score or IP cooldown. The default four reservations per UTC day are shared. Shadow mode, offline or critical resource mode, missing credentials and exhausted funds prevent live chat. A failed provider attempt still consumes a reservation.
+**Six routine questions per UTC day.** Follow-ups on active high-risk alerts and automatic assessments have no AEGIS daily cap. NVIDIA can still charge for every request. The console checks eligibility for the selected alert and displays the applicable limit before sending.
 
-The provider receives your question, excerpts from up to two prior exchanges, normalized event facts and an excerpt from any saved report. AEGIS does not attach raw alert payloads or IPs. Anything you type is sent, so omit private data. Chat messages stay in browser memory until reload. The local queue persists the reservation amount and UTC day. Replies are advisory. The interface shows observed worker steps and explanations, without internal reasoning traces.
+The provider receives your question, excerpts from up to two prior exchanges, normalized event facts and an excerpt from any saved report. AEGIS does not attach raw alert payloads or IPs. Anything you type is sent, so omit private data. Chat messages stay in browser memory until reload. The local queue persists the routine request count and UTC day. Replies are advisory. The interface shows observed worker steps and explanations, without internal reasoning traces.
 
 ## Pick a starting point
 
@@ -98,7 +98,7 @@ flowchart TD
     Q --> T[Periodic review]
     Q --> R[Operator CLI]
     T --> L[Local findings and metrics]
-    T --> G{Eligible and within budget?}
+    T --> G{Eligible and outside cooldown?}
     G -->|Yes, with key| N[NVIDIA NIM]
     G -->|No| R
     N -->|Advisory report| Q
@@ -210,7 +210,7 @@ Imagine the following sequence on a host using the default 15-minute timer. Thes
 | 09:03–09:06 | Five SSH authentications fail from the same source | A burst of failures is worth recording |
 | 09:07 | An SSH authentication succeeds from that IP | The sequence warrants closer attention |
 | 09:15 | The next scan reads the sequence | One critical SSH event can enter the queue at risk 90 |
-| 09:15 | The worker evaluates the event | A key, eligible mode and budget can permit one assessment |
+| 09:15 | The worker evaluates the event | A key, eligible mode and available cooldown can permit one assessment |
 | 09:30 | The journal window overlaps the previous check | The stored journal cursor prevents saving the same evidence again |
 
 If all six messages arrive before the first scan, the reader can produce a single critical event. If an earlier scan already recorded the failed attempts, a later scan may add the success as a separate event. The earlier record is still useful.
@@ -345,26 +345,28 @@ Automatic assessments run as part of the scheduled check. Explicit chat requests
 | Pause model traffic | `resource_mode` set to `offline` or `critical` | Keep local collection and scans running |
 | Disable arrival scoring | `ai_activation.enabled` set to `false` | Manual queue and periodic local checks remain available |
 
-Shadow mode models demand at arrival. The live worker rechecks pending status, budget and eligibility at scan time. Treat a week of shadow results as a planning estimate.
+Shadow mode models demand at arrival. The live worker rechecks pending status, cooldown and eligibility at scan time. Treat a week of shadow results as a planning estimate.
 
 ### Follow one request through the checks
 
 1. The worker sorts recent pending events by descending risk. It processes one request at a time.
 2. The event must be `flagged`, come from CrowdSec or the SSH reader, and still pass the current allowlist.
 3. Its score must meet **both** the configured threshold and a hard floor of 80. Setting the local threshold to 60 does not authorize a live request at 60.
-4. The queue checks for an existing attempt, a recent reservation for the IP and enough remaining daily allowance.
+4. The queue checks for an existing attempt and a recent automatic reservation for the IP.
 5. AEGIS writes a reservation to disk **before** sending the summary. A storage failure prevents the request.
 6. A successful assessment is saved under `investigation.report`. The event remains pending until a person reviews it.
 
-### Budget arithmetic you can check
+### Routine and high-risk requests
 
-| Example | Daily allowance | Reservation per attempt | Maximum attempts per UTC day |
-| --- | ---: | ---: | ---: |
-| Sample settings | 20,000 | 5,000 | 4 |
-| One assessment per day | 5,000 | 5,000 | 1 |
-| Allowance smaller than one reservation | 4,999 | 5,000 | 0 |
+| Request | AEGIS daily limit |
+| --- | --- |
+| Routine chat across the entire queue | Six attempts, reset at midnight UTC |
+| Chat about a qualifying high-risk event | Uncapped while eligible |
+| Automatic high-risk assessments | Uncapped across incidents, one attempt per event with a per-IP cooldown |
 
-The calculation uses whole reservations. A small reply does not release the unused portion. The client requests a maximum of 512 output tokens. Live configuration requires a reservation of at least 1,024 tokens per attempt. These controls bound attempts within a queue file. Use the provider's usage records for actual token counts and costs.
+The exemption applies only to the selected pending, flagged level 1 event from CrowdSec or the SSH journal. Its risk must meet both 80 and the configured threshold. Its source must pass current policy and it must be inside the scan lookback, normally one hour. Other events remain subject to the routine limit. Reviewing the event ends its exemption.
+
+AEGIS counts attempted routine sends, including provider errors. Counts survive restart in the same queue. The v0.3.0 counter starts fresh on upgrade from token-based accounting. The client still requests at most 512 output tokens. The shadow simulation retains its separate token budget. **Live high-risk requests can incur unbounded provider costs.** Limit access to the dashboard and webhook to trusted users and senders.
 
 A failed or interrupted attempt keeps its reservation. The same event is never retried automatically. Three consecutive client failures pause requests for 30 minutes. The circuit breaker lives in memory. Reservations survive a restart because they are stored in the queue. Switching files or restoring an older snapshot can remove that history.
 
@@ -407,7 +409,8 @@ The runner prefers `configs/aegis.local.json` over [the sample](configs/aegis.js
 | `ai_activation.minimum_risk_score` | `80` | Which events should receive an immediate flag? |
 | `ai_activation.correlation_window` | `10m` | How far apart can two related labels arrive? |
 | `ai_activation.duplicate_cooldown` | `1h` | When can one IP qualify again? |
-| `ai_activation.daily_token_budget` | `20000` | How many full reservations fit in one UTC day? |
+| `ai_activation.daily_request_limit` | `6` | Routine chat attempts per UTC day. |
+| `ai_activation.daily_token_budget` | `20000` | Token estimate for shadow mode only. |
 | `token_budget_per_incident` | `5000` | This setting belongs at the top level of the JSON file. |
 
 Restart after changing configuration. The runner switches to the repository root, so relative queue paths resolve there. If you run the binary directly from a service manager, set a working directory or use absolute paths. Check your provider account for an available model before enabling NIM.
@@ -463,7 +466,7 @@ Counters appear on first use and reset when the process restarts. Compare change
 | `aegis_scan_findings_total` | Findings logged for a new or changed source group |
 | `aegis_journal_findings_total` | SSH findings saved from the journal |
 | `aegis_journal_errors_total` | Journal collection or storage errors |
-| `aegis_nim_requests_total` | Automatic and manual attempts after reservation |
+| `aegis_nim_requests_total` | Automatic and manual attempts |
 | `aegis_chat_requests_total` | Manual attempts included in the NIM total |
 | `aegis_nim_errors_total` | Failed assessment calls |
 
@@ -507,7 +510,7 @@ Check the method and rendered body. Use POST, send one object, keep it within 64
 <details>
 <summary><strong>I see a critical alert but no NVIDIA report.</strong></summary>
 
-Start with `show ID`. Check the decision, current review status and any existing reservation. Verify that the event is recent enough for the next scan, that the service has a key and that shadow mode is off. Check resource mode, provider model availability, remaining daily allowance and source cooldown. A high score alone does not guarantee a request.
+Start with `show ID`. Check the decision, current review status and any existing reservation. Verify that the event is recent enough for the next scan, that the service has a key and that shadow mode is off. Check resource mode, provider model availability, source cooldown and provider quota. A high score alone does not guarantee a request.
 
 </details>
 
