@@ -11,3 +11,11 @@ data/
 # OS
 .DS_Store
 /configs/aegis.local.json
+.env
+.env.*
+*.access/
+*.secret
+*.key
+*.pem
+*.audit
+*.lock

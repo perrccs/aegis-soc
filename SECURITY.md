@@ -1,0 +1,68 @@
+# AEGIS security and migration
+
+These settings apply to v0.4.0 on Linux. CrowdSec and Vigil stay separate. Do not share your NVIDIA key with either service.
+
+## First start and upgrades
+
+1. Use Go 1.26.12 or a newer patched version. Run AEGIS under a dedicated unprivileged account on a trusted host.
+2. Remove nonempty `nim_api_key` values from JSON. Rotate any credential that was committed, logged or shared. Removing a file does not erase its history. Leave both NIM key variables unset for local-only operation.
+3. Use numeric loopback listeners and a private queue directory. Stop older writers. Back up the old queue privately and inspect old pending records before enabling inference. Earlier versions allowed unauthenticated delivery, and this release does not retroactively authenticate old records or sanitize old files.
+4. Run `./scripts/build.sh` then `./scripts/run.sh`. The first start creates independent random 256-bit credentials. No passwords are printed. The default directory is `data/events.json.access/`. A custom queue uses the same path with `.access` appended.
+5. Open [the local dashboard](http://127.0.0.1:8080/). Use the username `viewer` for ordinary monitoring or `operator` for chat. Retrieve the matching password privately from the same-named file, for example `cat data/events.json.access/viewer` in a trusted, unrecorded terminal. Avoid pasting passwords into chat, URLs, shell command arguments or tickets.
+
+| Credential file | Access |
+| --- | --- |
+| `viewer` | Dashboard, event evidence, reports and metrics |
+| `operator` | Viewer privileges plus manual requests that can incur costs |
+| `webhook` | CrowdSec notification delivery only |
+| `audit-key` | Local integrity checks only. Never distribute this key. |
+
+HTTP Basic credentials travel over local HTTP. Keep both listeners private and avoid browser password syncing on shared systems. The CLI relies on operating system file permissions. A user with access to the queue directory can bypass HTTP roles. Configure existing Prometheus scrapers with Basic username `viewer` and a protected password file.
+
+To rotate an access password, stop AEGIS and replace only that role's file with a new 32-byte random hex value using owner-only permissions. Restart and update the relevant client. Keep the audit key with its original audit history. Do not rotate it by deleting the access directory.
+
+## Keep NVIDIA credentials outside the checkout
+
+Use the following Bash block once in a private terminal. It creates a new file and refuses to replace an existing one.
+
+```bash
+(
+  set -eu
+  set +x
+  umask 077
+  mkdir -p "$HOME/.config/aegis"
+  set -C
+  read -rsp 'NVIDIA NIM key: ' secret
+  printf '\n'
+  test -n "$secret"
+  printf '%s\n' "$secret" > "$HOME/.config/aegis/nim-key"
+)
+```
+
+Start with `NIM_API_KEY_FILE="$HOME/.config/aegis/nim-key" ./scripts/run.sh`. The file must be a regular file owned by the service user with no group or other permissions. A direct `NIM_API_KEY` is still supported for compatibility. Never set both. An environment value may be observable by privileged processes and tooling. A credential file avoids putting the key into the startup environment.
+
+The live client accepts only `https://integrate.api.nvidia.com/v1`, uses standard TLS validation, ignores proxy environment variables and refuses redirects. Check your NVIDIA account for model access. The SSH reader runs the absolute system journal binary with a minimal environment. AEGIS cannot protect a credential from a compromised host, administrator or process with equivalent privileges.
+
+## CrowdSec notifications
+
+Stock CrowdSec can use a static header. Copy only the contents of the `webhook` file into a protected notification definition readable by CrowdSec. Use `Authorization: "Bearer YOUR_WEBHOOK_TOKEN"`. Keep this definition out of Git. Do not log headers at debug level. A working webhook can trigger paid assessments, so protect this token even when deliveries come from localhost.
+
+For senders capable of signing requests, set `"signed_webhook": true` in the AEGIS JSON configuration. This disables the bearer fallback. Send the Unix timestamp in seconds in `X-Aegis-Timestamp` and the lowercase hex HMAC-SHA256 in `X-Aegis-Signature`. The input is the timestamp in ASCII, a literal period, then the exact POST body bytes. Use the webhook file's text without its trailing newline as the HMAC key. Keep clocks synchronized. AEGIS accepts five minutes of skew and rejects repeated signatures in the running process. The replay cache clears on restart. Static CrowdSec headers alone cannot produce dynamic signatures.
+
+## Isolation and audit
+
+The optional [systemd unit](deploy/aegis-soc.service) runs without Linux capabilities and uses a private state directory. Install the binary at `/usr/local/bin/aegis-soc` and a root-owned, service-readable configuration without secrets at `/etc/aegis-soc/config.json`. Relative queue paths resolve under `/var/lib/aegis-soc`. The commented credential settings use systemd credentials. Journal group access is optional and broad. Disable the SSH reader when that access is inappropriate.
+
+The owner-only `.audit` file beside the queue records service starts, authenticated deliveries, chat and assessment requests, and CLI review actions. Entries include timestamps, fixed action labels and event IDs where applicable. A keyed chain is verified when opening the service or reviewing an alert. An integrity failure stops that operation. Preserve evidence and investigate before restoring a verified backup. The chain cannot detect removal of a suffix, rollback of the entire file or forgery by someone holding the audit key. Store independent protected backups and monitor disk usage.
+
+Incoming webhook text containing recognized credentials is redacted. Chat rejects recognized keys. These checks cannot identify every secret or encoding. Never intentionally submit secrets. Model context excludes raw alert messages. Model output is displayed as advisory text with no execution tools. No automated firewall or host containment action is enabled. Disruptive changes require a human using separate administrative tools.
+
+## Dependency checks
+
+AEGIS uses the Go standard library. It embeds no upstream source trees. The local upstream reference revisions are CrowdSec `c3a73287ec372692d031e4f87176f9ccdb10ed1f` and Vigil `9148923fbed6232ee4f02cf0266e8a356ac3431d`. Review those projects' own updates before deploying them.
+
+Run `go test -race ./...`, `go vet ./...` and `govulncheck ./...` after each upgrade. A clean scan covers known advisories in the scanned Go code, not the safety of the entire deployment.
+
+## Verification scope for v0.4.0
+
+VM checks covered browser sign-in, role restrictions, webhook authentication and replay handling, synthetic key redaction, private file permissions and restart behavior. NVIDIA tests used a local mock. The systemd profile has not been run under a system manager. CrowdSec and Vigil were not deployed or audited as part of these checks.

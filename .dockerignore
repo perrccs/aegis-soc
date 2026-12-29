@@ -1,0 +1,9 @@
+.git
+.env*
+**/*.secret
+**/*.key
+**/*.pem
+**/*.access
+**/*.audit
+**/data
+**/*.local.json

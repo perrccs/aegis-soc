@@ -25,7 +25,8 @@ func (s *Scheduler) readJournal(ctx context.Context, now time.Time) error {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	since := now.Add(-max(2*s.cfg.ScanDuration, 30*time.Minute))
-	cmd := exec.CommandContext(ctx, "journalctl", "--quiet", "--no-pager", "--output=json", "--output-fields=MESSAGE", "--lines=5000", "--since=@"+strconv.FormatInt(since.Unix(), 10), "_COMM=sshd", "_COMM=sshd-session", "_COMM=sshd-auth")
+	cmd := exec.CommandContext(ctx, "/usr/bin/journalctl", "--quiet", "--no-pager", "--output=json", "--output-fields=MESSAGE", "--lines=5000", "--since=@"+strconv.FormatInt(since.Unix(), 10), "_COMM=sshd", "_COMM=sshd-session", "_COMM=sshd-auth")
+	cmd.Env = []string{"LANG=C", "PATH=/usr/bin:/bin"}
 	pipe, err := cmd.StdoutPipe()
 	if err != nil {
 		return err

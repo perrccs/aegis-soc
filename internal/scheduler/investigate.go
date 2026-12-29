@@ -39,6 +39,10 @@ func (s *Scheduler) investigate(ctx context.Context, events []queue.Event) {
 		if !ok {
 			continue
 		}
+		if err := s.record("automatic.assessment.requested", e.ID); err != nil {
+			log.Print("Audit unavailable")
+			return
+		}
 		kind := "CrowdSec alert"
 		if e.Source == "journal" {
 			kind = "SSH authentication failures"
@@ -61,6 +65,9 @@ func (s *Scheduler) investigate(ctx context.Context, events []queue.Event) {
 		if err != nil {
 			metrics.Inc("aegis_nim_errors_total")
 			log.Printf("NIM request failed for event %d", e.ID)
+		}
+		if s.sensitive(report) {
+			report = ""
 		}
 		s.phase("Saving assessment", &e.ID)
 		if err := s.q.Finish(e.ID, report); err != nil {

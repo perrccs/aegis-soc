@@ -1,5 +1,7 @@
 # AEGIS SOC
 
+> **Upgrading to v0.4.0?** [Read the security setup](SECURITY.md) before restarting. The dashboard, metrics and webhook require separate credentials. Remove keys from JSON and use a private NVIDIA key file.
+
 **A single-host security monitor that can spend a quiet day without making a single model request.**
 
 Five SSH logins fail. The sixth succeeds. An administrator may have finally picked the right key. Someone else may have just gained access. AEGIS saves the sequence for review, assigns it a risk score and, if you have enabled live inference, can ask NVIDIA for a short assessment. The person investigating still gets to decide what happened.
@@ -13,7 +15,7 @@ AEGIS runs as one Go process. It receives CrowdSec alerts over HTTP, checks the 
 
 ## Security Console
 
-**AEGIS v0.3.0** includes a color theme selector beside the search field. Choose **System** to follow your device, or **Light** or **Dark** to override it. The preference stays in this browser when local storage is available. On small screens, tap the half-filled circle. Run `./aegis-soc --version` to check your build.
+**AEGIS v0.4.0** includes a color theme selector beside the search field. Choose **System** to follow your device, or **Light** or **Dark** to override it. The preference stays in this browser when local storage is available. On small screens, tap the half-filled circle. Run `./aegis-soc --version` to check your build.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/alerts-dark.png">
@@ -38,7 +40,7 @@ The console refreshes every 30 seconds while visible with the detail panel close
 
 </details>
 
-**Local access only.** The console shares the metrics listener and is disabled on wildcard and non-loopback bindings. Use the numeric loopback address printed at startup. Any local user with access to this port can read sensitive evidence and use the configured chat budget. Only run it on a trusted host. Keep the console and its API off public proxies. Review changes still use the [CLI](#review-alerts-locally).
+**Local sign-in.** The service creates owner-only passwords at first startup. Sign in as `viewer` to inspect alerts or `operator` to chat. Read the corresponding file in `data/events.json.access/` privately. Metrics also require authentication. Keep the console off public proxies. See [credential roles and rotation](SECURITY.md).
 
 The Go binary embeds all console assets. No JavaScript build step, remote fonts, external analytics or separate dashboard service are required. The UI draws on [CrowdSec’s Alerts Explorer](https://docs.crowdsec.net/) and [Vigil’s findings workflow](https://github.com/Vigil-SOC/vigil). It reads the AEGIS queue directly. There is no live Vigil connection.
 
@@ -48,14 +50,11 @@ Open a row and select **Ask AEGIS**. The Overview tab shows the local scoring ru
 
 ![Simulated two-turn investigation chat](docs/alert-chat.png)
 
-For a live session, use Bash in the repository root. Confirm the configured endpoint belongs to your intended provider first. The key is entered without echoing it or putting it in shell history.
+For a live session, [create a private key file](SECURITY.md#keep-nvidia-credentials-outside-the-checkout) outside the repository. The service accepts only the official NVIDIA endpoint.
 
 ```bash
 ./scripts/build.sh
-read -rsp 'NVIDIA NIM key: ' NIM_API_KEY
-printf '\n'
-NIM_API_KEY="$NIM_API_KEY" ./scripts/run.sh
-unset NIM_API_KEY
+NIM_API_KEY_FILE="$HOME/.config/aegis/nim-key" ./scripts/run.sh
 ```
 
 One key is enough for a model your account can access. Set `NIM_MODEL` if the default is unavailable. Do not paste the key into chat. The first scan runs on startup and can immediately assess eligible pending alerts. Use a private queue for testing.
@@ -117,7 +116,7 @@ A useful first adapter would store the Vigil case ID beside the AEGIS event, pre
 
 This lab creates a fresh queue and uses documentation-only IP addresses. It disables the SSH reader for reproducible results and clears the model key in the service process. No CrowdSec installation, real login attempts or cloud credentials are needed.
 
-**Tools** — Linux, Bash, Git, Go 1.26 or newer and curl. The native build is the supported path for this walkthrough. The Compose file currently references a missing Dockerfile.
+**Tools** — Linux, Bash, Git, Go 1.26.12 or newer and curl. The native build is the supported path for this walkthrough. The Compose file currently references a missing Dockerfile.
 
 ### 1. Build the binary
 
@@ -143,14 +142,13 @@ cat > "$lab/config.json" <<EOF
   "crowdsec_webhook_addr": "127.0.0.1:19001",
   "queue_path": "$lab/events.json",
   "scan_interval": "10s",
-  "scan_ssh_journal": false,
-  "nim_api_key": ""
+  "scan_ssh_journal": false
 }
 EOF
-NIM_API_KEY='' ./scripts/run.sh --config "$lab/config.json"
+NIM_API_KEY_FILE='' NIM_API_KEY='' ./scripts/run.sh --config "$lab/config.json"
 ```
 
-These ports belong to the lab. Normal installations use `8080` and `9001`. If a lab port is occupied, change it in both the temporary configuration and the commands below.
+The lab credentials are in `$lab/events.json.access/`. Use the viewer or operator file for the corresponding browser login. These ports belong to the lab. Normal installations use `8080` and `9001`. If a lab port is occupied, change it in both the temporary configuration and the commands below.
 
 ### 3. Send four alerts
 
@@ -160,7 +158,7 @@ Open terminal B in the same repository. Set `lab` to the directory printed in te
 read -r -p 'Lab directory from terminal A: ' lab
 for scenario in login-anomaly login-anomaly session-change session-change
 do
-  curl -sS -o /dev/null -w '%{http_code}\n' \
+  printf 'Authorization: Bearer %s\n' "$(<"$lab/events.json.access/webhook")" | curl -H @- -sS -o /dev/null -w '%{http_code}\n' \
     -H 'Content-Type: application/json' \
     -d "{\"source_ip\":\"192.0.2.10\",\"severity\":\"high\",\"scenario\":\"$scenario\"}" \
     http://127.0.0.1:19001/webhooks/crowdsec
@@ -183,7 +181,7 @@ Expect four `202` responses. Each means the queue accepted an event. The table b
 
 ```bash
 ./scripts/run.sh --config "$lab/config.json" show 2
-curl -fsS http://127.0.0.1:18080/metrics | grep '^aegis_'
+printf 'user = "viewer:%s"\n' "$(<"$lab/events.json.access/viewer")" | curl -K - -fsS http://127.0.0.1:18080/metrics | grep '^aegis_'
 ```
 
 Look for `aegis_alerts_total 4`, `aegis_escalations_total 4` and `aegis_ai_flagged_total 1`. After the next ten-second scan, expect a scan finding as well. There should be no NIM request counter in this fresh, keyless process.
@@ -301,6 +299,7 @@ format: |
 url: http://127.0.0.1:9001/webhooks/crowdsec
 method: POST
 headers:
+  Authorization: "Bearer YOUR_WEBHOOK_TOKEN"
   Content-Type: application/json
 ```
 
@@ -312,7 +311,7 @@ headers:
 Use [CrowdSec's notification documentation](https://docs.crowdsec.net/docs/notification_plugins/intro/) for installation-specific paths and profile controls. When CrowdSec runs inside a container, its loopback address usually refers to that container. Plan connectivity before changing either listener.
 
 > [!WARNING]
-> Neither AEGIS HTTP endpoint authenticates callers. A sender can supply its own severity and IP. Keep both listeners on loopback or behind an authenticated, access-controlled intermediary. Only grant webhook access to trusted senders, particularly when a model key is present.
+> Replace the placeholder with the separately generated webhook token in CrowdSec's protected configuration. Never use your NVIDIA key here. Both AEGIS listeners require numeric loopback addresses. See [signed delivery](SECURITY.md#crowdsec-notifications) for compatible senders.
 
 ## Read the SSH journal
 
@@ -339,7 +338,7 @@ Automatic assessments run as part of the scheduled check. Explicit chat requests
 
 | Goal | Configuration | Result |
 | --- | --- | --- |
-| Run locally | Empty JSON key and no `NIM_API_KEY` in the environment | Local scores, flags and scheduled checks |
+| Run locally | No `NIM_API_KEY` or `NIM_API_KEY_FILE` set | Local scores, flags and scheduled checks |
 | Estimate demand | `ai_activation.shadow_mode` set to `true` | Simulated reservations and `would_activate` decisions |
 | Request assessments | Valid key, activation enabled, shadow off and `normal` or `economy` resource mode | Eligible pending events can reach the configured endpoint |
 | Pause model traffic | `resource_mode` set to `offline` or `critical` | Keep local collection and scans running |
@@ -383,7 +382,7 @@ For automatic requests, the NIM worker constructs a short assessment prompt from
 | Count of pending events from this IP | Usernames and exact scenario labels |
 | Whether scenarios differ | Queue file, local event IDs and journal cursors |
 
-The configured provider receives the model name, authentication credential and ordinary connection metadata. Check `NIM_BASE_URL` before supplying a key. A custom endpoint receives the credential too. Keep the key out of Git and shell history. Use a private service environment or secret manager.
+The official NVIDIA endpoint receives the model name, authentication credential and ordinary connection metadata. Keep the key out of Git and shell history. Use a private credential file.
 
 The report is advisory. AEGIS does not execute shell commands from it, ban an IP because of it or forward it to Vigil. If you share an event for review, inspect the entire local record first. The local payload can contain much more detail than the model received.
 
@@ -396,7 +395,7 @@ test -e configs/aegis.local.json || cp configs/aegis.json configs/aegis.local.js
 chmod 600 configs/aegis.local.json
 ```
 
-The runner prefers `configs/aegis.local.json` over [the sample](configs/aegis.json). An explicit `--config` wins. Each file loads over Go's built-in defaults. The runner does not merge both JSON files. Nonempty `NIM_API_KEY`, `NIM_MODEL` and `NIM_BASE_URL` environment values override their JSON counterparts.
+The runner prefers `configs/aegis.local.json` over [the sample](configs/aegis.json). An explicit `--config` wins. Each file loads over Go's built-in defaults. The runner does not merge both JSON files. Set `NIM_MODEL` to override the configured model. Store the credential separately. Custom provider URLs are rejected.
 
 | Setting | Sample value | What to verify |
 | --- | --- | --- |
@@ -450,7 +449,7 @@ Pause upstream notification delivery where practical, stop AEGIS, review the int
 Read the endpoint on a normal installation with the following command.
 
 ```bash
-curl -fsS http://127.0.0.1:8080/metrics | grep '^aegis_'
+curl -u viewer -fsS http://127.0.0.1:8080/metrics | grep '^aegis_'
 ```
 
 Counters appear on first use and reset when the process restarts. Compare changes over the same time window. A missing counter on a fresh process can simply mean that event has never occurred.

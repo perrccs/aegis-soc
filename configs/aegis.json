@@ -3,7 +3,6 @@
   "crowdsec_webhook_addr": "127.0.0.1:9001",
   "queue_path": "data/events.json",
   "nim_base_url": "https://integrate.api.nvidia.com/v1",
-  "nim_api_key": "",
   "nim_model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
   "allowlist": ["127.0.0.1", "192.0.2.10"],
   "max_ban_duration": "24h",

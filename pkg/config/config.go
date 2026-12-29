@@ -5,9 +5,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/netip"
-	"net/url"
 	"os"
+	"strings"
 	"time"
+
+	"aegis-soc/internal/guard"
 )
 
 type Activation struct {
@@ -24,6 +26,7 @@ type Activation struct {
 
 // Config holds the full AEGIS SOC configuration.
 type Config struct {
+	SignedWebhook       bool          `json:"signed_webhook"`
 	Journal             bool          `json:"scan_ssh_journal"`
 	ScanInterval        string        `json:"scan_interval"`
 	ScanDuration        time.Duration `json:"-"`
@@ -32,7 +35,7 @@ type Config struct {
 	CrowdSecWebhookAddr string        `json:"crowdsec_webhook_addr"`
 	QueuePath           string        `json:"queue_path"`
 	NIMBaseURL          string        `json:"nim_base_url"`
-	NIMAPIKey           string        `json:"nim_api_key"`
+	NIMAPIKey           string        `json:"-"`
 	NIMModel            string        `json:"nim_model"`
 	Allowlist           []string      `json:"allowlist"`
 	MaxBanDuration      string        `json:"max_ban_duration"`
@@ -67,6 +70,15 @@ func Load(path string) (*Config, error) {
 		if err != nil {
 			return nil, err
 		}
+		var legacy struct {
+			Key string `json:"nim_api_key"`
+		}
+		if err := json.Unmarshal(data, &legacy); err != nil {
+			return nil, fmt.Errorf("invalid JSON config")
+		}
+		if legacy.Key != "" {
+			return nil, fmt.Errorf("remove nim_api_key from JSON and use NIM_API_KEY_FILE or NIM_API_KEY")
+		}
 		if err := json.Unmarshal(data, cfg); err != nil {
 			return nil, err
 		}
@@ -92,21 +104,32 @@ func Load(path string) (*Config, error) {
 	if err != nil || a.CooldownDuration <= 0 {
 		return nil, fmt.Errorf("invalid duplicate_cooldown")
 	}
-	cfg.NIMAPIKey = getEnv("NIM_API_KEY", cfg.NIMAPIKey)
+	for _, addr := range []string{cfg.ListenAddr, cfg.CrowdSecWebhookAddr} {
+		ap, err := netip.ParseAddrPort(addr)
+		if err != nil || !ap.Addr().IsLoopback() {
+			return nil, fmt.Errorf("listeners must use a numeric loopback IP and port")
+		}
+	}
+	cfg.NIMAPIKey = os.Getenv("NIM_API_KEY")
+	if path := os.Getenv("NIM_API_KEY_FILE"); path != "" {
+		if cfg.NIMAPIKey != "" {
+			return nil, fmt.Errorf("choose only one NIM key source")
+		}
+		cfg.NIMAPIKey, err = guard.ReadSecret(path)
+		if err != nil {
+			return nil, fmt.Errorf("cannot load NIM key file: %w", err)
+		}
+	}
 	cfg.NIMModel = getEnv("NIM_MODEL", cfg.NIMModel)
-	cfg.NIMBaseURL = getEnv("NIM_BASE_URL", cfg.NIMBaseURL)
-	if cfg.NIMAPIKey != "" && cfg.Activation.Enabled && !cfg.Activation.Shadow {
-		endpoint, err := url.Parse(cfg.NIMBaseURL)
-		if err != nil || endpoint.Hostname() == "" || endpoint.User != nil || endpoint.RawQuery != "" || endpoint.Fragment != "" {
-			return nil, fmt.Errorf("invalid NIM base URL")
-		}
-		ip, _ := netip.ParseAddr(endpoint.Hostname())
-		if endpoint.Scheme != "https" && !(endpoint.Scheme == "http" && ip.IsLoopback()) {
-			return nil, fmt.Errorf("NIM requires HTTPS except on loopback")
-		}
-		if cfg.TokenBudgetPerInc < 1024 {
-			return nil, fmt.Errorf("live NIM requires at least 1024 reserved tokens per incident")
-		}
+	cfg.NIMBaseURL = strings.TrimRight(getEnv("NIM_BASE_URL", cfg.NIMBaseURL), "/")
+	if cfg.NIMBaseURL != "https://integrate.api.nvidia.com/v1" {
+		return nil, fmt.Errorf("only the official NVIDIA integration endpoint is permitted")
+	}
+	if guard.Redact(cfg.NIMModel, cfg.NIMAPIKey) != cfg.NIMModel {
+		return nil, fmt.Errorf("invalid model name")
+	}
+	if cfg.NIMAPIKey != "" && cfg.Activation.Enabled && !cfg.Activation.Shadow && cfg.TokenBudgetPerInc < 1024 {
+		return nil, fmt.Errorf("live NIM requires at least 1024 reserved tokens per incident")
 	}
 	return cfg, nil
 }

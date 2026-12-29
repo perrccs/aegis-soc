@@ -62,6 +62,14 @@ func (s *Scheduler) Chat(ctx context.Context, id uint, question string, history 
 	if question == "" || len(question) > 1000 || len(history) > 2 {
 		return "", errors.New("Use a question of up to 1,000 bytes and at most two prior exchanges.")
 	}
+	for _, t := range history {
+		if s.sensitive(t.Question) || s.sensitive(t.Answer) {
+			return "", errors.New("Remove credentials from chat history.")
+		}
+	}
+	if s.sensitive(question) {
+		return "", errors.New("Remove credentials before sending.")
+	}
 	if !s.modelMu.TryLock() {
 		return "", errors.New("Another NVIDIA request is active. Try again shortly.")
 	}
@@ -97,6 +105,9 @@ func (s *Scheduler) Chat(ctx context.Context, id uint, question string, history 
 		return "", ctx.Err()
 	}
 	now := time.Now()
+	if err := s.record("operator.chat.requested", id); err != nil {
+		return "", errors.New("Audit unavailable. No request sent.")
+	}
 	if !s.HighRisk(e, now) {
 		ok, err := s.q.ReserveChat(id, now, p.Limit)
 		if err != nil {
@@ -114,6 +125,9 @@ func (s *Scheduler) Chat(ctx context.Context, id uint, question string, history 
 	if err != nil {
 		metrics.Inc("aegis_nim_errors_total")
 		return "", errors.New("NVIDIA request failed. Check your key, model access and endpoint. Failed routine attempts count toward the daily limit.")
+	}
+	if s.sensitive(reply) {
+		return "", errors.New("Sensitive response withheld.")
 	}
 	return reply, nil
 }

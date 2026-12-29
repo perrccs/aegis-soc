@@ -27,7 +27,7 @@ Edit the local file, then restart with `./scripts/run.sh`. Git ignores this file
 | `queue_path` | Use a private local directory and one writer per file. Leave the adjacent `.lock` file in place. Linux releases the lock when the writer exits. Avoid shared storage. |
 | `resource_mode` | Leave `normal` for the initial test. In `critical` and `offline` the scheduler records deferral for qualifying alerts. Events still accumulate. The current level 1 path behaves the same in `economy` and `normal`. |
 
-Leave credentials unset during ingestion tests. Nonempty `NIM_API_KEY`, `NIM_MODEL` and `NIM_BASE_URL` environment values override JSON. A configured key enables live requests with the default settings. Check the endpoint and model before starting.
+Leave both NIM credential variables unset during local tests. Follow the [security setup](SECURITY.md) for the dashboard and CrowdSec credentials.
 
 ## Tune local checks
 
@@ -43,7 +43,7 @@ Each scan reads up to 5,000 recent SSH entries over the longer of 30 minutes and
 
 ### NVIDIA setup and spending limits
 
-Supply `NIM_API_KEY` through your service environment. Check `NIM_MODEL` against your NVIDIA account. Keep `NIM_BASE_URL` set to a trusted endpoint. The default is `https://integrate.api.nvidia.com/v1`. A custom endpoint receives your key. Clear both the environment key and JSON key to stay local.
+Use `NIM_API_KEY_FILE` with an owner-only key file. Check `NIM_MODEL` against your NVIDIA account. The endpoint is restricted to `https://integrate.api.nvidia.com/v1`.
 
 On startup and each scan, one worker checks recent pending events in descending risk order. Only `flagged` events at or above both 80 and the configured threshold qualify. Broader periodic pattern matches alone stay local. Offline, critical resource mode, disabled activation and shadow mode prevent live requests. Previously flagged events can qualify on restart.
 
@@ -74,7 +74,7 @@ vmstat 1 5
 ps -C aegis-soc -o pid,pcpu,rss,etime
 du -h data/events.json
 df -h data
-curl -fsS http://127.0.0.1:8080/metrics
+curl -u viewer -fsS http://127.0.0.1:8080/metrics
 ```
 
 - **Memory** — Compare available memory and process RSS (KiB). Check the later `vmstat` rows for sustained swap traffic in `si` and `so`. Existing swap usage alone cannot tell you whether the host is struggling now.
