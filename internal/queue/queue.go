@@ -180,3 +180,16 @@ func (q *Queue) RecentPending(since time.Time) []Event {
 	}
 	return result
 }
+
+// Latest returns a bounded snapshot in reverse insertion order and the
+// total queue size. Investigation records are immutable once published.
+func (q *Queue) Latest(limit int) ([]Event, int) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	n := len(q.events)
+	result := make([]Event, min(n, limit))
+	for i := range result {
+		result[i] = q.events[n-1-i]
+	}
+	return result, n
+}

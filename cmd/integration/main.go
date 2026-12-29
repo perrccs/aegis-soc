@@ -14,6 +14,7 @@ import (
 	"syscall"
 	"time"
 
+	"aegis-soc/internal/dashboard"
 	"aegis-soc/internal/ingestion"
 	"aegis-soc/internal/policy"
 	"aegis-soc/internal/queue"
@@ -47,8 +48,12 @@ func main() {
 	if err != nil {
 		log.Fatalf("metrics listener: %v", err)
 	}
+	q := queue.NewJSON(cfg.QueuePath)
 	mux := http.NewServeMux()
 	mux.Handle("GET /metrics", metrics.Handler())
+	if dashboard.Mount(mux, listener.Addr(), q) {
+		log.Printf("Local dashboard http://%s/", listener.Addr())
+	}
 	server := &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second}
 	defer server.Close()
 	go func() {
@@ -57,7 +62,6 @@ func main() {
 		}
 	}()
 
-	q := queue.NewJSON(cfg.QueuePath)
 	sched := scheduler.New(q, cfg)
 	pol := policy.New(cfg.Allowlist, cfg.MaxBanDuration)
 	ing := ingestion.New(cfg.CrowdSecWebhookAddr, sched, pol)
