@@ -21,17 +21,19 @@ type Activation struct {
 
 // Config holds the full AEGIS SOC configuration.
 type Config struct {
-	Activation          Activation `json:"ai_activation"`
-	ListenAddr          string     `json:"listen_addr"`
-	CrowdSecWebhookAddr string     `json:"crowdsec_webhook_addr"`
-	QueuePath           string     `json:"queue_path"`
-	NIMBaseURL          string     `json:"nim_base_url"`
-	NIMAPIKey           string     `json:"nim_api_key"`
-	NIMModel            string     `json:"nim_model"`
-	Allowlist           []string   `json:"allowlist"`
-	MaxBanDuration      string     `json:"max_ban_duration"`
-	ResourceMode        string     `json:"resource_mode"`
-	TokenBudgetPerInc   int        `json:"token_budget_per_incident"`
+	ScanInterval        string        `json:"scan_interval"`
+	ScanDuration        time.Duration `json:"-"`
+	Activation          Activation    `json:"ai_activation"`
+	ListenAddr          string        `json:"listen_addr"`
+	CrowdSecWebhookAddr string        `json:"crowdsec_webhook_addr"`
+	QueuePath           string        `json:"queue_path"`
+	NIMBaseURL          string        `json:"nim_base_url"`
+	NIMAPIKey           string        `json:"nim_api_key"`
+	NIMModel            string        `json:"nim_model"`
+	Allowlist           []string      `json:"allowlist"`
+	MaxBanDuration      string        `json:"max_ban_duration"`
+	ResourceMode        string        `json:"resource_mode"`
+	TokenBudgetPerInc   int           `json:"token_budget_per_incident"`
 }
 
 func getEnv(key, def string) string {
@@ -44,7 +46,8 @@ func getEnv(key, def string) string {
 // Load reads configuration from path, applying NIM environment overrides last.
 func Load(path string) (*Config, error) {
 	cfg := &Config{
-		Activation:          Activation{Enabled: true, Shadow: true, Threshold: 80, Window: "10m", Cooldown: "1h", Daily: 20000},
+		ScanInterval:        "15m",
+		Activation:          Activation{Enabled: true, Shadow: false, Threshold: 80, Window: "10m", Cooldown: "1h", Daily: 20000},
 		ListenAddr:          "127.0.0.1:8080",
 		CrowdSecWebhookAddr: "127.0.0.1:9001",
 		QueuePath:           "data/events.json",
@@ -65,13 +68,14 @@ func Load(path string) (*Config, error) {
 	}
 
 	a := &cfg.Activation
-	if a.Enabled && !a.Shadow {
-		return nil, fmt.Errorf("live AI is unavailable, use shadow_mode or disable ai_activation")
-	}
 	if a.Threshold < 1 || a.Threshold > 100 || a.Daily < 0 || cfg.TokenBudgetPerInc <= 0 {
 		return nil, fmt.Errorf("risk score must be 1–100, daily budget nonnegative and incident budget positive")
 	}
 	var err error
+	cfg.ScanDuration, err = time.ParseDuration(cfg.ScanInterval)
+	if err != nil || cfg.ScanDuration < time.Second {
+		return nil, fmt.Errorf("scan_interval must be at least 1s")
+	}
 	a.WindowDuration, err = time.ParseDuration(a.Window)
 	if err != nil || a.WindowDuration <= 0 {
 		return nil, fmt.Errorf("invalid correlation_window")

@@ -29,14 +29,20 @@ Edit the local file, then restart with `./scripts/run.sh`. Git ignores this file
 
 Leave credentials unset during ingestion tests. Nonempty `NIM_API_KEY`, `NIM_MODEL` and `NIM_BASE_URL` environment values override JSON. They do not activate an investigation worker.
 
-## Tune shadow mode
+## Tune local checks
 
-Start with the sample `ai_activation` settings for a week. Use the README example, then send another high alert with the same IP and a different scenario. On a fresh queue the second event should say `would_activate`. Repeating it immediately should say `cooldown`. Use synthetic data in a separate test queue so it does not affect your operational estimates.
+The default `scan_interval` is `15m`. The minimum is `1s` for testing. The lookback is one hour or one interval, whichever is longer. Watch `aegis_scans_total` for completed checks and `aegis_scan_findings_total` for findings. An unchanged finding stays quiet until restart. A new pending alert from that source can trigger another log entry.
+
+Existing local JSON files override the sample. Set `ai_activation.shadow_mode` to false for immediate local flags. Verify with two high alerts from one source using different scenarios. The second should say `flagged` on a fresh queue. Neither mode sends data to a model.
+
+### Optional shadow simulation
+
+Set `ai_activation.shadow_mode` to true to simulate a budget for a week. Use the README example, then send another high alert with the same IP and a different scenario. On a fresh queue the second event should say `would_activate`. Repeating it immediately should say `cooldown`. Use synthetic data in a separate test queue so it does not affect your operational estimates.
 
 - Compare `aegis_ai_would_activate_total` with `aegis_escalations_total` over the same period. The latter counts all manual escalations. Inspect `below_threshold`, `cooldown`, `deferred` and `budget_exhausted` decisions for missed incidents before raising the threshold.
 - Tune `minimum_risk_score`, `correlation_window` and `duplicate_cooldown` in the local JSON. The engine uses receipt time. Distinct scenario names from a shared IP can describe unrelated activity. Review sender mappings and NAT traffic before trusting the signal.
 - Each simulated activation reserves the full `token_budget_per_incident`. The daily allowance resets at midnight UTC. Cooldowns and reservations survive restarts and manual review through the queue file. Switching to a fresh file resets this history. Metrics reset on restart.
-- Set `ai_activation.enabled` to false to turn off scoring. When enabled, `shadow_mode` must be true. Live inference is unavailable. A key alone never enables it.
+- Set `ai_activation.enabled` to false to turn off scoring. Periodic local checks run independently. Live inference is unavailable. A key alone never enables it.
 
 ## Measure before adding services
 
@@ -79,4 +85,4 @@ If snapshot writes become a bottleneck, prioritize retention and a transactional
 | HTTP 405 or 413 | Use POST and keep each body at or below 64 KiB. |
 | HTTP 500 | Check directory permissions and disk space. Look for `aegis_queue_errors_total` on the metrics endpoint. |
 | Empty metrics | Counters appear on first use and reset on restart. Send one valid test event. |
-| Events stay pending | Use the [local review commands](README.md#review-alerts-locally). Shadow decisions leave review status unchanged. |
+| Events stay pending | Use the [local review commands](README.md#review-alerts-locally). Local checks leave review status unchanged. |
