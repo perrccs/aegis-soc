@@ -1,4 +1,4 @@
-// Package dashboard serves a read-only, local alert explorer.
+// Package dashboard serves the local alert explorer and investigation chat.
 package dashboard
 
 import (
@@ -12,7 +12,9 @@ import (
 	"time"
 
 	"aegis-soc/internal/queue"
+	"aegis-soc/internal/scheduler"
 	"aegis-soc/internal/version"
+	"io"
 )
 
 //go:embed web/*
@@ -21,7 +23,7 @@ var assets embed.FS
 const limit = 5000
 
 // Mount keeps the console off wildcard and non-loopback metrics listeners.
-func Mount(mux *http.ServeMux, addr net.Addr, q *queue.Queue) bool {
+func Mount(mux *http.ServeMux, addr net.Addr, q *queue.Queue, sched *scheduler.Scheduler) bool {
 	tcp, ok := addr.(*net.TCPAddr)
 	if !ok || !tcp.IP.IsLoopback() {
 		return false
@@ -60,7 +62,34 @@ func Mount(mux *http.ServeMux, addr net.Addr, q *queue.Queue) bool {
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(e)
 	})
-	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
+	ui.HandleFunc("GET /api/activity", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(sched.Activity())
+	})
+	ui.HandleFunc("POST /api/events/{id}/chat", func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Origin") != "http://"+r.Host || r.Header.Get("Content-Type") != "application/json" || r.Header.Get("X-Aegis-Chat") != "1" {
+			http.Error(w, "Same-origin JSON required.", 403)
+			return
+		}
+		id, err := strconv.ParseUint(r.PathValue("id"), 10, strconv.IntSize)
+		var body struct {
+			Question string           `json:"question"`
+			History  []scheduler.Turn `json:"history"`
+		}
+		b, readErr := io.ReadAll(http.MaxBytesReader(w, r.Body, 16384))
+		if err != nil || readErr != nil || json.Unmarshal(b, &body) != nil {
+			http.Error(w, "Invalid chat request.", 400)
+			return
+		}
+		answer, err := sched.Chat(r.Context(), uint(id), body.Question, body.History)
+		if err != nil {
+			http.Error(w, err.Error(), 400)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]string{"answer": answer})
+	})
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		host, port, err := net.SplitHostPort(r.Host)
 		ip, _ := netip.ParseAddr(host)
 		site := r.Header.Get("Sec-Fetch-Site")

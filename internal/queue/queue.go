@@ -14,6 +14,8 @@ import (
 
 // Event represents a normalized security event.
 type Event struct {
+	ChatDay       string         `json:"chat_day,omitempty"`
+	ChatTokens    int            `json:"chat_tokens,omitempty"`
 	JournalCursor string         `json:"journal_cursor,omitempty"`
 	Investigation *Investigation `json:"investigation,omitempty"`
 	Risk          int            `json:"risk_score,omitempty"`
