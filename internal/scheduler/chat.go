@@ -11,6 +11,8 @@ import (
 )
 
 type Progress struct {
+	ManualOnly     bool      `json:"manual_only"`
+	Assessment     string    `json:"assessment,omitempty"`
 	Journal        string    `json:"journal"`
 	JournalEntries int       `json:"journal_entries"`
 	Phase          string    `json:"phase"`
@@ -25,16 +27,18 @@ type Progress struct {
 	Remaining      int       `json:"remaining"`
 }
 
-func (s *Scheduler) phase(name string, id *uint) {
+func (s *Scheduler) phase(name string) {
 	s.progressMu.Lock()
 	defer s.progressMu.Unlock()
 	s.progress.Phase = name
-	s.progress.Event = id
 }
 
 func (s *Scheduler) Activity() Progress {
 	s.progressMu.RLock()
 	p := s.progress
+	if p.Assessment != "" {
+		p.Phase = p.Assessment
+	}
 	s.progressMu.RUnlock()
 	c := s.cfg
 	if !c.Journal {

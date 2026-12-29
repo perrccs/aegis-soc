@@ -1,10 +1,10 @@
 # AEGIS security and migration
 
-These settings apply to v0.5.2 on Linux. CrowdSec and Vigil stay separate. Do not share your NVIDIA key with either service.
+These settings apply to v0.6.0 on Linux. CrowdSec and Vigil stay separate. Do not share your NVIDIA key with either service.
 
 ## First start and upgrades
 
-For v0.5.2, check that the queue is a regular file owned by the service account with mode `0600`. Back up the queue and review ownership before changing permissions. AEGIS refuses queue symlinks, duplicate IDs and files readable by other users. Unknown configuration fields, unsupported resource modes and invalid allowlist entries also stop startup. Both loopback listeners must bind before scanning begins.
+Before upgrading, check that the queue is a regular file owned by the service account with mode `0600`. Back up the queue and review ownership before changing permissions. AEGIS refuses queue symlinks, duplicate IDs and files readable by other users. Unknown configuration fields, unsupported resource modes and invalid allowlist entries also stop startup. Both loopback listeners must bind before scanning begins.
 
 1. Use Go 1.26.12 or a newer patched version. Run AEGIS under a dedicated unprivileged account on a trusted host.
 2. Remove nonempty `nim_api_key` values from JSON. Rotate any credential that was committed, logged or shared. Removing a file does not erase its history. For local-only operation leave both NIM key variables and all three AEGIS_VIGIL_* variables unset.
@@ -57,7 +57,7 @@ The optional [systemd unit](deploy/aegis-soc.service) runs without Linux capabil
 
 The owner-only `.audit` file beside the queue records service starts, authenticated deliveries, chat and assessment requests, and CLI review actions. Entries include timestamps, fixed action labels and event IDs where applicable. A keyed chain is verified when opening the service or reviewing an alert. An integrity failure stops that operation. Preserve evidence and investigate before restoring a verified backup. The chain cannot detect removal of a suffix, rollback of the entire file or forgery by someone holding the audit key. Store independent protected backups and monitor disk usage.
 
-Incoming webhook text containing recognized credentials is redacted. Chat rejects recognized keys. These checks cannot identify every secret or encoding. Never intentionally submit secrets. Model context excludes raw alert messages. Model output is displayed as advisory text with no execution tools. No automated firewall or host containment action is enabled. Disruptive changes require a human using separate administrative tools.
+AEGIS withholds webhook text fields containing recognized keys, private key headers, common credential assignments or URLs with embedded passwords. Chat rejects recognized keys. These checks cannot identify every secret or encoding. Never intentionally submit secrets. Model context excludes raw alert messages. Model output is displayed as advisory text with no execution tools. No automated firewall or host containment action is enabled. Disruptive changes require a human using separate administrative tools.
 
 ## Dependency checks
 

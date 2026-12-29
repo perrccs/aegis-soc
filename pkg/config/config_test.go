@@ -21,7 +21,7 @@ func TestEnvironmentOverridesSample(t *testing.T) {
 }
 
 func TestInvalidActivation(t *testing.T) {
-	for _, field := range []string{`"daily_token_budget":-1`, `"minimum_risk_score":101`, `"correlation_window":"0s"`, `"duplicate_cooldown":"oops"`} {
+	for _, field := range []string{`"automatic_min_interval":"0s"`, `"manual_only_scenarios":["*"]`, `"daily_token_budget":-1`, `"minimum_risk_score":101`, `"correlation_window":"0s"`, `"duplicate_cooldown":"oops"`} {
 		path := t.TempDir() + "/cfg.json"
 		if err := os.WriteFile(path, []byte(`{"ai_activation":{`+field+`}}`), 0600); err != nil {
 			t.Fatal(err)

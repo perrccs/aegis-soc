@@ -1,6 +1,7 @@
 package queue
 
 import (
+	"errors"
 	"fmt"
 	"time"
 )
@@ -14,9 +15,13 @@ type Investigation struct {
 	Report  string    `json:"report,omitempty"`
 }
 
+// ErrPaced means the event remains unsent. The worker should refresh its
+// candidates after the minimum interval, including after a process restart.
+var ErrPaced = errors.New("automatic assessment interval active")
+
 // Reserve persists the attempt before network I/O. An interrupted request
 // still counts because the provider may have received it.
-func (q *Queue) Reserve(id uint, now time.Time, cost int, cooldown time.Duration) (bool, error) {
+func (q *Queue) Reserve(id uint, now time.Time, cost int, cooldown, interval time.Duration) (bool, error) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	index := -1
@@ -34,11 +39,22 @@ func (q *Queue) Reserve(id uint, now time.Time, cost int, cooldown time.Duration
 	if e.Investigation != nil || e.Status != "pending" || e.Decision != "flagged" {
 		return false, nil
 	}
+	paced := false
 	for i := range q.events {
 		prev := &q.events[i]
-		if prev.SrcIP == e.SrcIP && prev.Investigation != nil && now.Sub(prev.Investigation.Started) < cooldown {
+		if prev.Investigation == nil {
+			continue
+		}
+		elapsed := now.Sub(prev.Investigation.Started)
+		if elapsed < interval {
+			paced = true
+		}
+		if prev.SrcIP == e.SrcIP && elapsed < cooldown {
 			return false, nil
 		}
+	}
+	if paced {
+		return false, ErrPaced
 	}
 	e.Investigation = &Investigation{Started: now, Tokens: cost, State: "reserved"}
 	if err := q.save(); err != nil {

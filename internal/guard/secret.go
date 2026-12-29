@@ -16,8 +16,15 @@ import (
 
 var token = regexp.MustCompile(`(?i)(?:vgl_api_|nvapi-|sk-|gh[pousr]_|github_pat_)[a-z0-9_.=-]{8,}|(?:bearer|basic)[ \t]+[a-z0-9+/_=.:-]{8,}`)
 
+// Withhold the whole field for structured credentials. A quoted value or
+// multiline private key can extend well beyond its first whitespace.
+var credentialField = regexp.MustCompile(`(?i)-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----|\b(?:password|passwd|api[_-]?key|client[_-]?secret|access[_-]?token|refresh[_-]?token)["']?\s*[:=]\s*\S|\b[a-z][a-z0-9+.-]*://[^/\s:@]+:[^/\s@]+@`)
+
 // Redact exact configured secrets and common token formats in untrusted text.
 func Redact(s string, secrets ...string) string {
+	if credentialField.MatchString(s) {
+		return "[redacted]"
+	}
 	for _, v := range secrets {
 		if v != "" {
 			s = strings.ReplaceAll(s, v, "[redacted]")

@@ -38,6 +38,7 @@ func TestJournalAndLiveGate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	cfg.Activation.AutomaticDuration = time.Nanosecond // Exercise separate incidents without a wall-clock wait.
 	cfg.Activation.Daily = 5000
 	cfg.Allowlist = []string{"192.0.2.2"}
 	path := filepath.Join(t.TempDir(), "events.json")

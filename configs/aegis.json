@@ -14,6 +14,8 @@
     "minimum_risk_score": 80,
     "correlation_window": "10m",
     "duplicate_cooldown": "1h",
+    "manual_only_scenarios": [],
+    "automatic_min_interval": "10s",
     "daily_request_limit": 6,
     "daily_token_budget": 20000
   },

@@ -14,15 +14,18 @@ import (
 )
 
 type Activation struct {
-	RoutineLimit     int           `json:"daily_request_limit"`
-	Enabled          bool          `json:"enabled"`
-	Shadow           bool          `json:"shadow_mode"`
-	Threshold        int           `json:"minimum_risk_score"`
-	Window           string        `json:"correlation_window"`
-	Cooldown         string        `json:"duplicate_cooldown"`
-	Daily            int           `json:"daily_token_budget"`
-	WindowDuration   time.Duration `json:"-"`
-	CooldownDuration time.Duration `json:"-"`
+	ManualScenarios   []string      `json:"manual_only_scenarios"`
+	AutomaticInterval string        `json:"automatic_min_interval"`
+	AutomaticDuration time.Duration `json:"-"`
+	RoutineLimit      int           `json:"daily_request_limit"`
+	Enabled           bool          `json:"enabled"`
+	Shadow            bool          `json:"shadow_mode"`
+	Threshold         int           `json:"minimum_risk_score"`
+	Window            string        `json:"correlation_window"`
+	Cooldown          string        `json:"duplicate_cooldown"`
+	Daily             int           `json:"daily_token_budget"`
+	WindowDuration    time.Duration `json:"-"`
+	CooldownDuration  time.Duration `json:"-"`
 }
 
 // Config holds the full AEGIS SOC configuration.
@@ -53,9 +56,13 @@ func getEnv(key, def string) string {
 // Load reads configuration from path, applying NIM environment overrides last.
 func Load(path string) (*Config, error) {
 	cfg := &Config{
-		Journal: true, NIMBaseURL: "https://integrate.api.nvidia.com/v1",
-		ScanInterval:        "15m",
-		Activation:          Activation{RoutineLimit: 6, Enabled: true, Shadow: false, Threshold: 80, Window: "10m", Cooldown: "1h", Daily: 20000},
+		Journal:      true,
+		NIMBaseURL:   "https://integrate.api.nvidia.com/v1",
+		ScanInterval: "15m",
+		Activation: Activation{
+			AutomaticInterval: "10s", RoutineLimit: 6, Enabled: true,
+			Threshold: 80, Window: "10m", Cooldown: "1h", Daily: 20000,
+		},
 		ListenAddr:          "127.0.0.1:8088",
 		Allowlist:           []string{"127.0.0.1"},
 		CrowdSecWebhookAddr: "127.0.0.1:9001",
@@ -104,6 +111,11 @@ func Load(path string) (*Config, error) {
 		}
 	}
 	a := &cfg.Activation
+	for i, name := range a.ManualScenarios {
+		if strings.TrimSpace(name) == "" || strings.TrimSpace(name) != name || strings.ContainsAny(name, "*?") {
+			return nil, fmt.Errorf("manual_only_scenarios entry %d must be an exact scenario name", i+1)
+		}
+	}
 	if a.RoutineLimit < 0 {
 		return nil, fmt.Errorf("daily_request_limit cannot be negative")
 	}
@@ -114,6 +126,10 @@ func Load(path string) (*Config, error) {
 	cfg.ScanDuration, err = time.ParseDuration(cfg.ScanInterval)
 	if err != nil || cfg.ScanDuration < time.Second {
 		return nil, fmt.Errorf("scan_interval must be at least 1s")
+	}
+	a.AutomaticDuration, err = time.ParseDuration(a.AutomaticInterval)
+	if err != nil || a.AutomaticDuration < time.Second {
+		return nil, fmt.Errorf("automatic_min_interval must be at least 1s")
 	}
 	a.WindowDuration, err = time.ParseDuration(a.Window)
 	if err != nil || a.WindowDuration <= 0 {

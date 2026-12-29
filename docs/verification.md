@@ -2,6 +2,12 @@
 
 AEGIS v0.5.1 was tested with synthetic alerts on Linux. The integration test ran the official CrowdSec v1.8.3 Linux release, the AEGIS binary and the [Vigil API at 9148923](https://github.com/Vigil-SOC/vigil/tree/9148923fbed6232ee4f02cf0266e8a356ac3431d). Vigil used a fresh PostgreSQL 16 database migrated with its own upgrade command, its application database role and Redis. The test used separate credentials for the submitting account, intended reader and unrelated user.
 
+## v0.6.0 regression checks
+
+A local HTTP test held an inference request open while the scanner completed another pass. The test also verified priority ordering, manual-only routing and processing of a deferred alert. A separate test reopened the same queue and verified that the next reservation respected the original interval.
+
+The browser check exercised sign-in, roles, webhook authentication, replay rejection and operator confirmation against a local test endpoint using Vigil’s request schema. The isolated README lab processed four alerts with zero model calls. The latest full CrowdSec and Vigil integration run was on v0.5.2.
+
 ## v0.5.2 retest
 
 The updated binary passed a second test with the same CrowdSec and Vigil versions. CrowdSec accepted a synthetic machine alert (HTTP 201). The HTTP notification reached AEGIS. A Chromium session signed in as the operator and opened a restricted case (HTTP 200). Vigil returned 200 to the reader and 404 to both other accounts. The case contained no test IP. The SSH reader reported no visible recent entries in this environment.

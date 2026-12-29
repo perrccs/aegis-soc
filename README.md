@@ -9,7 +9,7 @@ AEGIS is a single-host alert monitor for Linux. It receives CrowdSec notificatio
 | NVIDIA NIM | An eligible high-risk alert or an operator question | Returns an advisory assessment. Routine chat has a shared six-request daily limit. Active high-risk requests have no daily cap. |
 | Vigil | An operator confirms a pending alert | Opens a restricted case and saves its ID. |
 
-[First start](SECURITY.md#first-start-and-upgrades) · [Integration checks](docs/verification.md) · [Security and upgrades](SECURITY.md) · [CrowdSec setup](#connect-crowdsec) · [Vigil setup](#send-an-alert-to-vigil) · [NVIDIA settings](#when-nvidia-gets-a-request) · [Operations](RECOMMENDATIONS.md)
+[Release notes](CHANGELOG.md) · [First start](SECURITY.md#first-start-and-upgrades) · [Integration checks](docs/verification.md) · [Security and upgrades](SECURITY.md) · [CrowdSec setup](#connect-crowdsec) · [Vigil setup](#send-an-alert-to-vigil) · [NVIDIA settings](#when-nvidia-gets-a-request) · [Operations](RECOMMENDATIONS.md)
 
 ## Deployment boundary
 
@@ -351,12 +351,20 @@ Automatic assessments run as part of the scheduled check. Explicit chat requests
 
 Shadow mode models demand at arrival. The live worker rechecks pending status, cooldown and eligibility at scan time. Treat a week of shadow results as a planning estimate.
 
+### Handling alert bursts
+
+The local scanner runs independently of NVIDIA. When an assessment takes time, the SSH reader and local correlation can still run on schedule. The dashboard shows the last local scan time separately from model activity.
+
+The worker reads recent pending events in descending risk order and reserves one automatic assessment at a time. The default minimum interval between reservations is ten seconds, including after a restart with the same queue. When the console shows **Automatic assessment queued**, the worker will recheck pending events after a delay. Higher-risk events can move ahead. Events that age out of the lookback remain available for local review.
+
+To review a noisy CrowdSec scenario locally, add its exact name to `ai_activation.manual_only_scenarios` in the local configuration. For example, `["lab/notification"]` excludes noncritical alerts for that scenario from automatic inference. Matching ignores letter case. The default list is empty. This setting leaves critical alerts, SSH findings, manual chat and local evidence intact. A matching event can still contribute to the risk score of another alert.
+
 ### Follow one request through the checks
 
 1. The worker sorts recent pending events by descending risk. It processes one request at a time.
 2. The event must be `flagged`, come from CrowdSec or the SSH reader, and still pass the current allowlist.
 3. Its score must meet **both** the configured threshold and a hard floor of 80. Setting the local threshold to 60 does not authorize a live request at 60.
-4. The queue checks for an existing attempt and a recent automatic reservation for the IP.
+4. The worker skips manual-only scenarios. The queue checks for an existing attempt, the per-IP cooldown and the minimum interval across sources.
 5. AEGIS writes a reservation to disk **before** sending the summary. A storage failure prevents the request.
 6. A successful assessment is saved under `investigation.report`. The event remains pending until a person reviews it.
 
@@ -415,6 +423,8 @@ The runner prefers `configs/aegis.local.json` over [the sample](configs/aegis.js
 | `ai_activation.minimum_risk_score` | `80` | Which events should receive an immediate flag? |
 | `ai_activation.correlation_window` | `10m` | How far apart can two related labels arrive? |
 | `ai_activation.duplicate_cooldown` | `1h` | When can one IP qualify again? |
+| `ai_activation.automatic_min_interval` | `10s` | Minimum spacing between automatic reservations. Minimum value is one second. |
+| `ai_activation.manual_only_scenarios` | `[]` | Exact CrowdSec names for local review of noncritical alerts. |
 | `ai_activation.daily_request_limit` | `6` | Routine chat attempts per UTC day. |
 | `ai_activation.daily_token_budget` | `20000` | Token estimate for shadow mode only. |
 | `token_budget_per_incident` | `5000` | This setting belongs at the top level of the JSON file. |
@@ -473,6 +483,7 @@ Counters appear on first use and reset when the process restarts. Compare change
 | `aegis_journal_findings_total` | SSH findings saved from the journal |
 | `aegis_journal_incomplete_total` | Reads with unreadable entries or at the 5,000-entry limit |
 | `aegis_journal_errors_total` | Journal collection or storage errors |
+| `aegis_automatic_deferred_total` | Times the worker paused for request spacing. One event may cause multiple pauses. |
 | `aegis_nim_requests_total` | Automatic and manual attempts |
 | `aegis_chat_requests_total` | Manual attempts included in the NIM total |
 | `aegis_nim_errors_total` | Failed assessment calls |

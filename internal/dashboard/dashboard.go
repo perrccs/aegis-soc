@@ -76,6 +76,7 @@ func Mount(mux *http.ServeMux, addr net.Addr, q *queue.Queue, sched *scheduler.S
 			if id, err := strconv.ParseUint(raw, 10, strconv.IntSize); err == nil {
 				if e, err := q.Lookup(uint(id)); err == nil {
 					p.HighRisk = sched.HighRisk(e, time.Now())
+					p.ManualOnly = sched.ManualOnly(e)
 				}
 			}
 		}

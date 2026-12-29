@@ -465,7 +465,10 @@ function why(e) {
 }
 function showProgress(e) {
   const a = e.investigation;
-  const reason = why(e);
+  const reason =
+    activity?.eventID === e.id && activity.manual_only
+      ? "Manual review only. This scenario is excluded from automatic NVIDIA requests."
+      : why(e);
   const stage =
     activity?.event === e.id
       ? activity.phase
@@ -657,6 +660,7 @@ async function pollActivity() {
     const state = activeCase;
     if ($("drawer").open && state?.serial === detailRequest) {
       showBudget(state.thread);
+      showProgress(state.e);
       $("chatModel").textContent = a.model;
       if (
         previous?.event === state.e.id ||

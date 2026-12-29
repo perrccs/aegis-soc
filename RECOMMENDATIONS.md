@@ -53,6 +53,10 @@ Routine chat defaults to six attempts per UTC day across the queue. Set `ai_acti
 
 The automatic worker records one reservation per attempt and observes a per-IP cooldown. A failed or interrupted request keeps its reservation and is never retried automatically. Three consecutive failures pause requests for 30 minutes. Changing queue files resets the history. Monitor `aegis_nim_requests_total` and `aegis_nim_errors_total`.
 
+### Tuning automatic review
+
+Watch `aegis_automatic_deferred_total` alongside `aegis_nim_requests_total`. Frequent deferrals during bursts indicate that assessments are arriving faster than the worker can process them. Check whether repeated low-value scenarios need [manual review rules](README.md#handling-alert-bursts) before reducing the interval. Configure spending controls with the provider. Request spacing alone cannot bound the daily bill.
+
 ### Optional shadow simulation
 
 Set `ai_activation.shadow_mode` to true to simulate a budget for a week. Use the README example, then send another high alert with the same IP and a different scenario. On a fresh queue the second event should say `would_activate`. Repeating it immediately should say `cooldown`. Use synthetic data in a separate test queue so it does not affect your operational estimates.

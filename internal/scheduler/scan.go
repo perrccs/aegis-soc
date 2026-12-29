@@ -52,13 +52,17 @@ func findings(events []queue.Event) map[string]uint {
 // RunScans collects local evidence before gated model requests. Repeat findings are quiet until
 // another event arrives for that source or the service restarts.
 func (s *Scheduler) RunScans(ctx context.Context) {
+	wake := make(chan struct{}, 1)
+	done := make(chan struct{})
+	go func() { defer close(done); s.runAssessments(ctx, wake) }()
+	defer func() { <-done }()
 	ticks := time.NewTicker(s.cfg.ScanDuration)
 	defer ticks.Stop()
 	var previous map[string]uint
 	for ctx.Err() == nil {
-		s.phase("Checking queue", nil)
+		s.phase("Checking queue")
 		if s.cfg.Journal {
-			s.phase("Reading SSH journal", nil)
+			s.phase("Reading SSH journal")
 			batch, err := s.readJournal(ctx, time.Now())
 			if ctx.Err() != nil {
 				return
@@ -77,7 +81,7 @@ func (s *Scheduler) RunScans(ctx context.Context) {
 			s.progress.JournalEntries = batch.entries
 			s.progressMu.Unlock()
 		}
-		s.phase("Correlating alerts", nil)
+		s.phase("Correlating alerts")
 		events := s.q.RecentPending(time.Now().Add(-max(time.Hour, s.cfg.ScanDuration)))
 		current := findings(events)
 		metrics.Inc("aegis_scans_total")
@@ -89,14 +93,16 @@ func (s *Scheduler) RunScans(ctx context.Context) {
 			log.Printf("local scan: suspicious activity, inspect event %d", id)
 		}
 		previous = current
-		s.phase("Checking investigation policy", nil)
-		s.investigate(ctx, events)
+
 		s.progressMu.Lock()
 		s.progress.Phase = "Waiting for next scan"
 		s.progress.LastScan = time.Now().UTC()
 		s.progress.Findings = len(current)
-		s.progress.Event = nil
 		s.progressMu.Unlock()
+		select {
+		case wake <- struct{}{}:
+		default:
+		}
 		select {
 		case <-ctx.Done():
 			return
