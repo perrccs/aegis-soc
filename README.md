@@ -1,92 +1,59 @@
 # AEGIS SOC
 
-Event-driven, autonomous Security Operations Center — the defensive counterpart to ARTEX.
+AEGIS is a small Go service for collecting and prioritizing CrowdSec alerts on a single host. It validates each alert, checks the source IP and severity, and saves the result to a local JSON queue. You can try it with just Go and curl.
 
-Built for low-end infrastructure (Pentium G3260, 15GiB RAM) with minimal LLM costs. The AI only investigates when an event actually requires it.
+[Setup and optimization](RECOMMENDATIONS.md) · [Configuration](configs/aegis.json) · [Design goals](EXPLANATION.md) · [Reference hardware](SPECS.md)
 
-## What this is
+## What happens to an alert?
 
-The planned architecture uses these components. The current binary implements ingestion, policy routing, queue storage and metrics.
+| First matching rule | Level | Saved status |
+| --- | --- | --- |
+| Source IP is on the allowlist | 0 | `recorded` |
+| Severity is `info` or `low` | 0 | `recorded` |
+| Severity is `medium`, `high` or `critical` | 1 | `pending` |
 
-| Component | Role |
-|-----------|------|
-| CrowdSec | Log-based detection (deterministic, zero LLM tokens) |
-| Suricata | Network IDS |
-| Wazuh | Host monitoring |
-| Vigil SOC Lite | AI investigation & incident management |
-| NVIDIA NIM | Remote LLM inference (no local GPU needed) |
-| AEGIS integration engine | Event ingestion, scheduling, policy enforcement (this repo) |
+**A pending alert needs review.** The scheduler logs its decision. No worker currently drains the queue, calls NVIDIA NIM or sends cases to Vigil. CrowdSec and its bouncer handle enforcement independently. Level 2 correlation, automatic responses and token budgets are planned.
 
-## Architecture
+## Run locally
 
-```
-CrowdSec webhook ────▶ AEGIS ingestion ────▶ JSON event queue
-                                               │
-                                               ▼
-                                        Policy Engine
-                                          (allowlist, severity)
-                                               │
-              ┌────────────────────────────────┼────────────────────────────────┐
-              ▼                                ▼                                ▼
-         Level 0                          Level 1                          Level 2
-    (CrowdSec only)                  (1 NIM request)              (2–5 NIM requests)
-   deterministic block           AI triage + investigate     deep correlation + respond
-```
-
-Caching, incident budgets and AI investigation are design goals. The scheduler currently logs scheduling and deferral decisions. It makes no model calls.
-
-## Quick start
+Use Bash, Git and Go 1.26 or later. The commands below check out the branch containing this guide. No API key, database or container runtime is required.
 
 ```bash
-# Build
-git clone https://github.com/perrccs/aegis-soc.git
+git clone --branch improve-ingestion https://github.com/perrccs/aegis-soc.git
 cd aegis-soc
-# Requires Go 1.26+
 ./scripts/build.sh
-
-# Optional local overrides
-cp configs/aegis.json configs/aegis.local.json
 ./scripts/run.sh
 ```
 
-The runner prefers the ignored local JSON file and accepts an explicit `--config /path/to/config.json`. Relative paths resolve from the repository root when using the runner. Set `NIM_API_KEY`, `NIM_MODEL` and `NIM_BASE_URL` in the environment to override JSON values. No credentials are needed for ingestion.
-
-Both listeners default to loopback. The webhook is unauthenticated. Keep it local or place it behind an authenticated proxy. Configure the CrowdSec notification template to send one JSON object per POST (64 KiB maximum).
+Leave the service running. In another terminal, send one synthetic alert.
 
 ```bash
-curl -i http://127.0.0.1:9001/webhooks/crowdsec -H 'Content-Type: application/json' \
-  -d '{"scenario":"example","source_ip":"192.0.2.1","severity":"high","message":"test"}'
-curl http://127.0.0.1:8080/metrics
+curl -i http://127.0.0.1:9001/webhooks/crowdsec \
+  -H 'Content-Type: application/json' \
+  -d '{"scenario":"example","source_ip":"192.0.2.1","severity":"high","message":"First test"}'
+curl -fsS http://127.0.0.1:8080/metrics
 ```
 
-A 202 response means the alert was saved. Scenario, source IP and severity are required. Allowlisted sources and `info` or `low` alerts are recorded at level 0. Other `medium`, `high` and `critical` alerts remain pending at level 1. Existing records are unchanged. Counters appear on first use.
+Expect **202 Accepted**. On a fresh process, the metrics output should include these two samples in either order.
 
-The JSON queue rewrites its entire snapshot on each change. Use one process per file and monitor disk usage. There is no automatic retention limit.
+```text
+aegis_alerts_total 1
+aegis_escalations_total 1
+```
 
-Run `go test -race ./...` and `go vet ./...` from the repository root.
+Check `data/events.json` in the repository for a level 1 event with status `pending`. Repeat with `"severity":"low"` and only the alert count should increase. Press Ctrl+C in the first terminal to stop. Events persist across restarts. Counters reset.
 
-## Resource targets
+## Connect CrowdSec
 
-| Component | RAM target |
-|-----------|------------|
-| CrowdSec | 100–300 MiB |
-| AEGIS integration engine | 30–100 MiB |
-| Firewall bouncer | 20–80 MiB |
-| Vigil SOC Lite | 1–3 GiB |
-| **Combined** | **~1.2–3.5 GiB** |
+Configure the HTTP notification template to POST one JSON object per request to the webhook above. Map the source IP to a plain address string and supply a severity from the table. The receiver accepts up to 64 KiB and expects a nonempty `scenario`, a valid `source_ip` and a `severity`. The `message` field is optional. Batched arrays and nested source objects require conversion before delivery.
 
-## Safety goals
+Keep both endpoints on loopback. Neither authenticates callers. The [setup guide](RECOMMENDATIONS.md) covers local overrides, queue maintenance and troubleshooting.
 
-- The LLM never gets unrestricted shell access
-- Allowlisted IPs are never blocked
-- Temporary bans auto-expire
-- High-impact actions (server isolation) require human approval
-- CrowdSec operates independently of the AI layer
+## Develop
 
-## Hardware this was built on
+```bash
+go test -race ./...
+go vet ./...
+```
 
-See `SPECS.md`.
-
-## Status
-
-Early development. Firewall actions are stubs. CrowdSec and its bouncer must enforce decisions independently. Vigil SOC Lite and NIM workers are not connected.
+Follow an alert through [ingestion](internal/ingestion/ingestion.go), [policy](internal/policy/policy.go), [storage](internal/queue/queue.go) and [scheduling](internal/scheduler/scheduler.go). The [entry point](cmd/integration/main.go) connects the services.
