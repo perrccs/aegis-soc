@@ -27,6 +27,9 @@ func (s *Scheduler) Enqueue(e queue.Event) (queue.Event, error) {
 	if err == nil && saved.Decision == "would_activate" {
 		log.Printf("shadow: would investigate event %d (risk %d, reserved %d tokens)", saved.ID, saved.Risk, saved.Reserved)
 	}
+	if err == nil && saved.Decision == "flagged" {
+		log.Printf("local risk alert: event %d score %d", saved.ID, saved.Risk)
+	}
 	return saved, err
 }
 
@@ -35,7 +38,7 @@ func (s *Scheduler) evaluate(e *queue.Event, history []queue.Event) {
 		return
 	}
 	a := s.cfg.Activation
-	if !a.Enabled || !a.Shadow {
+	if !a.Enabled {
 		e.Decision = "disabled"
 		return
 	}
@@ -66,11 +69,11 @@ func (s *Scheduler) evaluate(e *queue.Event, history []queue.Event) {
 		if age < 0 {
 			continue
 		}
-		if age < a.WindowDuration && !strings.EqualFold(prev.Type, e.Type) && (e.Severity == "high" || prev.Severity == "high" || prev.Severity == "critical") {
+		if age < a.WindowDuration && !strings.EqualFold(prev.Type, e.Type) && (e.Severity == "critical" || e.Severity == "high" || prev.Severity == "high" || prev.Severity == "critical") {
 			correlated = true
 		}
 		// A new critical signal can break through an earlier noncritical cooldown.
-		if age < a.CooldownDuration && prev.Decision == "would_activate" && (e.Severity != "critical" || prev.Severity == "critical") {
+		if age < a.CooldownDuration && (prev.Decision == "would_activate" || prev.Decision == "flagged") && (e.Severity != "critical" || prev.Severity == "critical") {
 			duplicate = true
 		}
 	}
@@ -84,6 +87,8 @@ func (s *Scheduler) evaluate(e *queue.Event, history []queue.Event) {
 		e.Decision = "deferred"
 	case duplicate:
 		e.Decision = "cooldown"
+	case !a.Shadow:
+		e.Decision = "flagged"
 	case remaining < s.cfg.TokenBudgetPerInc:
 		e.Decision = "budget_exhausted"
 	default:

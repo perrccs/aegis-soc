@@ -1,0 +1,75 @@
+package scheduler
+
+import (
+	"context"
+	"log"
+	"strings"
+	"time"
+
+	"aegis-soc/internal/queue"
+	"aegis-soc/pkg/metrics"
+)
+
+type activity struct {
+	latest   uint
+	count    int
+	first    string
+	distinct bool
+	high     bool
+	critical bool
+}
+
+// Scan groups pending alerts over a longer window than immediate scoring.
+// Return only the latest event ID per source, keeping payloads out of logs.
+func (s *Scheduler) Scan(now time.Time) map[string]uint {
+	events := s.q.RecentPending(now.Add(-max(time.Hour, s.cfg.ScanDuration)))
+	return findings(events)
+}
+
+func findings(events []queue.Event) map[string]uint {
+	groups := make(map[string]activity)
+	for _, e := range events {
+		g := groups[e.SrcIP]
+		if g.count == 0 {
+			g.first = e.Type
+		}
+		g.distinct = g.distinct || !strings.EqualFold(g.first, e.Type)
+		g.high = g.high || e.Severity == "high"
+		g.critical = g.critical || e.Severity == "critical"
+		g.count++
+		g.latest = max(g.latest, e.ID)
+		groups[e.SrcIP] = g
+	}
+	result := make(map[string]uint)
+	for ip, g := range groups {
+		if g.critical || g.high && g.distinct || g.count >= 3 && g.distinct {
+			result[ip] = g.latest
+		}
+	}
+	return result
+}
+
+// RunScans performs local checks only. Repeat findings are quiet until
+// another event arrives for that source or the service restarts.
+func (s *Scheduler) RunScans(ctx context.Context) {
+	ticks := time.NewTicker(s.cfg.ScanDuration)
+	defer ticks.Stop()
+	var previous map[string]uint
+	for {
+		current := s.Scan(time.Now())
+		metrics.Inc("aegis_scans_total")
+		for ip, id := range current {
+			if old, ok := previous[ip]; ok && old == id {
+				continue
+			}
+			metrics.Inc("aegis_scan_findings_total")
+			log.Printf("local scan: suspicious activity, inspect event %d", id)
+		}
+		previous = current
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticks.C:
+		}
+	}
+}

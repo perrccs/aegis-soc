@@ -8,9 +8,10 @@
   "allowlist": ["127.0.0.1", "192.0.2.10"],
   "max_ban_duration": "24h",
   "resource_mode": "normal",
+  "scan_interval": "15m",
   "ai_activation": {
     "enabled": true,
-    "shadow_mode": true,
+    "shadow_mode": false,
     "minimum_risk_score": 80,
     "correlation_window": "10m",
     "duplicate_cooldown": "1h",

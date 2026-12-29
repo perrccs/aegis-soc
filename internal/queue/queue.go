@@ -164,3 +164,17 @@ func (q *Queue) UpdateStatus(id uint, status string) error {
 func (q *Queue) Close() error {
 	return nil
 }
+
+// RecentPending avoids copying the entire queue for each periodic scan.
+func (q *Queue) RecentPending(since time.Time) []Event {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	var result []Event
+	for i := range q.events {
+		e := &q.events[i]
+		if e.Status == "pending" && e.Level == 1 && !e.CreatedAt.Before(since) {
+			result = append(result, *e)
+		}
+	}
+	return result
+}

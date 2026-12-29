@@ -64,6 +64,7 @@ func main() {
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
+	go sched.RunScans(ctx)
 
 	if err := ing.Start(ctx); err != nil {
 		log.Fatalf("ingestion failed: %v", err)
