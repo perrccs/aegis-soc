@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Alerts Explorer · AEGIS</title>
+    <link rel="stylesheet" href="/app.css" />
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 32 36" width="30" height="34" aria-hidden="true">
+          <path fill="#5444bd" d="M16 1 30 6v11Q29 27 16 35 3 27 2 17V6Z" />
+          <path fill="#fff" d="M6 22 15 7h3l8 15h-5l-5-9-5 9Z" />
+          <path fill="#ffb021" d="M12 24h8l-4 5Z" /></svg
+        >AEGIS
+      </div>
+      <span class="divider">/</span
+      ><span class="context">Security Console</span>
+      <label class="search"
+        ><i data-icon="search"></i
+        ><input
+          id="search"
+          placeholder="Search IP, scenario or event ID"
+          aria-label="Search IP, scenario or event ID"
+        /><kbd>/</kbd></label
+      >
+      <button
+        id="help"
+        class="icon"
+        title="Console guide"
+        aria-label="Console guide"
+      >
+        <i data-icon="help"></i>
+      </button>
+    </header>
+    <nav aria-label="Workspace">
+      <button
+        data-page="Alerts Explorer"
+        title="Alerts Explorer"
+        aria-label="Alerts Explorer"
+      >
+        <i data-icon="shield"></i>
+      </button>
+      <button
+        data-page="Investigations"
+        title="Investigations"
+        aria-label="Investigations"
+      >
+        <i data-icon="folder"></i>
+      </button>
+      <button
+        data-page="SSH Journal"
+        title="SSH Journal"
+        aria-label="SSH Journal"
+      >
+        <i data-icon="terminal"></i>
+      </button>
+      <a
+        href="/metrics"
+        target="_blank"
+        rel="noopener"
+        title="Prometheus metrics"
+        aria-label="Prometheus metrics"
+        ><i data-icon="chart"></i
+      ></a>
+    </nav>
+    <main>
+      <div class="tools">
+        <div id="tabs" class="buttons"></div>
+        <button id="filters">
+          <i data-icon="filter"></i>Filters<span id="nfilters"></span>
+        </button>
+        <div id="ranges" class="buttons" aria-label="Time window"></div>
+      </div>
+      <div id="options" hidden>
+        <label
+          >Severity<select id="severity">
+            <option value="">Any severity</option>
+            <option>critical</option>
+            <option>high</option>
+            <option>medium</option>
+            <option>low</option>
+            <option>info</option>
+          </select></label
+        >
+        <label
+          >Source<select id="source">
+            <option value="">All sources</option>
+            <option value="crowdsec">CrowdSec</option>
+            <option value="journal">SSH journal</option>
+          </select></label
+        >
+        <label
+          >Decision<select id="decision">
+            <option value="">All decisions</option>
+          </select></label
+        >
+        <button id="reset">Reset filters</button>
+      </div>
+      <section class="inner">
+        <div class="heading">
+          <h1 id="title">Alerts Explorer</h1>
+          <strong id="count">0</strong>
+          <div id="sync" role="status">Connecting…</div>
+          <button id="refresh"><i data-icon="refresh"></i>Refresh</button>
+          <button
+            id="download"
+            class="icon"
+            aria-label="Export filtered summaries as JSON"
+            title="Export filtered summaries as JSON"
+          >
+            <i data-icon="download"></i>
+          </button>
+        </div>
+        <div id="notice" hidden></div>
+        <div id="charts"></div>
+        <div class="sectionhead">
+          <h2 id="subtitle">Alert activity</h2>
+          <span id="summary"></span>
+          <select id="group" aria-label="Group alerts">
+            <option value="ip">Group by IP</option>
+            <option value="event">Individual alerts</option>
+          </select>
+          <select id="sort" aria-label="Sort alerts">
+            <option value="recent">Most recent</option>
+            <option value="risk">Highest risk</option>
+            <option value="volume">Most alerts</option>
+          </select>
+        </div>
+        <div class="tablewrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Last seen <span>UTC</span></th>
+                <th>Source IP</th>
+                <th>Scenario</th>
+                <th>Severity</th>
+                <th>Risk</th>
+                <th>Review status</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+          <div id="empty" hidden></div>
+          <footer>
+            <span id="showing"></span
+            ><button id="prev" aria-label="Previous page">
+              <i data-icon="left"></i></button
+            ><span id="page"></span
+            ><button id="next" aria-label="Next page">
+              <i data-icon="right"></i>
+            </button>
+          </footer>
+        </div>
+      </section>
+    </main>
+    <dialog id="drawer" aria-labelledby="drawerTitle">
+      <div class="drawerhead">
+        <h2 id="drawerTitle">Event details</h2>
+        <button id="close" aria-label="Close"><i data-icon="close"></i></button>
+      </div>
+      <div id="details"></div>
+    </dialog>
+  </body>
+</html>

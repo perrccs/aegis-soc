@@ -1,0 +1,422 @@
+"use strict";
+const $ = (id) => document.getElementById(id);
+const paths = {
+  shield: "M12 2 3 6v6q0 6 9 10 9-4 9-10V6Z M8 12l3 3 5-6",
+  folder: "M3 6Q3 4 5 4h5l2 3h8q1 0 1 2v10H3Z M8 13h8m-8 3h5",
+  terminal: "M3 4h18v16H3Z M7 9l3 3-3 3m6 0h4",
+  chart: "M3 3v18h18M7 16v-4m5 4V6m5 10V9",
+  search: "M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0Zm-2 6 6 6",
+  filter: "M3 5h18l-7 8v6l-4 2v-8Z",
+  help: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM9 9a3 3 0 1 1 5 2l-2 2v1m0 3h.01",
+  right: "m9 6 6 6-6 6",
+  left: "m15 6-6 6 6 6",
+  close: "M6 6l12 12M6 18 18 6",
+  refresh:
+    "M20 4v6h-6M4 20v-6h6M4 9a8.5 8.5 0 0 1 16 1M4 14a8.5 8.5 0 0 0 16 1",
+  download: "M12 3v12m-5-5 5 5 5-5M3 16v4h18v-4",
+  layers: "M2 7l10-5 10 5-10 5ZM2 12l10 5 10-5M2 17l10 5 10-5",
+  clock: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM12 6v6l4 2",
+  flag: "M5 22V3q4-2 8 0t7 0v10q-3 2-7 0t-8 0",
+  check: "M4 12l5 5L20 6",
+  globe:
+    "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM2 12h20M12 2q-9 10 0 20 9-10 0-20",
+  pulse: "M2 12h5l3-9 4 18 3-9h5",
+};
+function icon(k) {
+  return `<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[k]}"/></svg>`;
+}
+document
+  .querySelectorAll("[data-icon]")
+  .forEach((el) => (el.innerHTML = icon(el.dataset.icon)));
+const escapeMap = {
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+  '"': "&quot;",
+  "'": "&#39;",
+};
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => escapeMap[c]);
+const label = (v) => esc((v || "—").replaceAll("_", " "));
+const utc = (t) => new Date(t).toISOString().slice(0, 19).replace("T", " ");
+const fmt = (n) => n.toLocaleString("en-US");
+const colors = ["#5846c5", "#ffb119", "#5aa5d9", "#c9d2e1"];
+const windows = {
+  "1h": 3600000,
+  "24h": 86400000,
+  "7d": 604800000,
+  "All time": 0,
+};
+const pageSize = 12;
+let exact = null;
+let events = [],
+  visible = [],
+  groups = [],
+  now = Date.now(),
+  page = 0,
+  view = "Alerts Explorer",
+  tab = "All",
+  range = "24h",
+  loaded = false,
+  loading = false,
+  detailRequest = 0;
+function buttons(id, options, active) {
+  $(id).innerHTML = Object.entries(options)
+    .map(
+      ([name, k]) =>
+        `<button aria-pressed="${active === name}">${k ? icon(k) : ""}${name}</button>`,
+    )
+    .join("");
+}
+function chart(title, key, graphic) {
+  const totals = new Map();
+  for (const e of visible) totals.set(e[key], (totals.get(e[key]) || 0) + 1);
+  const top = [...totals].sort((a, b) => b[1] - a[1]).slice(0, 3);
+  const remainder = visible.length - top.reduce((n, row) => n + row[1], 0);
+  if (remainder) top.push(["Other", remainder]);
+  const start =
+    now -
+    (windows[range] || Math.max(3600000, ...visible.map((e) => now - e.time)));
+  const span = now - start;
+  const bins = Array.from({ length: 24 }, () => [0, 0, 0, 0]);
+  for (const e of visible) {
+    const bin = Math.max(
+      0,
+      Math.min(23, Math.floor((24 * (e.time - start)) / span)),
+    );
+    const index = top.findIndex(([name]) => name === e[key]);
+    bins[bin][index < 0 ? 3 : index]++;
+  }
+  const sum = (a) => a.reduce((x, y) => x + y, 0);
+  const max = Math.max(2, Math.ceil(Math.max(...bins.map(sum)) / 2) * 2);
+  const scale = (i) => utc(start + (span * i) / 24);
+  const tick = (i) =>
+    span > 86400000 ? scale(i).slice(5, 10) : scale(i).slice(11, 16);
+  const legend = top
+    .map(
+      ([name, n], i) =>
+        `<button title="${esc(name)}" ${i === 3 ? "disabled" : ""}><b style="background:${colors[i]}"></b><span>${esc(name)}</span>${fmt(n)}<em>${Math.round((n / visible.length) * 100)}%</em></button>`,
+    )
+    .join("");
+  const bars = bins
+    .map(
+      (values, i) =>
+        `<div class="bar" title="${scale(i)} UTC · ${sum(values)} alerts">${values.map((v, j) => (v ? `<div style="height:${(100 * v) / max}%;background:${colors[j]}"></div>` : "")).join("")}</div>`,
+    )
+    .join("");
+  return `<article class="panel"><h3>${icon(graphic)}${title}<small>${fmt(totals.size)} unique</small></h3><div class="plot"><div class="key" data-key="${key}">${legend || "<small>No matching alerts</small>"}</div><div class="bars" role="img" aria-label="${title} volume across 24 time buckets, peak ${Math.max(...bins.map(sum))}"><div class="grid">${[max, max / 2, 0].map((n) => `<div><span>${n}</span></div>`).join("")}</div>${bars}<div class="axis">${[0, 8, 16, 24].map((i) => `<span>${tick(i)}</span>`).join("")}</div></div></div></article>`;
+}
+const severityRank = ["info", "low", "medium", "high", "critical"];
+function severity(v) {
+  return `<span class="badge ${severityRank.includes(v) ? v : ""}">${esc(v)}</span>`;
+}
+function render(resetPage = true) {
+  if (resetPage) page = 0;
+  document
+    .querySelectorAll("[data-page]")
+    .forEach((b) => b.setAttribute("aria-pressed", b.dataset.page === view));
+  $("title").textContent = view;
+  document.title = view + " · AEGIS";
+  buttons(
+    "tabs",
+    { All: "layers", Pending: "clock", Flagged: "flag", Reviewed: "check" },
+    tab,
+  );
+  buttons(
+    "ranges",
+    Object.fromEntries(Object.keys(windows).map((k) => [k, ""])),
+    range,
+  );
+  const query = $("search").value.trim().toLowerCase();
+  const filters = ["severity", "decision", "source"].filter((k) => $(k).value);
+  $("nfilters").textContent = filters.length || "";
+  visible = events.filter(
+    (e) =>
+      (!windows[range] || now - e.time <= windows[range]) &&
+      (view !== "Investigations" || e.investigation) &&
+      (view !== "SSH Journal" || e.source === "journal") &&
+      (tab === "All" ||
+        (tab === "Flagged"
+          ? e.ai_decision === "flagged"
+          : e.status === tab.toLowerCase())) &&
+      filters.every(
+        (k) => e[k === "decision" ? "ai_decision" : k] === $(k).value,
+      ) &&
+      (exact
+        ? e[exact] === $("search").value
+        : !query ||
+          e.src_ip.includes(query) ||
+          e.type.toLowerCase().includes(query) ||
+          String(e.id) === query.replace(/^#/, "")),
+  );
+  $("download").disabled = !visible.length;
+  $("count").textContent = fmt(visible.length);
+  $("charts").innerHTML =
+    chart("Source IP", "src_ip", "globe") + chart("Scenario", "type", "pulse");
+  const grouped = $("group").value === "ip";
+  const map = new Map();
+  for (const e of visible) {
+    const key = grouped ? e.src_ip : e.id;
+    if (!map.has(key)) map.set(key, []);
+    map.get(key).push(e);
+  }
+  groups = [...map.values()].map((list) => ({
+    list,
+    latest: list[0],
+    risk: Math.max(...list.map((e) => e.risk_score || 0)),
+    severity:
+      severityRank[
+        Math.max(...list.map((e) => severityRank.indexOf(e.severity)))
+      ],
+    pending: list.filter((e) => e.status === "pending").length,
+    types: new Set(list.map((e) => e.type)).size,
+  }));
+  const sort = $("sort").value;
+  groups.sort(
+    (a, b) =>
+      (sort === "risk"
+        ? b.risk - a.risk
+        : sort === "volume"
+          ? b.list.length - a.list.length
+          : 0) || b.latest.time - a.latest.time,
+  );
+  $("subtitle").textContent =
+    view === "Investigations" ? "Assessment history" : "Alert activity";
+  $("summary").textContent = grouped
+    ? fmt(groups.length) + " source IPs"
+    : "Individual events";
+  drawRows();
+}
+function drawRows() {
+  page = Math.max(0, Math.min(page, Math.ceil(groups.length / pageSize) - 1));
+  const start = page * pageSize;
+  $("rows").innerHTML = groups
+    .slice(start, start + pageSize)
+    .map((g, i) => {
+      const e = g.latest,
+        stamp = utc(e.time),
+        status = g.pending ? "pending" : e.status;
+      const sub =
+        view === "Investigations"
+          ? label(e.investigation.state)
+          : e.source === "journal"
+            ? "SSH journal"
+            : "CrowdSec";
+      return `<tr data-index="${start + i}"><td><strong>${stamp.slice(11)}</strong><small>${stamp.slice(0, 10)}</small></td><td><button class="link"><span class="clip">${esc(e.src_ip)}</span></button><small>${g.list.length} alert${g.list.length === 1 ? "" : "s"}</small></td><td><div class="clip" title="${esc(e.type)}">${esc(e.type)}</div><small>${sub}${g.types > 1 ? " · +" + (g.types - 1) + (g.types === 2 ? " scenario" : " scenarios") : ""}</small></td><td>${severity(g.severity)}</td><td><div class="risk">${g.risk ? `<meter min="0" max="100" value="${g.risk}"></meter>${g.risk}` : "—"}</div></td><td><span class="state ${status === "pending" || status === "reviewed" ? status : ""}">${esc(status)}</span></td><td>${icon("right")}</td></tr>`;
+    })
+    .join("");
+  $("showing").textContent = groups.length
+    ? `${start + 1}–${Math.min(groups.length, start + pageSize)} of ${fmt(groups.length)}`
+    : "0 results";
+  $("prev").disabled = page === 0;
+  $("next").disabled = start + pageSize >= groups.length;
+  $("page").textContent = page + 1;
+  $("empty").hidden = groups.length > 0;
+  $("empty").innerHTML = events.length
+    ? '<h2>No matching alerts</h2><p>Try another time window or view all alerts.</p><button id="clear">Show all alerts</button>'
+    : loaded
+      ? '<h2>Waiting for the first alert</h2><p>Connect a CrowdSec notification or check the SSH journal reader.</p><button id="guide">Open console guide</button>'
+      : "<p>No queue snapshot available yet.</p>";
+}
+function drawer(title) {
+  $("drawerTitle").textContent = title;
+  if (!$("drawer").open) $("drawer").showModal();
+  $("drawer").scrollTop = 0;
+}
+async function details(list, id) {
+  const serial = ++detailRequest;
+  drawer("Alert #" + id);
+  $("details").textContent = "Loading evidence…";
+  try {
+    const response = await fetch("/api/events/" + id);
+    if (!response.ok) throw Error();
+    const e = await response.json();
+    if (serial !== detailRequest) return;
+    const a = e.investigation;
+    $("details").innerHTML =
+      `${severity(e.severity)} <strong>${esc(e.src_ip)}</strong><h3>${esc(e.type)}</h3>
+ <dl><dt>Received</dt><dd>${utc(e.created_at)} UTC</dd><dt>Source</dt><dd>${esc(e.source)}</dd><dt>Risk score</dt><dd>${esc(e.risk_score) || "—"}</dd><dt>Decision</dt><dd>${label(e.ai_decision)}</dd><dt>Review status</dt><dd>${esc(e.status)}</dd></dl>
+ <h3>Source evidence</h3><p class="evidence">${esc(e.payload) || "No message attached."}</p>
+ <h3>Investigation</h3>${a ? `<p class="muted">${esc(a.state)} · ${a.reserved_tokens} tokens reserved · ${utc(a.started)} UTC</p><p class="evidence">${esc(a.report) || "No report available."}</p>` : '<p class="muted">No NVIDIA request recorded for this alert.</p>'}
+ <h3>Timeline · ${list.length} matching</h3><p class="muted">Current selection, newest first · UTC</p><div id="timeline"></div>`;
+    const timeline = $("timeline");
+    let offset = 0;
+    function more() {
+      const batch = list.slice(offset, offset + 30);
+      for (const item of batch) {
+        const button = document.createElement("button");
+        button.className = "timeline";
+        button.setAttribute("aria-pressed", item.id === id);
+        button.innerHTML = `<small>${utc(item.time)} · #${item.id} · ${esc(item.severity)}</small>${esc(item.type)}`;
+        button.onclick = () => details(list, item.id);
+        timeline.append(button);
+      }
+      offset += batch.length;
+      if (offset < list.length) {
+        const b = document.createElement("button");
+        b.textContent = "Show older events";
+        b.onclick = () => {
+          b.remove();
+          more();
+        };
+        timeline.append(b);
+      }
+    }
+    more();
+  } catch {
+    if (serial === detailRequest)
+      $("details").textContent =
+        "Unable to load this event. Refresh the console and try again.";
+  }
+}
+function guide() {
+  ++detailRequest;
+  drawer("Console guide");
+  $("details").innerHTML =
+    `<h3>Alerts Explorer</h3><p>View up to 5,000 recent queue events. Times are UTC. Search by IP, scenario or #ID. Select a legend entry to search for its label.</p>
+ <h3>Grouped rows</h3><p>The scenario and time come from the latest matching event. Severity and risk show the highest values in the group. A group stays pending while any matching alert needs review. Select a row to inspect its timeline.</p>
+ <h3>Investigations</h3><p>The folder view shows saved NVIDIA attempts, including failures. Reports are advisory. Reservations are estimates, not billed usage.</p>
+ <h3>SSH Journal</h3><p>The terminal view shows SSH findings stored by the journal reader. It does not stream the raw system journal.</p>
+ <h3>Local access</h3><p>Read-only console. Automatic refresh every 30 seconds. The download button saves filtered summaries without messages or reports. Use the CLI for review.</p>`;
+}
+async function refresh() {
+  if (loading) return;
+  loading = true;
+  $("refresh").disabled = true;
+  try {
+    const response = await fetch("/api/events");
+    if (!response.ok) throw Error();
+    const data = await response.json();
+    events = data.events.map((e) => ({ ...e, time: Date.parse(e.created_at) }));
+    now = Date.parse(data.now);
+    loaded = true;
+    $("sync").className = "ok";
+    $("sync").textContent = "Updated " + utc(now).slice(11) + " UTC";
+    $("notice").hidden = data.total <= events.length;
+    $("notice").textContent =
+      `Showing the latest ${fmt(events.length)} of ${fmt(data.total)} queue events. Filters and charts apply to this snapshot.`;
+    render(false);
+  } catch {
+    $("sync").textContent = loaded
+      ? "Offline · showing last snapshot"
+      : "Connection failed";
+    $("sync").className = "error";
+  } finally {
+    loading = false;
+    $("refresh").disabled = false;
+  }
+}
+function reset() {
+  exact = null;
+  for (const k of ["search", "decision", "severity", "source"]) $(k).value = "";
+  tab = "All";
+}
+function navigate(name) {
+  reset();
+  view = name;
+  $("source").disabled = view === "SSH Journal";
+  $("group").value = view === "Investigations" ? "event" : "ip";
+  render();
+}
+for (const d of [
+  "flagged",
+  "below_threshold",
+  "cooldown",
+  "deferred",
+  "disabled",
+  "budget_exhausted",
+  "would_activate",
+])
+  $("decision").add(new Option(label(d), d));
+document
+  .querySelectorAll("[data-page]")
+  .forEach((b) => (b.onclick = () => navigate(b.dataset.page)));
+$("tabs").onclick = (e) => {
+  const b = e.target.closest("button");
+  if (b) {
+    tab = b.textContent;
+    render();
+  }
+};
+$("ranges").onclick = (e) => {
+  if (e.target.matches("button")) {
+    range = e.target.textContent;
+    render();
+  }
+};
+$("charts").onclick = (e) => {
+  const b = e.target.closest("button");
+  if (b && !b.disabled) {
+    exact = b.parentElement.dataset.key;
+    $("search").value = b.title;
+    render();
+  }
+};
+$("filters").onclick = () => {
+  $("options").hidden = !$("options").hidden;
+  $("filters").setAttribute("aria-expanded", !$("options").hidden);
+};
+$("reset").onclick = () => {
+  reset();
+  render();
+};
+$("search").oninput = () => {
+  exact = null;
+  render();
+};
+for (const k of ["severity", "source", "decision", "group", "sort"])
+  $(k).onchange = () => render();
+$("rows").onclick = (e) => {
+  const tr = e.target.closest("tr");
+  if (tr) {
+    const g = groups[tr.dataset.index];
+    details(
+      visible.filter((item) => item.src_ip === g.latest.src_ip),
+      g.latest.id,
+    );
+  }
+};
+$("prev").onclick = () => {
+  page--;
+  drawRows();
+};
+$("next").onclick = () => {
+  page++;
+  drawRows();
+};
+$("close").onclick = () => $("drawer").close();
+$("drawer").onclick = (e) => {
+  if (
+    e.target === $("drawer") &&
+    e.clientX < $("drawer").getBoundingClientRect().left
+  )
+    $("drawer").close();
+};
+$("help").onclick = guide;
+$("empty").onclick = (e) => {
+  if (e.target.id === "clear") {
+    range = "All time";
+    navigate("Alerts Explorer");
+  }
+  if (e.target.id === "guide") guide();
+};
+$("refresh").onclick = refresh;
+$("download").onclick = () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(
+    new Blob([JSON.stringify(visible, null, 2)], { type: "application/json" }),
+  );
+  a.download = "aegis-alerts.json";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+document.onkeydown = (e) => {
+  if (e.key === "/" && !$("drawer").open && e.target !== $("search")) {
+    e.preventDefault();
+    $("search").focus();
+  }
+};
+render();
+refresh();
+setInterval(() => {
+  if (!document.hidden && !$("drawer").open) refresh();
+}, 30000);
