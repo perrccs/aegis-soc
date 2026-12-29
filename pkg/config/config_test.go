@@ -1,11 +1,14 @@
 package config
 
 import (
+	"encoding/json"
 	"os"
+	"strings"
 	"testing"
 )
 
 func TestEnvironmentOverridesSample(t *testing.T) {
+	t.Setenv("NIM_API_KEY_FILE", "")
 	t.Setenv("NIM_API_KEY", "test")
 	t.Setenv("NIM_MODEL", "override")
 	cfg, err := Load("../../configs/aegis.json")
@@ -25,6 +28,47 @@ func TestInvalidActivation(t *testing.T) {
 		}
 		if _, err := Load(path); err == nil {
 			t.Errorf("accepted %s", field)
+		}
+	}
+}
+
+func TestCredentialIsolation(t *testing.T) {
+	path := t.TempDir() + "/key"
+	const value = "nvapi-exampletestcredential"
+	if err := os.WriteFile(path, []byte(value+"\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("NIM_API_KEY_FILE", path)
+	t.Setenv("NIM_API_KEY", "")
+	t.Setenv("NIM_BASE_URL", "")
+	cfg, err := Load("")
+	if err != nil || cfg.NIMAPIKey != value {
+		t.Fatal("key file rejected")
+	}
+	data, err := json.Marshal(cfg)
+	if err != nil || strings.Contains(string(data), value) {
+		t.Fatal("key in serialized config")
+	}
+	for _, url := range []string{"http://127.0.0.1:8000/v1", "https://example.org/v1", "https://integrate.api.nvidia.com.example.org/v1"} {
+		t.Setenv("NIM_BASE_URL", url)
+		if _, err := Load(""); err == nil {
+			t.Fatal("accepted custom endpoint")
+		}
+	}
+	t.Setenv("NIM_BASE_URL", "")
+	if err := os.Chmod(path, 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(""); err == nil {
+		t.Fatal("accepted readable credential")
+	}
+	t.Setenv("NIM_API_KEY_FILE", "")
+	for _, bad := range []string{`{"nim_api_key":"unsafe"}`, `{"listen_addr":":8080"}`, `{"crowdsec_webhook_addr":"0.0.0.0:9001"}`} {
+		if err := os.WriteFile(path, []byte(bad), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := Load(path); err == nil {
+			t.Fatal("unsafe config accepted")
 		}
 	}
 }

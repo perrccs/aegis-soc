@@ -7,13 +7,16 @@ import (
 	"sync"
 	"time"
 
+	"aegis-soc/internal/guard"
 	"aegis-soc/internal/nim"
 	"aegis-soc/internal/queue"
 	"aegis-soc/pkg/config"
+	"fmt"
 )
 
 // Scheduler decides when and how to investigate queued events.
 type Scheduler struct {
+	access     *guard.Access
 	modelMu    sync.Mutex
 	progressMu sync.RWMutex
 	progress   Progress
@@ -27,8 +30,27 @@ func New(q *queue.Queue, cfg *config.Config) *Scheduler {
 	return &Scheduler{q: q, cfg: cfg, client: nim.NewClient(cfg.NIMBaseURL, cfg.NIMAPIKey, cfg.NIMModel)}
 }
 
+// SetAccess installs the service credentials before the worker starts.
+func (s *Scheduler) SetAccess(a *guard.Access) { s.access = a }
+
+func (s *Scheduler) record(action string, id uint) error {
+	if s.access == nil {
+		return nil
+	}
+	return s.access.Record(fmt.Sprintf("%s %d", action, id))
+}
+func (s *Scheduler) sensitive(value string) bool {
+	return guard.Redact(value, s.cfg.NIMAPIKey) != value || (s.access != nil && s.access.ContainsSecret(value))
+}
+
 // Enqueue preserves manual review independently of AI eligibility.
 func (s *Scheduler) Enqueue(e queue.Event) (queue.Event, error) {
+	if s.sensitive(e.Type) {
+		e.Type = "[redacted]"
+	}
+	if s.sensitive(e.Payload) {
+		e.Payload = "[redacted]"
+	}
 	saved, err := s.q.EnqueueWith(e, s.evaluate)
 	if err == nil && saved.Decision == "would_activate" {
 		log.Printf("shadow: would investigate event %d (risk %d, reserved %d tokens)", saved.ID, saved.Risk, saved.Reserved)

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"aegis-soc/internal/dashboard"
+	"aegis-soc/internal/guard"
 	"aegis-soc/internal/ingestion"
 	"aegis-soc/internal/policy"
 	"aegis-soc/internal/queue"
@@ -26,6 +27,7 @@ import (
 )
 
 func main() {
+	syscall.Umask(0077)
 	showVersion := flag.Bool("version", false, "print the AEGIS version and exit")
 	path := flag.String("config", "configs/aegis.json", "JSON config path")
 	flag.Usage = func() { log.Print(usage); flag.PrintDefaults() }
@@ -39,6 +41,8 @@ func main() {
 		log.Fatalf("failed to load config: %v", err)
 	}
 
+	os.Unsetenv("NIM_API_KEY")
+	os.Unsetenv("NIM_API_KEY_FILE")
 	if flag.NArg() > 0 {
 		if err := review(cfg.QueuePath, flag.Args(), os.Stdout); err != nil {
 			log.Fatal(err)
@@ -51,18 +55,28 @@ func main() {
 	}
 	defer lock.Close()
 
+	access, err := guard.Open(cfg.QueuePath, cfg.SignedWebhook)
+	if err != nil {
+		log.Fatalf("access controls: %v", err)
+	}
+	defer access.Close()
+	if err := access.Record("service.start"); err != nil {
+		log.Fatal("audit unavailable")
+	}
+	log.Printf("Private credentials directory: %s.access", cfg.QueuePath)
 	listener, err := net.Listen("tcp", cfg.ListenAddr)
 	if err != nil {
 		log.Fatalf("metrics listener: %v", err)
 	}
 	q := queue.NewJSON(cfg.QueuePath)
 	sched := scheduler.New(q, cfg)
+	sched.SetAccess(access)
 	mux := http.NewServeMux()
 	mux.Handle("GET /metrics", metrics.Handler())
 	if dashboard.Mount(mux, listener.Addr(), q, sched) {
 		log.Printf("Local dashboard http://%s/", listener.Addr())
 	}
-	server := &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 40 * time.Second, IdleTimeout: 30 * time.Second}
+	server := &http.Server{Handler: access.Console(mux), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 40 * time.Second, IdleTimeout: 30 * time.Second}
 	defer server.Close()
 	go func() {
 		if err := server.Serve(listener); err != nil && err != http.ErrServerClosed {
@@ -78,7 +92,7 @@ func main() {
 	done := make(chan struct{})
 	go func() { defer close(done); sched.RunScans(ctx) }()
 
-	err = ing.Start(ctx)
+	err = ing.Start(ctx, access)
 	stop()
 	<-done
 	if err != nil {

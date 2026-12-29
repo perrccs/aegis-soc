@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"aegis-soc/internal/guard"
 	"aegis-soc/internal/policy"
 	"aegis-soc/internal/queue"
 	"aegis-soc/internal/scheduler"
@@ -31,9 +32,9 @@ func New(addr string, s *scheduler.Scheduler, p *policy.Engine) *Server {
 }
 
 // Start begins listening for CrowdSec webhook alerts.
-func (s *Server) Start(ctx context.Context) error {
+func (s *Server) Start(ctx context.Context, access *guard.Access) error {
 	mux := http.NewServeMux()
-	mux.HandleFunc("/webhooks/crowdsec", s.handleCrowdSec)
+	mux.Handle("/webhooks/crowdsec", access.Webhook(http.HandlerFunc(s.handleCrowdSec)))
 	s.server = &http.Server{Addr: s.addr, Handler: mux, ReadTimeout: 10 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 30 * time.Second}
 
 	done := make(chan error, 1)

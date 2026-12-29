@@ -561,6 +561,15 @@ function bindCase(e, serial) {
     event.preventDefault();
     if (thread.busy || $("send").disabled) return;
     const question = thread.draft.trim();
+    if (
+      /(?:nvapi-|sk-|gh[pousr]_|github_pat_)[a-z0-9_.=-]{8,}|(?:bearer|basic)\s+[a-z0-9+/_=.:-]{8,}/i.test(
+        question,
+      )
+    ) {
+      thread.error = "Remove credentials before sending.";
+      draw();
+      return;
+    }
     threads.set(e.id, thread);
     Object.assign(thread, { sent: question, busy: true, error: "", draft: "" });
     draw();

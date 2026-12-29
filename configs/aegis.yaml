@@ -2,7 +2,6 @@ listen_addr: ":8080"
 crowdsec_webhook_addr: ":9001"
 queue_path: "/var/lib/aegis-soc/events.db"
 nim_base_url: "https://integrate.api.nvidia.com/v1"
-nim_api_key: "${NIM_API_KEY}"
 nim_model: "nvidia/nemotron-3.5-super-vl-120b-a12b"
 allowlist:
   - "127.0.0.1"

@@ -65,6 +65,9 @@ func Mount(mux *http.ServeMux, addr net.Addr, q *queue.Queue, sched *scheduler.S
 	ui.HandleFunc("GET /api/activity", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		p := sched.Activity()
+		if r.Header.Get("X-Aegis-Role") == "viewer" {
+			p.Disabled = "Viewer access. Operator sign-in required for chat."
+		}
 		if raw := r.URL.Query().Get("event"); raw != "" {
 			if id, err := strconv.ParseUint(raw, 10, strconv.IntSize); err == nil {
 				if e, err := q.Lookup(uint(id)); err == nil {

@@ -29,12 +29,14 @@ func TestChatSafetyAndBudget(t *testing.T) {
 		fmt.Fprint(w, `{"choices":[{"message":{"reasoning_content":"internal","content":"<think>internal</think>Check session logs."}}]}`)
 	}))
 	defer model.Close()
-	t.Setenv("NIM_BASE_URL", model.URL)
+	t.Setenv("NIM_BASE_URL", "")
+	t.Setenv("NIM_API_KEY_FILE", "")
 	t.Setenv("NIM_API_KEY", "dummy-key")
 	c, err := config.Load("")
 	if err != nil {
 		t.Fatal(err)
 	}
+	c.NIMBaseURL = model.URL
 	if c.Activation.RoutineLimit != 6 {
 		t.Fatal("default limit")
 	}

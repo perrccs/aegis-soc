@@ -28,8 +28,12 @@ func TestJournalAndLiveGate(t *testing.T) {
 	}))
 	defer server.Close()
 	t.Setenv("NIM_API_KEY", "dummy")
-	t.Setenv("NIM_BASE_URL", server.URL+"/v1")
+	t.Setenv("NIM_BASE_URL", "")
+	t.Setenv("NIM_API_KEY_FILE", "")
 	cfg, err := config.Load("")
+	if err == nil {
+		cfg.NIMBaseURL = server.URL + "/v1"
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,8 +100,12 @@ func TestNoRetryOnProviderFailure(t *testing.T) {
 	}))
 	defer server.Close()
 	t.Setenv("NIM_API_KEY", "dummy")
-	t.Setenv("NIM_BASE_URL", server.URL)
+	t.Setenv("NIM_BASE_URL", "")
+	t.Setenv("NIM_API_KEY_FILE", "")
 	cfg, err := config.Load("")
+	if err == nil {
+		cfg.NIMBaseURL = server.URL
+	}
 	if err != nil {
 		t.Fatal(err)
 	}

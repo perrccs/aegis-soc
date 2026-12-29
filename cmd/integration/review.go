@@ -8,6 +8,7 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"aegis-soc/internal/guard"
 	"aegis-soc/internal/queue"
 )
 
@@ -68,7 +69,18 @@ func review(path string, args []string, out io.Writer) error {
 			return err
 		}
 		defer lock.Close()
+		access, err := guard.Open(path, false)
+		if err != nil {
+			return err
+		}
+		defer access.Close()
+		if err := access.Record(fmt.Sprintf("cli.review.requested %d", id)); err != nil {
+			return err
+		}
 		if err := queue.NewJSON(path).UpdateStatus(id, "reviewed"); err != nil {
+			return err
+		}
+		if err := access.Record(fmt.Sprintf("cli.review.complete %d", id)); err != nil {
 			return err
 		}
 		_, err = fmt.Fprintf(out, "Marked event %d reviewed.\n", id)
