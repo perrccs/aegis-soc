@@ -1,0 +1,12 @@
+# Compiled binary
+aegis-soc
+
+# Data directory (runtime state)
+data/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
