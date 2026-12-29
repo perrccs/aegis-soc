@@ -4,6 +4,7 @@ package scheduler
 import (
 	"log"
 	"strings"
+	"sync"
 	"time"
 
 	"aegis-soc/internal/nim"
@@ -13,9 +14,12 @@ import (
 
 // Scheduler decides when and how to investigate queued events.
 type Scheduler struct {
-	client *nim.Client
-	q      *queue.Queue
-	cfg    *config.Config
+	modelMu    sync.Mutex
+	progressMu sync.RWMutex
+	progress   Progress
+	client     *nim.Client
+	q          *queue.Queue
+	cfg        *config.Config
 }
 
 // New creates a scheduler.

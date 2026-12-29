@@ -20,14 +20,11 @@ func (q *Queue) Reserve(id uint, now time.Time, cost, daily int, cooldown time.D
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	index := -1
-	today := now.UTC().Truncate(24 * time.Hour)
+	daily = q.remaining(now, daily)
 	for i := range q.events {
 		e := &q.events[i]
 		if e.ID == id {
 			index = i
-		}
-		if a := e.Investigation; a != nil && !a.Started.Before(today) {
-			daily -= min(daily, a.Tokens)
 		}
 	}
 	if index < 0 || cost <= 0 || daily < cost {
@@ -85,4 +82,54 @@ func (q *Queue) HasCursor(cursor string) bool {
 		}
 	}
 	return false
+}
+
+// remaining runs under q.mu. Chat and automated attempts share a UTC budget.
+func (q *Queue) remaining(now time.Time, daily int) int {
+	today := now.UTC().Truncate(24 * time.Hour)
+	day := today.Format(time.DateOnly)
+	for i := range q.events {
+		e := &q.events[i]
+		if a := e.Investigation; a != nil && !a.Started.Before(today) {
+			daily -= min(daily, a.Tokens)
+		}
+		if e.ChatDay == day {
+			daily -= min(daily, e.ChatTokens)
+		}
+	}
+	return daily
+}
+
+func (q *Queue) Remaining(now time.Time, daily int) int {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return q.remaining(now, daily)
+}
+
+// ReserveChat counts explicit operator requests without saving the conversation.
+func (q *Queue) ReserveChat(id uint, now time.Time, cost, daily int) (bool, error) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if cost <= 0 || q.remaining(now, daily) < cost {
+		return false, nil
+	}
+	day := now.UTC().Format(time.DateOnly)
+	for i := range q.events {
+		e := &q.events[i]
+		if e.ID != id {
+			continue
+		}
+		old := *e
+		if e.ChatDay != day {
+			e.ChatDay = day
+			e.ChatTokens = 0
+		}
+		e.ChatTokens += cost
+		if err := q.save(); err != nil {
+			*e = old
+			return false, err
+		}
+		return true, nil
+	}
+	return false, fmt.Errorf("unknown event")
 }

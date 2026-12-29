@@ -13,7 +13,7 @@ AEGIS runs as one Go process. It receives CrowdSec alerts over HTTP, checks the 
 
 ## Security Console
 
-**AEGIS v0.1.0** includes a color theme selector beside the search field. Choose **System** to follow your device, or **Light** or **Dark** to override it. The preference stays in this browser when local storage is available. On small screens, tap the half-filled circle. Run `./aegis-soc --version` to check your build.
+**AEGIS v0.2.0** includes a color theme selector beside the search field. Choose **System** to follow your device, or **Light** or **Dark** to override it. The preference stays in this browser when local storage is available. On small screens, tap the half-filled circle. Run `./aegis-soc --version` to check your build.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/alerts-dark.png">
@@ -38,9 +38,31 @@ The console refreshes every 30 seconds while visible with the detail panel close
 
 </details>
 
-**Local access only.** The console shares the metrics listener and is disabled on wildcard and non-loopback bindings. Use the numeric loopback address printed at startup. Any local user with access to this port can read sensitive evidence. Keep the console and its API off public proxies. Review changes still use the [CLI](#review-alerts-locally).
+**Local access only.** The console shares the metrics listener and is disabled on wildcard and non-loopback bindings. Use the numeric loopback address printed at startup. Any local user with access to this port can read sensitive evidence and use the configured chat budget. Only run it on a trusted host. Keep the console and its API off public proxies. Review changes still use the [CLI](#review-alerts-locally).
 
 The Go binary embeds all console assets. No JavaScript build step, remote fonts, external analytics or separate dashboard service are required. The UI draws on [CrowdSec’s Alerts Explorer](https://docs.crowdsec.net/) and [Vigil’s findings workflow](https://github.com/Vigil-SOC/vigil). It reads the AEGIS queue directly. There is no live Vigil connection.
+
+## Ask AEGIS about an alert
+
+Open a row and select **Ask AEGIS**. The Overview tab shows the local scoring rule and saved assessment. The console checks worker status every four seconds, so quick stages can finish between updates. The status bar shows the last scan, matching source groups and remaining reservation budget. Looking at progress consumes no model tokens.
+
+![Simulated two-turn investigation chat](docs/alert-chat.png)
+
+For a live session, use Bash in the repository root. Confirm the configured endpoint belongs to your intended provider first. The key is entered without echoing it or putting it in shell history.
+
+```bash
+./scripts/build.sh
+read -rsp 'NVIDIA NIM key: ' NIM_API_KEY
+printf '\n'
+NIM_API_KEY="$NIM_API_KEY" ./scripts/run.sh
+unset NIM_API_KEY
+```
+
+One key is enough for a model your account can access. Set `NIM_MODEL` if the default is unavailable. Do not paste the key into chat. The first scan runs on startup and can immediately assess eligible pending alerts. Use a private queue for testing.
+
+**Manual questions spend the same daily allowance as automatic assessments.** Sending explicitly requests a reply for the selected event regardless of score or IP cooldown. The default four reservations per UTC day are shared. Shadow mode, offline or critical resource mode, missing credentials and exhausted funds prevent live chat. A failed provider attempt still consumes a reservation.
+
+The provider receives your question, excerpts from up to two prior exchanges, normalized event facts and an excerpt from any saved report. AEGIS does not attach raw alert payloads or IPs. Anything you type is sent, so omit private data. Chat messages stay in browser memory until reload. The local queue persists the reservation amount and UTC day. Replies are advisory. The interface shows observed worker steps and explanations, without internal reasoning traces.
 
 ## Pick a starting point
 
@@ -311,7 +333,7 @@ Set `scan_ssh_journal` to `false` on hosts without a readable systemd journal. T
 
 ## When NVIDIA gets a request
 
-The model worker runs as part of the scheduled check. The webhook returns after saving the event. It never waits for a model response.
+Automatic assessments run as part of the scheduled check. Explicit chat requests run when you press Send. The webhook returns after saving the event. It never waits for a model response.
 
 ### Choose a mode
 
@@ -348,7 +370,7 @@ A failed or interrupted attempt keeps its reservation. The same event is never r
 
 ## What leaves the machine
 
-The NIM worker constructs a short assessment prompt from a fixed set of fields. A representative summary might read as follows.
+For automatic requests, the NIM worker constructs a short assessment prompt from a fixed set of fields. A representative summary might read as follows.
 
 > SSH authentication failures followed by successful authentication. Severity critical. Risk 90/100. One pending event from this source. Multiple scenarios false.
 
@@ -441,7 +463,8 @@ Counters appear on first use and reset when the process restarts. Compare change
 | `aegis_scan_findings_total` | Findings logged for a new or changed source group |
 | `aegis_journal_findings_total` | SSH findings saved from the journal |
 | `aegis_journal_errors_total` | Journal collection or storage errors |
-| `aegis_nim_requests_total` | Live assessment attempts after reservation |
+| `aegis_nim_requests_total` | Automatic and manual attempts after reservation |
+| `aegis_chat_requests_total` | Manual attempts included in the NIM total |
 | `aegis_nim_errors_total` | Failed assessment calls |
 
 **A useful weekly question** — How many requests did we make, and how many reports changed a reviewer's decision? The first number comes from metrics. The second requires reading a sample of the cases. A high escalation count alone says very little about model spending.

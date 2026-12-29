@@ -20,6 +20,8 @@ func (s *Scheduler) investigate(ctx context.Context, events []queue.Event) {
 		(c.ResourceMode != "normal" && c.ResourceMode != "economy") {
 		return
 	}
+	s.modelMu.Lock()
+	defer s.modelMu.Unlock()
 	pol := policy.New(c.Allowlist, c.MaxBanDuration)
 	sort.SliceStable(events, func(i, j int) bool { return events[i].Risk > events[j].Risk })
 	for _, e := range events {
@@ -59,12 +61,14 @@ func (s *Scheduler) investigate(ctx context.Context, events []queue.Event) {
 			}
 		}
 		prompt := fmt.Sprintf("Give a short defensive assessment for human review. Include uncertainty, likely benign causes and safe verification steps. No commands. Evidence: %s, severity %s, risk %d/100, %d pending events from one source, multiple scenarios: %t.", kind, e.Severity, e.Risk, count, distinct)
+		s.phase("Requesting NVIDIA assessment", &e.ID)
 		metrics.Inc("aegis_nim_requests_total")
 		report, err := s.client.Investigate(ctx, prompt)
 		if err != nil {
 			metrics.Inc("aegis_nim_errors_total")
 			log.Printf("NIM request failed for event %d", e.ID)
 		}
+		s.phase("Saving assessment", &e.ID)
 		if err := s.q.Finish(e.ID, report); err != nil {
 			log.Printf("NIM result save failed: %v", err)
 			return

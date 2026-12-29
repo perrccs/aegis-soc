@@ -72,6 +72,12 @@ func (c *Client) request(ctx context.Context, prompt string) (string, error) {
 		return "", errors.New("invalid NIM response")
 	}
 	text := strings.TrimSpace(reply.Choices[0].Message.Content)
+	if _, final, ok := strings.Cut(text, "</think>"); ok {
+		text = strings.TrimSpace(final)
+	}
+	if strings.Contains(text, "<think>") {
+		return "", errors.New("incomplete NIM response")
+	}
 	if text == "" || len(text) > 16384 {
 		return "", errors.New("invalid NIM report length")
 	}

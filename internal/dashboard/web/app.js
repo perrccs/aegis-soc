@@ -231,13 +231,16 @@ async function details(list, id) {
     if (!response.ok) throw Error();
     const e = await response.json();
     if (serial !== detailRequest) return;
-    const a = e.investigation;
     $("details").innerHTML =
       `${severity(e.severity)} <strong>${esc(e.src_ip)}</strong><h3>${esc(e.type)}</h3>
+ <div class="inspectTabs"><button id="evidenceTab" aria-pressed="true">Overview</button><button id="chatTab" aria-pressed="false">Ask AEGIS</button></div>
+ <div id="caseChat" hidden></div><div id="overview">
+ <div id="progress"></div>
  <dl><dt>Received</dt><dd>${utc(e.created_at)} UTC</dd><dt>Source</dt><dd>${esc(e.source)}</dd><dt>Risk score</dt><dd>${esc(e.risk_score) || "—"}</dd><dt>Decision</dt><dd>${label(e.ai_decision)}</dd><dt>Review status</dt><dd>${esc(e.status)}</dd></dl>
  <h3>Source evidence</h3><p class="evidence">${esc(e.payload) || "No message attached."}</p>
- <h3>Investigation</h3>${a ? `<p class="muted">${esc(a.state)} · ${a.reserved_tokens} tokens reserved · ${utc(a.started)} UTC</p><p class="evidence">${esc(a.report) || "No report available."}</p>` : '<p class="muted">No NVIDIA request recorded for this alert.</p>'}
- <h3>Timeline · ${list.length} matching</h3><p class="muted">Current selection, newest first · UTC</p><div id="timeline"></div>`;
+ <div id="assessment"></div>
+ <h3>Timeline · ${list.length} matching</h3><p class="muted">Current selection, newest first · UTC</p><div id="timeline"></div></div>`;
+    bindCase(e, serial);
     const timeline = $("timeline");
     let offset = 0;
     function more() {
@@ -276,7 +279,7 @@ function guide() {
  <h3>Grouped rows</h3><p>The scenario and time come from the latest matching event. Severity and risk show the highest values in the group. A group stays pending while any matching alert needs review. Select a row to inspect its timeline.</p>
  <h3>Investigations</h3><p>The folder view shows saved NVIDIA attempts, including failures. Reports are advisory. Reservations are estimates, not billed usage.</p>
  <h3>SSH Journal</h3><p>The terminal view shows SSH findings stored by the journal reader. It does not stream the raw system journal.</p>
- <h3>Local access</h3><p>Read-only console. Automatic refresh every 30 seconds. The download button saves filtered summaries without messages or reports. Use the CLI for review.</p>`;
+ <h3>Local access</h3><p>Use Ask AEGIS for a manual NVIDIA request. Review status remains read-only. Automatic refresh every 30 seconds. The download button saves filtered summaries without messages or reports. Use the CLI for review.</p>`;
 }
 async function refresh() {
   if (loading) return;
@@ -421,3 +424,204 @@ refresh();
 setInterval(() => {
   if (!document.hidden && !$("drawer").open) refresh();
 }, 30000);
+
+const threads = new Map();
+let activity;
+let activeCase;
+const decisions = {
+  flagged:
+    "Risk reached the flag threshold. A live assessment still requires an eligible scan and budget.",
+  below_threshold: "Risk fell below the configured activation threshold.",
+  cooldown: "An earlier flag for this IP suppressed a repeat escalation.",
+  disabled: "Automated scoring was disabled at arrival.",
+  deferred: "Resource mode paused model work when this alert arrived.",
+  budget_exhausted: "The shadow budget could not cover this assessment.",
+  would_activate: "Shadow mode simulated an assessment without calling NVIDIA.",
+};
+
+function why(e) {
+  const rule =
+    decisions[e.ai_decision] ||
+    (e.level === 0 ? "Recorded locally by policy." : "No decision recorded.");
+  const base = { medium: 40, high: 60, critical: 90 }[e.severity];
+  if (!base || !e.risk_score) return rule;
+  const signal =
+    e.risk_score > base
+      ? " A different recent scenario for the same IP raised the score to " +
+        e.risk_score +
+        "."
+      : "";
+  return (
+    "Base risk " +
+    base +
+    " for " +
+    e.severity +
+    " severity." +
+    signal +
+    " " +
+    rule
+  );
+}
+function showProgress(e) {
+  const a = e.investigation;
+  const reason = why(e);
+  const stage =
+    activity?.event === e.id
+      ? activity.phase
+      : a?.state === "complete"
+        ? "Assessment saved"
+        : a?.state === "failed"
+          ? "Assessment failed"
+          : a?.state === "reserved"
+            ? "Reserved · no result saved"
+            : e.ai_decision === "flagged"
+              ? "Flagged for review"
+              : "Local triage";
+  $("progress").innerHTML =
+    `<div class="activity"><strong>${esc(stage)}</strong><span>${esc(reason)}</span></div>`;
+  $("assessment").innerHTML =
+    "<h3>Investigation</h3>" +
+    (a
+      ? `<p class="muted">${esc(a.state)} · ${fmt(a.reserved_tokens)} tokens reserved · ${utc(a.started)} UTC</p><p class="evidence">${esc(a.report) || "No report available."}</p>`
+      : '<p class="muted">No NVIDIA request recorded for this alert.</p>');
+}
+
+function showBudget(thread) {
+  const blocked = !activity ? "Connecting to AEGIS…" : activity.disabled;
+  $("cost").textContent = thread.busy
+    ? "Waiting for NVIDIA…"
+    : blocked ||
+      `${fmt(activity.cost)} tokens reserved per send · ${fmt(activity.remaining)} left today`;
+  $("send").disabled = thread.busy || !!blocked || !$("question").value.trim();
+}
+
+function bindCase(e, serial) {
+  activeCase = { e, serial };
+  showProgress(e);
+  const thread = threads.get(e.id) || {
+    turns: [],
+    busy: false,
+    draft: "",
+    error: "",
+  };
+  $("caseChat").innerHTML = `
+  <div class="activity"><strong id="chatModel"></strong><span id="chatPhase"></span></div>
+  <section id="messages" aria-live="polite"></section>
+  <form id="askForm">
+  <textarea rows="3" id="question" maxlength="1000" aria-label="Question for AEGIS" placeholder="What evidence should I verify first?"></textarea>
+  <div class="compose"><small id="cost" role="status"></small><button id="send" disabled>Send</button></div>
+  <p class="muted">Manual request to your configured NVIDIA endpoint. Sends your question, two recent exchanges and an alert summary with any prior assessment. Keep secrets out. Chat clears on reload.</p>
+  </form>`;
+  function switchTab(chat) {
+    $("caseChat").hidden = !chat;
+    $("overview").hidden = chat;
+    $("evidenceTab").setAttribute("aria-pressed", !chat);
+    $("chatTab").setAttribute("aria-pressed", chat);
+    if (chat) $("question").focus();
+  }
+  $("chatTab").onclick = () => switchTab(true);
+  $("evidenceTab").onclick = () => switchTab(false);
+  function draw() {
+    if (serial !== detailRequest) return;
+    $("chatModel").textContent = activity?.model || "NVIDIA NIM";
+    $("chatPhase").textContent = thread.busy ? "Request in progress" : why(e);
+    $("messages").innerHTML =
+      thread.turns
+        .map(
+          (t) =>
+            `<p class="bubble own">${esc(t.question)}</p><p class="bubble"><strong>AEGIS</strong>${esc(t.answer)}</p>`,
+        )
+        .join("") +
+      (thread.busy
+        ? `<p class="bubble own">${esc(thread.sent)}</p><progress aria-label="Waiting for response"></progress>`
+        : "") +
+      (thread.error ? `<p role="alert">${esc(thread.error)}</p>` : "");
+    $("question").value = thread.draft;
+    $("question").disabled = thread.busy;
+    showBudget(thread);
+    $("messages").scrollTop = $("messages").scrollHeight;
+  }
+  activeCase.draw = draw;
+  activeCase.thread = thread;
+  $("question").oninput = () => {
+    thread.draft = $("question").value;
+    showBudget(thread);
+  };
+  $("askForm").onsubmit = async (event) => {
+    event.preventDefault();
+    if (thread.busy || $("send").disabled) return;
+    const question = thread.draft.trim();
+    threads.set(e.id, thread);
+    Object.assign(thread, { sent: question, busy: true, error: "", draft: "" });
+    draw();
+    try {
+      const response = await fetch("/api/events/" + e.id + "/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Aegis-Chat": "1" },
+        body: JSON.stringify({
+          question,
+          history: thread.turns.slice(-2).map((t) => ({
+            question: t.question,
+            answer: t.answer.slice(0, 800),
+          })),
+        }),
+      });
+      if (!response.ok) {
+        thread.error = await response.text();
+        thread.draft = question;
+      } else
+        thread.turns.push({ question, answer: (await response.json()).answer });
+    } catch {
+      thread.error =
+        "Connection lost. The request may have used a reservation.";
+      thread.draft = question;
+    } finally {
+      thread.busy = false;
+      if (activeCase?.serial === detailRequest && activeCase.thread === thread)
+        activeCase.draw();
+      pollActivity();
+    }
+  };
+  draw();
+}
+let polling = false;
+async function pollActivity() {
+  if (polling || document.hidden) return;
+  polling = true;
+  try {
+    const r = await fetch("/api/activity");
+    if (!r.ok) throw Error();
+    const previous = activity;
+    activity = await r.json();
+    const a = activity;
+    $("activity").innerHTML =
+      `<strong>${icon("pulse")}${esc(a.phase)}${a.event == null ? "" : " · #" + a.event}</strong><span>Every ${esc(a.interval)}</span><span>${a.last_scan.startsWith("0001") ? "First scan underway" : "Last scan " + utc(a.last_scan).slice(11) + " UTC · " + a.findings + (a.findings === 1 ? " source group" : " source groups")}</span><span class="balance">${esc(a.disabled) || fmt(a.remaining) + " tokens available today"}</span>`;
+    const state = activeCase;
+    if ($("drawer").open && state?.serial === detailRequest) {
+      showBudget(state.thread);
+      $("chatModel").textContent = a.model;
+      if (
+        previous?.event === state.e.id ||
+        a.event === state.e.id ||
+        previous?.last_scan !== a.last_scan
+      ) {
+        const res = await fetch("/api/events/" + state.e.id);
+        if (res.ok) {
+          const latest = await res.json();
+          if (state.serial === detailRequest) {
+            state.e = latest;
+            showProgress(latest);
+          }
+        }
+      }
+    }
+  } catch {
+    activity = null;
+    $("activity").textContent = "Scan status unavailable";
+    if (activeCase?.serial === detailRequest) showBudget(activeCase.thread);
+  } finally {
+    polling = false;
+  }
+}
+pollActivity();
+setInterval(pollActivity, 4000);

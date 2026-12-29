@@ -56,12 +56,15 @@ func (s *Scheduler) RunScans(ctx context.Context) {
 	defer ticks.Stop()
 	var previous map[string]uint
 	for {
+		s.phase("Checking queue", nil)
 		if s.cfg.Journal {
+			s.phase("Reading SSH journal", nil)
 			if err := s.readJournal(ctx, time.Now()); err != nil && ctx.Err() == nil {
 				metrics.Inc("aegis_journal_errors_total")
 				log.Printf("SSH journal unavailable: %v", err)
 			}
 		}
+		s.phase("Correlating alerts", nil)
 		events := s.q.RecentPending(time.Now().Add(-max(time.Hour, s.cfg.ScanDuration)))
 		current := findings(events)
 		metrics.Inc("aegis_scans_total")
@@ -73,7 +76,14 @@ func (s *Scheduler) RunScans(ctx context.Context) {
 			log.Printf("local scan: suspicious activity, inspect event %d", id)
 		}
 		previous = current
+		s.phase("Checking investigation policy", nil)
 		s.investigate(ctx, events)
+		s.progressMu.Lock()
+		s.progress.Phase = "Waiting for next scan"
+		s.progress.LastScan = time.Now().UTC()
+		s.progress.Findings = len(current)
+		s.progress.Event = nil
+		s.progressMu.Unlock()
 		select {
 		case <-ctx.Done():
 			return

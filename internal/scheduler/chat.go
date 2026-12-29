@@ -1,0 +1,119 @@
+package scheduler
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"aegis-soc/pkg/metrics"
+)
+
+type Progress struct {
+	Phase     string    `json:"phase"`
+	Event     *uint     `json:"event"`
+	LastScan  time.Time `json:"last_scan"`
+	Findings  int       `json:"findings"`
+	Interval  string    `json:"interval"`
+	Model     string    `json:"model"`
+	Disabled  string    `json:"disabled"`
+	Cost      int       `json:"cost"`
+	Remaining int       `json:"remaining"`
+}
+
+func (s *Scheduler) phase(name string, id *uint) {
+	s.progressMu.Lock()
+	defer s.progressMu.Unlock()
+	s.progress.Phase = name
+	s.progress.Event = id
+}
+
+func (s *Scheduler) Activity() Progress {
+	s.progressMu.RLock()
+	p := s.progress
+	s.progressMu.RUnlock()
+	c := s.cfg
+	p.Interval = c.ScanInterval
+	p.Model = c.NIMModel
+	p.Cost = c.TokenBudgetPerInc
+	p.Remaining = s.q.Remaining(time.Now(), c.Activation.Daily)
+	switch {
+	case !c.Activation.Enabled:
+		p.Disabled = "AI activation is disabled."
+	case c.Activation.Shadow:
+		p.Disabled = "Shadow mode is enabled."
+	case c.ResourceMode != "normal" && c.ResourceMode != "economy":
+		p.Disabled = "Resource mode pauses NVIDIA requests."
+	case c.NIMAPIKey == "":
+		p.Disabled = "Set NIM_API_KEY and restart AEGIS to enable chat."
+	case p.Remaining < p.Cost:
+		p.Disabled = "Daily budget exhausted. Resets at midnight UTC."
+	}
+	return p
+}
+
+type Turn struct {
+	Question string `json:"question"`
+	Answer   string `json:"answer"`
+}
+
+func (s *Scheduler) Chat(ctx context.Context, id uint, question string, history []Turn) (string, error) {
+	question = strings.TrimSpace(question)
+	if question == "" || len(question) > 1000 || len(history) > 2 {
+		return "", errors.New("Use a question of up to 1,000 bytes and at most two prior exchanges.")
+	}
+	if !s.modelMu.TryLock() {
+		return "", errors.New("Another NVIDIA request is active. Try again shortly.")
+	}
+	defer s.modelMu.Unlock()
+	p := s.Activity()
+	if p.Disabled != "" {
+		return "", errors.New(p.Disabled)
+	}
+	if !s.client.Ready() {
+		return "", errors.New("NVIDIA requests are paused after repeated errors.")
+	}
+	e, err := s.q.Lookup(id)
+	if err != nil {
+		return "", errors.New("Alert not found.")
+	}
+	// Never add free-form webhook data or addresses to model context.
+	kind := "CrowdSec notification"
+	if e.Source == "journal" {
+		kind = "SSH authentication failures"
+		if e.Severity == "critical" {
+			kind += " followed by successful authentication"
+		}
+	}
+	prompt := fmt.Sprintf("Assist a defensive security analyst. Explain evidence, uncertainty and safe checks in plain text. No commands, private reasoning or actions. Use only these alert facts: %s, severity %s, risk %d, decision %s, review status %s. ", kind, e.Severity, e.Risk, e.Decision, e.Status)
+	if a := e.Investigation; a != nil && a.Report != "" {
+		prompt += "Prior assessment (unverified): " + excerpt(a.Report) + "\n"
+	}
+	for _, turn := range history {
+		prompt += "\nOperator: " + excerpt(turn.Question) + "\nAssistant: " + excerpt(turn.Answer)
+	}
+	prompt += "\nOperator: " + question
+	if ctx.Err() != nil {
+		return "", ctx.Err()
+	}
+	ok, err := s.q.ReserveChat(id, time.Now(), p.Cost, s.cfg.Activation.Daily)
+	if err != nil || !ok {
+		return "", errors.New("Budget reservation failed. No request sent.")
+	}
+	metrics.Inc("aegis_nim_requests_total")
+	metrics.Inc("aegis_chat_requests_total")
+	reply, err := s.client.Investigate(ctx, prompt)
+	if err != nil {
+		metrics.Inc("aegis_nim_errors_total")
+		return "", errors.New("NVIDIA request failed. Check your key, model access and endpoint. Reservation retained.")
+	}
+	return reply, nil
+}
+
+func excerpt(text string) string {
+	if len(text) <= 650 {
+		return text
+	}
+	return strings.ToValidUTF8(text[:650], "") + "…"
+}

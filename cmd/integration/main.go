@@ -56,12 +56,13 @@ func main() {
 		log.Fatalf("metrics listener: %v", err)
 	}
 	q := queue.NewJSON(cfg.QueuePath)
+	sched := scheduler.New(q, cfg)
 	mux := http.NewServeMux()
 	mux.Handle("GET /metrics", metrics.Handler())
-	if dashboard.Mount(mux, listener.Addr(), q) {
+	if dashboard.Mount(mux, listener.Addr(), q, sched) {
 		log.Printf("Local dashboard http://%s/", listener.Addr())
 	}
-	server := &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second}
+	server := &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 40 * time.Second, IdleTimeout: 30 * time.Second}
 	defer server.Close()
 	go func() {
 		if err := server.Serve(listener); err != nil && err != http.ErrServerClosed {
@@ -69,7 +70,6 @@ func main() {
 		}
 	}()
 
-	sched := scheduler.New(q, cfg)
 	pol := policy.New(cfg.Allowlist, cfg.MaxBanDuration)
 	ing := ingestion.New(cfg.CrowdSecWebhookAddr, sched, pol)
 
