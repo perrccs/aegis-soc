@@ -20,15 +20,14 @@ import (
 // Server is the HTTP webhook receiver for CrowdSec alerts.
 type Server struct {
 	addr   string
-	queue  *queue.Queue
 	sched  *scheduler.Scheduler
 	pol    *policy.Engine
 	server *http.Server
 }
 
 // New creates an ingestion server.
-func New(addr string, q *queue.Queue, s *scheduler.Scheduler, p *policy.Engine) *Server {
-	return &Server{addr: addr, queue: q, sched: s, pol: p}
+func New(addr string, s *scheduler.Scheduler, p *policy.Engine) *Server {
+	return &Server{addr: addr, sched: s, pol: p}
 }
 
 // Start begins listening for CrowdSec webhook alerts.
@@ -104,7 +103,7 @@ func (s *Server) handleCrowdSec(w http.ResponseWriter, r *http.Request) {
 		event.Level = 1
 		event.Status = "pending"
 	}
-	event, err = s.queue.Enqueue(event)
+	event, err = s.sched.Enqueue(event)
 	if err != nil {
 		metrics.Inc("aegis_queue_errors_total")
 		http.Error(w, "enqueue failed", 500)
@@ -113,7 +112,7 @@ func (s *Server) handleCrowdSec(w http.ResponseWriter, r *http.Request) {
 	metrics.Inc("aegis_alerts_total")
 	if event.Level == 1 {
 		metrics.Inc("aegis_escalations_total")
-		s.sched.Schedule(event)
+		metrics.Inc("aegis_ai_" + event.Decision + "_total")
 	}
 
 	w.WriteHeader(http.StatusAccepted)

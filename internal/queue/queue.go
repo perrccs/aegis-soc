@@ -14,6 +14,10 @@ import (
 
 // Event represents a normalized security event.
 type Event struct {
+	Risk     int    `json:"risk_score,omitempty"`
+	Decision string `json:"ai_decision,omitempty"`
+	Reserved int    `json:"shadow_tokens,omitempty"`
+
 	ID        uint      `json:"id"`
 	Source    string    `json:"source"`
 	Type      string    `json:"type"`
@@ -87,11 +91,20 @@ func (q *Queue) save() error {
 
 // Enqueue returns the persisted event including its assigned ID.
 func (q *Queue) Enqueue(e Event) (Event, error) {
+	return q.EnqueueWith(e, nil)
+}
+
+// EnqueueWith evaluates and persists under one lock. The callback must
+// treat history as read-only and must not retain it or call queue methods.
+func (q *Queue) EnqueueWith(e Event, evaluate func(*Event, []Event)) (Event, error) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	e.ID = q.nextID
 	e.CreatedAt = time.Now()
 	e.UpdatedAt = e.CreatedAt
+	if evaluate != nil {
+		evaluate(&e, q.events)
+	}
 	q.events = append(q.events, e)
 	if err := q.save(); err != nil {
 		i := len(q.events) - 1

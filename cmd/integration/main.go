@@ -60,7 +60,7 @@ func main() {
 	q := queue.NewJSON(cfg.QueuePath)
 	sched := scheduler.New(q, cfg)
 	pol := policy.New(cfg.Allowlist, cfg.MaxBanDuration)
-	ing := ingestion.New(cfg.CrowdSecWebhookAddr, q, sched, pol)
+	ing := ingestion.New(cfg.CrowdSecWebhookAddr, sched, pol)
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
