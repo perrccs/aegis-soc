@@ -1,0 +1,79 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"strconv"
+	"text/tabwriter"
+	"time"
+
+	"aegis-soc/internal/queue"
+)
+
+const usage = "usage: aegis-soc [--config PATH] [pending [LIMIT] | show ID | review ID]"
+
+// review opens an independent snapshot for reads. Take the writer lock
+// before loading for mutations so we never save a stale snapshot.
+func review(path string, args []string, out io.Writer) error {
+	if len(args) == 0 || len(args) > 2 {
+		return fmt.Errorf("%s", usage)
+	}
+	switch args[0] {
+	case "pending":
+		limit := 20
+		if len(args) == 2 {
+			n, err := strconv.Atoi(args[1])
+			if err != nil || n < 1 || n > 1000 {
+				return fmt.Errorf("limit must be between 1 and 1000")
+			}
+			limit = n
+		}
+		events, err := queue.NewJSON(path).Pending(0)
+		if err != nil {
+			return err
+		}
+		if len(events) == 0 {
+			_, err := fmt.Fprintln(out, "No pending alerts.")
+			return err
+		}
+		rows := events[:min(limit, len(events))]
+		fmt.Fprintf(out, "Showing %d of %d pending alerts (oldest first)\n", len(rows), len(events))
+		w := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
+		fmt.Fprintln(w, "ID\tRECEIVED (UTC)\tSEVERITY\tSOURCE IP\tSCENARIO")
+		for _, e := range rows {
+			fmt.Fprintf(w, "%d\t%s\t%q\t%q\t%.100q\n", e.ID, e.CreatedAt.UTC().Format(time.DateTime), e.Severity, e.SrcIP, e.Type)
+		}
+		return w.Flush()
+	case "show", "review":
+		if len(args) != 2 {
+			return fmt.Errorf("%s", usage)
+		}
+		n, err := strconv.ParseUint(args[1], 10, strconv.IntSize)
+		if err != nil {
+			return fmt.Errorf("expected an unsigned event ID")
+		}
+		id := uint(n)
+		if args[0] == "show" {
+			e, err := queue.NewJSON(path).Lookup(id)
+			if err != nil {
+				return err
+			}
+			enc := json.NewEncoder(out)
+			enc.SetIndent("", "  ")
+			return enc.Encode(e)
+		}
+		lock, err := queue.LockWriter(path)
+		if err != nil {
+			return err
+		}
+		defer lock.Close()
+		if err := queue.NewJSON(path).UpdateStatus(id, "reviewed"); err != nil {
+			return err
+		}
+		_, err = fmt.Fprintf(out, "Marked event %d reviewed.\n", id)
+		return err
+	default:
+		return fmt.Errorf("%s", usage)
+	}
+}

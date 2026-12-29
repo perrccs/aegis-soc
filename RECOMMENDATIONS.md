@@ -24,7 +24,7 @@ Edit the local file, then restart with `./scripts/run.sh`. Git ignores this file
 | `allowlist` | Review both sample IPs before deployment. Use individual IP addresses. CIDR ranges are unsupported. Matches still get recorded and affect only AEGIS routing. |
 | `crowdsec_webhook_addr` | Keep `127.0.0.1:9001` for a local sender. A container has its own loopback unless it shares the host network. |
 | `listen_addr` | Keep `127.0.0.1:8080` for local metrics. Use an authenticated proxy for remote access. |
-| `queue_path` | Use a private local directory and one writer per file. Avoid shared storage. |
+| `queue_path` | Use a private local directory and one writer per file. Leave the adjacent `.lock` file in place. Linux releases the lock when the writer exits. Avoid shared storage. |
 | `resource_mode` | Leave `normal` for the initial test. In `critical` and `offline` the scheduler logs deferral. Events still accumulate. The current level 1 path behaves the same in `economy` and `normal`. |
 
 Leave credentials unset during ingestion tests. Nonempty `NIM_API_KEY`, `NIM_MODEL` and `NIM_BASE_URL` environment values override JSON. They do not activate an investigation worker.
@@ -51,7 +51,7 @@ curl -fsS http://127.0.0.1:8080/metrics
 
 ## Protect the queue
 
-The process keeps all events in memory. There is no automatic expiration or deduplication. Repeated deliveries create separate records. A growing queue increases memory use and the cost of every write.
+The service and each review command load the entire snapshot into memory. The list limit only controls output. Marking events reviewed does not reclaim space. There is no automatic expiration or deduplication. Repeated deliveries create separate records. A growing queue increases memory use and the cost of every write.
 
 1. Before maintenance, pause notification delivery and account for alerts the sender may need to replay. Stop AEGIS. Leave CrowdSec enforcement running.
 2. Copy the stopped queue to private backup storage. Verify the copy with `cmp` and keep it under the same access controls as the original. Messages can contain sensitive log data.
@@ -70,4 +70,4 @@ If snapshot writes become a bottleneck, prioritize retention and a transactional
 | HTTP 405 or 413 | Use POST and keep each body at or below 64 KiB. |
 | HTTP 500 | Check directory permissions and disk space. Look for `aegis_queue_errors_total` on the metrics endpoint. |
 | Empty metrics | Counters appear on first use and reset on restart. Send one valid test event. |
-| Events stay pending | Review the saved records manually. Scheduling currently ends with a log entry. |
+| Events stay pending | Use the [local review commands](README.md#review-alerts-locally). Scheduling currently ends with a log entry. |

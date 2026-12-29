@@ -9,6 +9,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"os"
 	"os/signal"
 	"syscall"
 	"time"
@@ -23,11 +24,24 @@ import (
 
 func main() {
 	path := flag.String("config", "configs/aegis.json", "JSON config path")
+	flag.Usage = func() { log.Print(usage); flag.PrintDefaults() }
 	flag.Parse()
 	cfg, err := config.Load(*path)
 	if err != nil {
 		log.Fatalf("failed to load config: %v", err)
 	}
+
+	if flag.NArg() > 0 {
+		if err := review(cfg.QueuePath, flag.Args(), os.Stdout); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
+	lock, err := queue.LockWriter(cfg.QueuePath)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer lock.Close()
 
 	listener, err := net.Listen("tcp", cfg.ListenAddr)
 	if err != nil {
