@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"aegis-soc/internal/queue"
+	"aegis-soc/internal/version"
 )
 
 //go:embed web/*
@@ -42,7 +43,7 @@ func Mount(mux *http.ServeMux, addr net.Addr, q *queue.Queue) bool {
 			}
 		}
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]any{"events": events, "total": total, "now": time.Now().UTC()})
+		json.NewEncoder(w).Encode(map[string]any{"version": version.Version, "events": events, "total": total, "now": time.Now().UTC()})
 	})
 	ui.HandleFunc("GET /api/events/{id}", func(w http.ResponseWriter, r *http.Request) {
 		id, err := strconv.ParseUint(r.PathValue("id"), 10, strconv.IntSize)

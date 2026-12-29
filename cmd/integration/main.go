@@ -6,6 +6,7 @@ package main
 import (
 	"context"
 	"flag"
+	"fmt"
 	"log"
 	"net"
 	"net/http"
@@ -19,14 +20,20 @@ import (
 	"aegis-soc/internal/policy"
 	"aegis-soc/internal/queue"
 	"aegis-soc/internal/scheduler"
+	"aegis-soc/internal/version"
 	"aegis-soc/pkg/config"
 	"aegis-soc/pkg/metrics"
 )
 
 func main() {
+	showVersion := flag.Bool("version", false, "print the AEGIS version and exit")
 	path := flag.String("config", "configs/aegis.json", "JSON config path")
 	flag.Usage = func() { log.Print(usage); flag.PrintDefaults() }
 	flag.Parse()
+	if *showVersion {
+		fmt.Println("AEGIS SOC", version.Version)
+		return
+	}
 	cfg, err := config.Load(*path)
 	if err != nil {
 		log.Fatalf("failed to load config: %v", err)

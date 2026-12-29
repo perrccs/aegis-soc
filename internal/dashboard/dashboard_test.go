@@ -31,7 +31,7 @@ func TestConsole(t *testing.T) {
 	if !strings.Contains(get("/api/events").Body.String(), `"events":[]`) {
 		t.Fatal("expected empty array")
 	}
-	for _, url := range []string{"/", "/app.css", "/app.js"} {
+	for _, url := range []string{"/", "/app.css", "/app.js", "/theme.js"} {
 		w := get(url)
 		if w.Code != 200 || w.Header().Get("Content-Security-Policy") == "" || w.Header().Get("Cache-Control") != "no-store" {
 			t.Fatal(url, w.Code)

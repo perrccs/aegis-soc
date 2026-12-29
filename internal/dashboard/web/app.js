@@ -39,7 +39,7 @@ const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => escapeMap[c]);
 const label = (v) => esc((v || "—").replaceAll("_", " "));
 const utc = (t) => new Date(t).toISOString().slice(0, 19).replace("T", " ");
 const fmt = (n) => n.toLocaleString("en-US");
-const colors = ["#5846c5", "#ffb119", "#5aa5d9", "#c9d2e1"];
+const colors = ["var(--series)", "#ffb119", "#5aa5d9", "var(--other)"];
 const windows = {
   "1h": 3600000,
   "24h": 86400000,
@@ -286,6 +286,7 @@ async function refresh() {
     const response = await fetch("/api/events");
     if (!response.ok) throw Error();
     const data = await response.json();
+    $("version").textContent = data.version;
     events = data.events.map((e) => ({ ...e, time: Date.parse(e.created_at) }));
     now = Date.parse(data.now);
     loaded = true;

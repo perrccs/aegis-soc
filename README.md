@@ -13,7 +13,14 @@ AEGIS runs as one Go process. It receives CrowdSec alerts over HTTP, checks the 
 
 ## Security Console
 
-![AEGIS Alerts Explorer showing synthetic alerts grouped by IP](docs/alerts-explorer.png)
+**AEGIS v0.1.0** includes a color theme selector beside the search field. Choose **System** to follow your device, or **Light** or **Dark** to override it. The preference stays in this browser when local storage is available. On small screens, tap the half-filled circle. Run `./aegis-soc --version` to check your build.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/alerts-dark.png">
+  <img alt="AEGIS Alerts Explorer showing synthetic alerts grouped by IP" src="docs/alerts-explorer.png">
+</picture>
+
+[Dark screenshot](docs/alerts-dark.png) · [Light screenshot](docs/alerts-explorer.png)
 
 Start AEGIS with `./scripts/build.sh` and `./scripts/run.sh`, then open [the local console](http://127.0.0.1:8080/). The isolated lab below uses [port 18080](http://127.0.0.1:18080/) instead. The screenshots use synthetic records. A new queue starts empty.
 

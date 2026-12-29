@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Alerts Explorer · AEGIS</title>
+    <script src="/theme.js"></script>
     <link rel="stylesheet" href="/app.css" />
     <script src="/app.js" defer></script>
   </head>
@@ -17,7 +18,9 @@
         >AEGIS
       </div>
       <span class="divider">/</span
-      ><span class="context">Security Console</span>
+      ><span class="context"
+        >Security Console <small id="version"></small
+      ></span>
       <label class="search"
         ><i data-icon="search"></i
         ><input
@@ -26,6 +29,25 @@
           aria-label="Search IP, scenario or event ID"
         /><kbd>/</kbd></label
       >
+      <label class="theme" title="Color theme">
+        <svg
+          width="17"
+          height="17"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          aria-hidden="true"
+        >
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 3a9 9 0 0 0 0 18Z" fill="currentColor" />
+        </svg>
+        <select id="theme" aria-label="Color theme">
+          <option value="system">System</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+      </label>
       <button
         id="help"
         class="icon"
