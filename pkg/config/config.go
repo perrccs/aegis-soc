@@ -27,15 +27,13 @@ func getEnv(key, def string) string {
 	return def
 }
 
-// Load reads configuration from path, falling back to environment variables.
+// Load reads configuration from path, applying NIM environment overrides last.
 func Load(path string) (*Config, error) {
 	cfg := &Config{
-		ListenAddr:          ":8080",
-		CrowdSecWebhookAddr: ":9001",
-		QueuePath:           "/home/dylan/projects/aegis-soc/data/events.json",
-		NIMBaseURL:          getEnv("NIM_BASE_URL", ""),
-		NIMAPIKey:           getEnv("NIM_API_KEY", ""),
-		NIMModel:            getEnv("NIM_MODEL", "nvidia/nemotron-3.5-super-vl-120b-a12b"),
+		ListenAddr:          "127.0.0.1:8080",
+		CrowdSecWebhookAddr: "127.0.0.1:9001",
+		QueuePath:           "data/events.json",
+		NIMModel:            "nvidia/nemotron-3.5-super-vl-120b-a12b",
 		MaxBanDuration:      "24h",
 		ResourceMode:        "normal",
 		TokenBudgetPerInc:   5000,
@@ -51,5 +49,8 @@ func Load(path string) (*Config, error) {
 		}
 	}
 
+	cfg.NIMAPIKey = getEnv("NIM_API_KEY", cfg.NIMAPIKey)
+	cfg.NIMModel = getEnv("NIM_MODEL", cfg.NIMModel)
+	cfg.NIMBaseURL = getEnv("NIM_BASE_URL", cfg.NIMBaseURL)
 	return cfg, nil
 }

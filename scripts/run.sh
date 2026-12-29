@@ -1,7 +1,11 @@
 #!/bin/bash
 set -euo pipefail
 
-PROJECT_DIR="/home/dylan/projects/aegis-soc"
+PROJECT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 
 cd "$PROJECT_DIR"
-./aegis-soc --config configs/aegis.yaml
+config=configs/aegis.json
+if [[ -f configs/aegis.local.json ]]; then
+    config=configs/aegis.local.json
+fi
+exec ./aegis-soc --config "$config" "$@"
