@@ -1,0 +1,12 @@
+{
+  "listen_addr": ":8080",
+  "crowdsec_webhook_addr": ":9001",
+  "queue_path": "/home/dylan/projects/aegis-soc/data/events.json",
+  "nim_base_url": "https://integrate.api.nvidia.com/v1",
+  "nim_api_key": "",
+  "nim_model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "allowlist": ["127.0.0.1", "192.168.1.1"],
+  "max_ban_duration": "24h",
+  "resource_mode": "normal",
+  "token_budget_per_incident": 5000
+}
