@@ -5,27 +5,43 @@ package main
 
 import (
 	"context"
+	"flag"
 	"log"
+	"net"
 	"net/http"
-	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"aegis-soc/internal/ingestion"
-	"aegis-soc/internal/scheduler"
 	"aegis-soc/internal/policy"
 	"aegis-soc/internal/queue"
+	"aegis-soc/internal/scheduler"
 	"aegis-soc/pkg/config"
 	"aegis-soc/pkg/metrics"
 )
 
 func main() {
-	cfg, err := config.Load("configs/aegis.json")
+	path := flag.String("config", "configs/aegis.json", "JSON config path")
+	flag.Parse()
+	cfg, err := config.Load(*path)
 	if err != nil {
 		log.Fatalf("failed to load config: %v", err)
 	}
 
-	go http.ListenAndServe(cfg.ListenAddr, metrics.Handler())
+	listener, err := net.Listen("tcp", cfg.ListenAddr)
+	if err != nil {
+		log.Fatalf("metrics listener: %v", err)
+	}
+	mux := http.NewServeMux()
+	mux.Handle("GET /metrics", metrics.Handler())
+	server := &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second}
+	defer server.Close()
+	go func() {
+		if err := server.Serve(listener); err != nil && err != http.ErrServerClosed {
+			log.Printf("metrics: %v", err)
+		}
+	}()
 
 	q := queue.NewJSON(cfg.QueuePath)
 	sched := scheduler.New(q, cfg)
@@ -39,10 +55,4 @@ func main() {
 		log.Fatalf("ingestion failed: %v", err)
 	}
 
-	<-ctx.Done()
-	log.Println("shutting down aegis-soc...")
-	if err := ing.Stop(); err != nil {
-		log.Printf("shutdown error: %v", err)
-	}
-	os.Exit(0)
 }
