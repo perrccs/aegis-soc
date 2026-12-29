@@ -91,5 +91,5 @@ func (s *Scheduler) HighRisk(e queue.Event, now time.Time) bool {
 	if e.Source != "journal" && e.Source != "crowdsec" {
 		return false
 	}
-	return policy.New(c.Allowlist, c.MaxBanDuration).ShouldEscalate(e.SrcIP, e.Severity)
+	return policy.New(c.Allowlist).ShouldEscalate(e.SrcIP, e.Severity)
 }

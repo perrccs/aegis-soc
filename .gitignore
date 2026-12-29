@@ -19,3 +19,8 @@ data/
 *.pem
 *.audit
 *.lock
+
+# Local deployment notes and host inventory
+/SPECS.md
+/EXPLANATION.md
+/local/

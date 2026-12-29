@@ -108,7 +108,7 @@ func journalAlerts(r io.Reader) ([]queue.Event, error) {
 }
 
 func (s *Scheduler) storeJournal(events []queue.Event) error {
-	pol := policy.New(s.cfg.Allowlist, s.cfg.MaxBanDuration)
+	pol := policy.New(s.cfg.Allowlist)
 	for _, e := range events {
 		if !pol.ShouldEscalate(e.SrcIP, e.Severity) || s.q.HasCursor(e.JournalCursor) {
 			continue

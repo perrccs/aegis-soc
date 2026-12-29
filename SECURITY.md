@@ -1,6 +1,6 @@
 # AEGIS security and migration
 
-These settings apply to v0.5.0 on Linux. CrowdSec and Vigil stay separate. Do not share your NVIDIA key with either service.
+These settings apply to v0.5.1 on Linux. CrowdSec and Vigil stay separate. Do not share your NVIDIA key with either service.
 
 ## First start and upgrades
 
@@ -8,7 +8,7 @@ These settings apply to v0.5.0 on Linux. CrowdSec and Vigil stay separate. Do no
 2. Remove nonempty `nim_api_key` values from JSON. Rotate any credential that was committed, logged or shared. Removing a file does not erase its history. For local-only operation leave both NIM key variables and all three AEGIS_VIGIL_* variables unset.
 3. Use numeric loopback listeners and a private queue directory. Stop older writers. Back up the old queue privately and inspect old pending records before enabling inference. Earlier versions allowed unauthenticated delivery, and this release does not retroactively authenticate old records or sanitize old files.
 4. Run `./scripts/build.sh` then `./scripts/run.sh`. The first start creates independent random 256-bit credentials. No passwords are printed. The default directory is `data/events.json.access/`. A custom queue uses the same path with `.access` appended.
-5. Open [the local dashboard](http://127.0.0.1:8080/). Use the username `viewer` for ordinary monitoring or `operator` for chat and configured Vigil submissions. Retrieve the matching password privately from the same-named file, for example `cat data/events.json.access/viewer` in a trusted, unrecorded terminal. Avoid pasting passwords into chat, URLs, shell command arguments or tickets.
+5. Open [the local dashboard](http://127.0.0.1:8088/). Use the username `viewer` for ordinary monitoring or `operator` for chat and configured Vigil submissions. Retrieve the matching password privately from the same-named file, for example `cat data/events.json.access/viewer` in a trusted, unrecorded terminal. Avoid pasting passwords into chat, URLs, shell command arguments or tickets.
 
 | Credential file | Access |
 | --- | --- |
@@ -67,6 +67,6 @@ Run `go test -race ./...`, `go vet ./...` and `govulncheck ./...` after each upg
 
 Follow the [case setup](README.md#send-an-alert-to-vigil). The configured origin receives the Vigil bearer token. Protect the launch environment and verify the hostname. HTTPS uses system certificate validation. Plain HTTP is accepted only for numeric loopback addresses on a trusted machine. Redirects and environment proxies are disabled. Keep the token separate from the NVIDIA key and the CrowdSec webhook credential. Restart after rotation. The local queue and dashboard expose linked case IDs to viewers. Vigil controls access to the case itself.
 
-## Verification scope for v0.5.0
+## Integration coverage
 
-VM checks covered browser sign-in, role restrictions, webhook authentication and replay handling, synthetic key redaction, private file permissions and restart behavior. NVIDIA tests used a local mock. A browser test sent a synthetic case to a local HTTP stub using the upstream Vigil CaseCreate request model. This did not exercise Vigil authentication, database writes or reader enforcement. The systemd profile has not been run under a system manager. CrowdSec and Vigil were not deployed or audited as part of these checks.
+See [verification and rollout](docs/verification.md) for the tested versions, access checks, known limitations and steps to repeat on a deployment.

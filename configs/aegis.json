@@ -1,11 +1,10 @@
 {
-  "listen_addr": "127.0.0.1:8080",
+  "listen_addr": "127.0.0.1:8088",
   "crowdsec_webhook_addr": "127.0.0.1:9001",
   "queue_path": "data/events.json",
   "nim_base_url": "https://integrate.api.nvidia.com/v1",
   "nim_model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
-  "allowlist": ["127.0.0.1", "192.0.2.10"],
-  "max_ban_duration": "24h",
+  "allowlist": ["127.0.0.1"],
   "resource_mode": "normal",
   "scan_interval": "15m",
   "scan_ssh_journal": true,

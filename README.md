@@ -1,21 +1,19 @@
 # AEGIS SOC
 
-> **Upgrading to v0.5.0?** [Read the security setup](SECURITY.md) before restarting. The dashboard, metrics and webhook require separate credentials. Remove keys from JSON and use a private NVIDIA key file.
+AEGIS is a single-host alert monitor for Linux. It receives CrowdSec notifications, reads SSH authentication events and groups related activity for review. The queue, dashboard and scoring engine run in one Go process. Local monitoring works without a model key.
 
-**A single-host security monitor that can spend a quiet day without making a single model request.**
+| Integration | What triggers it | What it does |
+| --- | --- | --- |
+| CrowdSec | A matching notification profile | Delivers alerts to the local webhook. CrowdSec and its bouncer retain control of blocking. |
+| SSH journal | Startup and every 15 minutes by default | Checks recent authentication activity and records findings locally. |
+| NVIDIA NIM | An eligible high-risk alert or an operator question | Returns an advisory assessment. Routine chat has a shared six-request daily limit. Active high-risk requests have no daily cap. |
+| Vigil | An operator confirms a pending alert | Opens a restricted case and saves its ID. |
 
-Five SSH logins fail. The sixth succeeds. An administrator may have finally picked the right key. Someone else may have just gained access. AEGIS saves the sequence for review, assigns it a risk score and, if you have enabled live inference, can ask NVIDIA for a short assessment. The person investigating still gets to decide what happened.
+[First start](SECURITY.md#first-start-and-upgrades) · [Integration checks](docs/verification.md) · [Security and upgrades](SECURITY.md) · [CrowdSec setup](#connect-crowdsec) · [Vigil setup](#send-an-alert-to-vigil) · [NVIDIA settings](#when-nvidia-gets-a-request) · [Operations](RECOMMENDATIONS.md)
 
-AEGIS runs as one Go process. It receives CrowdSec alerts over HTTP, checks the local SSH journal, keeps a file-backed review queue and exposes Prometheus metrics. The default configuration needs no external database or API key.
+## Security console
 
-[Open the dashboard](#security-console) · [Try the lab](#run-locally) · [Follow an incident](#six-logins-in-four-minutes) · [Connect CrowdSec](#connect-crowdsec) · [Control AI spending](#when-nvidia-gets-a-request) · [Troubleshoot](#when-something-looks-wrong)
-
-> [!IMPORTANT]
-> **Development status** — The webhook, SSH journal reader, local scoring, CLI and optional NIM worker are implemented. CrowdSec runs separately. Operators can optionally [open a restricted Vigil case](#send-an-alert-to-vigil). The VM tests used simulated providers. Verify delivery on your own stack before relying on it. AEGIS does not execute model output or enforce firewall decisions.
-
-## Security Console
-
-**AEGIS v0.5.0** includes a color theme selector beside the search field. Choose **System** to follow your device, or **Light** or **Dark** to override it. The preference stays in this browser when local storage is available. On small screens, tap the half-filled circle. Run `./aegis-soc --version` to check your build.
+The theme selector is beside the search field. Choose **System** to follow your device, or **Light** or **Dark** to override it. The preference stays in this browser when local storage is available. On small screens, tap the half-filled circle. Run `./aegis-soc --version` to check your build.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/alerts-dark.png">
@@ -24,7 +22,9 @@ AEGIS runs as one Go process. It receives CrowdSec alerts over HTTP, checks the 
 
 [Dark screenshot](docs/alerts-dark.png) · [Light screenshot](docs/alerts-explorer.png)
 
-Start AEGIS with `./scripts/build.sh` and `./scripts/run.sh`, then open [the local console](http://127.0.0.1:8080/). The isolated lab below uses [port 18080](http://127.0.0.1:18080/) instead. The screenshots use synthetic records. A new queue starts empty.
+**Upgrading from v0.5.0 or earlier** — The default console moved from port 8080 to 8088 to avoid the stock CrowdSec local API. Existing local JSON overrides still take precedence. Update your metrics target and check the allowlist.
+
+Start AEGIS with `./scripts/build.sh` and `./scripts/run.sh`, then open [the local console](http://127.0.0.1:8088/). The isolated lab below uses [port 18080](http://127.0.0.1:18080/) instead. The screenshots use synthetic records. A new queue starts empty.
 
 - **Alerts Explorer** groups the latest 5,000 queue entries by IP. Select a chart legend entry to filter by an exact IP or scenario. Press `/` for search. Use the time controls to switch between one hour, one day, one week and the full loaded snapshot.
 - **Investigations** lists saved NVIDIA attempts, including failed requests. Select a row to inspect evidence, the advisory report and the timeline for that address within the current filters.
@@ -40,7 +40,7 @@ The console refreshes every 30 seconds while visible with the detail panel close
 
 </details>
 
-**Local sign-in.** The service creates owner-only passwords at first startup. Sign in as `viewer` to inspect alerts or `operator` to chat. Read the corresponding file in `data/events.json.access/` privately. Metrics also require authentication. Keep the console off public proxies. See [credential roles and rotation](SECURITY.md).
+**Local sign-in.** The service creates owner-only passwords at first startup. Sign in as `viewer` to inspect alerts or `operator` to chat and open cases. Read the corresponding file in `data/events.json.access/` privately. Metrics also require authentication. Keep the console off public proxies. See [credential roles and rotation](SECURITY.md).
 
 The Go binary embeds all console assets. No JavaScript build step, remote fonts, external analytics or separate dashboard service are required. The UI draws on [CrowdSec’s Alerts Explorer](https://docs.crowdsec.net/) and [Vigil’s findings workflow](https://github.com/Vigil-SOC/vigil). It reads the AEGIS queue directly. Vigil is optional and receives data only after operator confirmation.
 
@@ -63,27 +63,9 @@ One key is enough for a model your account can access. Set `NIM_MODEL` if the de
 
 The provider receives your question, excerpts from up to two prior exchanges, normalized event facts and an excerpt from any saved report. AEGIS does not attach raw alert payloads or IPs. Anything you type is sent, so omit private data. Chat messages stay in browser memory until reload. The local queue persists the routine request count and UTC day. Replies are advisory. The interface shows observed worker steps and explanations, without internal reasoning traces.
 
-## Pick a starting point
+## Data flow
 
-| If you want to… | Start here |
-| --- | --- |
-| See the whole system work without credentials | [Run locally](#run-locally) |
-| Understand why an alert scored 80 | [How scoring works](#how-scoring-works) |
-| See what stays on the host | [What leaves the machine](#what-leaves-the-machine) |
-| Keep an older machine responsive | [Limit resource usage](#limit-resource-usage) |
-| Inspect a real event without dumping the queue | [Review alerts locally](#review-alerts-locally) |
-| Understand how Vigil fits into the design | [Three projects with different jobs](#three-projects-with-different-jobs) |
-| Work on the Go code | [Developer map](#developer-map) |
-
-## Three projects with different jobs
-
-The long-term design connects two upstream projects through a small decision layer. Each service keeps its own configuration, lifecycle and storage.
-
-| Project | Job | Where the connection stands |
-| --- | --- | --- |
-| [CrowdSec](https://github.com/crowdsecurity/crowdsec) | Detect behavior in logs and HTTP traffic. Its remediation components enforce decisions. | Configure its HTTP notification plugin to deliver one normalized alert at a time. |
-| **AEGIS** | Score alerts, look for related events, maintain a review queue and decide whether a model request is worth making. | This repository builds and runs the service. |
-| [Vigil](https://github.com/Vigil-SOC/vigil) | Organize findings, cases, investigations and approvals. | A confirmed dashboard action opens a restricted case for one configured human reader. |
+Each service keeps its own configuration, credentials and storage.
 
 ```mermaid
 flowchart TD
@@ -95,13 +77,14 @@ flowchart TD
     S --> P
     P --> Q[(JSON event queue)]
     Q --> T[Periodic review]
-    Q --> R[Operator CLI]
+    Q --> R[Dashboard]
+    Q --> CLI[Review CLI]
     T --> L[Local findings and metrics]
     T --> G{Eligible and outside cooldown?}
     G -->|Yes, with key| N[NVIDIA NIM]
     G -->|No| R
     N -->|Advisory report| Q
-    R -. Operator confirms .-> F[Vigil]
+    R -. Operator confirms .-> F[Vigil restricted case]
 ```
 
 The independent CrowdSec path matters during maintenance. If you stop AEGIS to review an event, CrowdSec can continue its own detection and enforcement. Whether missed notifications get delivered again depends on the sender.
@@ -131,7 +114,7 @@ If the result is **unconfirmed**, search Vigil for the alert number and UTC time
 
 This lab creates a fresh queue and uses documentation-only IP addresses. It disables the SSH reader for reproducible results and clears the model key in the service process. No CrowdSec installation, real login attempts or cloud credentials are needed.
 
-**Tools** — Linux, Bash, Git, Go 1.26.12 or newer and curl. The native build is the supported path for this walkthrough. The Compose file currently references a missing Dockerfile.
+Use Linux, Bash, Git, Go 1.26.12 or newer and curl.
 
 ### 1. Build the binary
 
@@ -249,7 +232,7 @@ The SSH reader groups messages by IP. It does not establish that the failures an
 | Allowlisted SSH source | Skipped by the journal reader | No |
 | Matching SSH pattern from another IP | Level 1, `pending` | Yes |
 
-Review the sample allowlist before use. The policy compares individual IPs, including normalized IPv4-mapped IPv6 addresses. It does not expand CIDR ranges. AEGIS allowlisting has no effect on CrowdSec's own decisions.
+The sample configuration allowlists only `127.0.0.1`. Review local overrides before deployment. The policy compares individual IPs, including normalized IPv4-mapped IPv6 addresses. It does not expand CIDR ranges. AEGIS allowlisting has no effect on CrowdSec's own decisions.
 
 ### Three clocks answer three questions
 
@@ -296,7 +279,7 @@ The receiver accepts **one JSON object per POST** at `http://127.0.0.1:9001/webh
 | `message` | Optional string. Saved locally as `payload`. Avoid secrets. |
 | `timestamp` | An optional string is accepted. AEGIS uses its own receipt time for correlation. |
 
-### The array trap
+### Notification format
 
 CrowdSec's [HTTP notification example](https://github.com/crowdsecurity/crowdsec/blob/c3a73287ec372692d031e4f87176f9ccdb10ed1f/cmd/notification-http/http.yaml) serializes a list. Even a list containing one alert is still a JSON array. Sending it unchanged causes HTTP 400 at the AEGIS receiver.
 
@@ -386,6 +369,8 @@ A failed or interrupted attempt keeps its reservation. The same event is never r
 
 ## What leaves the machine
 
+CrowdSec delivers incoming notifications. Its own upstream connections are managed separately. The operator can send a [restricted case](#send-an-alert-to-vigil) to Vigil even when NVIDIA is disabled. With the Vigil settings and model credentials unset, AEGIS processes alerts locally.
+
 For automatic requests, the NIM worker constructs a short assessment prompt from a fixed set of fields. A representative summary might read as follows.
 
 > SSH authentication failures followed by successful authentication. Severity critical. Risk 90/100. One pending event from this source. Multiple scenarios false.
@@ -399,7 +384,7 @@ For automatic requests, the NIM worker constructs a short assessment prompt from
 
 The official NVIDIA endpoint receives the model name, authentication credential and ordinary connection metadata. Keep the key out of Git and shell history. Use a private credential file.
 
-The report is advisory. AEGIS does not execute shell commands from it, ban an IP because of it or forward it to Vigil. If you share an event for review, inspect the entire local record first. The local payload can contain much more detail than the model received.
+AEGIS treats the report as text. It never executes commands from a report, changes firewall rules or forwards the report to Vigil. If you share an event for review, inspect the entire local record first. The local payload can contain much more detail than the model received.
 
 ## Configure a real host
 
@@ -414,7 +399,7 @@ The runner prefers `configs/aegis.local.json` over [the sample](configs/aegis.js
 
 | Setting | Sample value | What to verify |
 | --- | --- | --- |
-| `listen_addr` | `127.0.0.1:8080` | Can your local metrics collector reach it? |
+| `listen_addr` | `127.0.0.1:8088` | Can your local metrics collector reach it? |
 | `crowdsec_webhook_addr` | `127.0.0.1:9001` | Does the notification target use this host and port? |
 | `queue_path` | `data/events.json` | Is the parent directory private, writable and on persistent storage? |
 | `scan_interval` | `15m` | How long can you wait for journal findings? Minimum accepted interval is one second. |
@@ -459,12 +444,12 @@ The service holds an exclusive writer lock on a sibling `.lock` file. Read-only 
 
 Pause upstream notification delivery where practical, stop AEGIS, review the intended IDs, then restart and verify the receiver. Leave the lock file in place. Linux releases the lock when the writer exits. Marking a record reviewed does not delete its history or free disk space.
 
-## Monitor the monitor
+## Service metrics
 
 Read the endpoint on a normal installation with the following command.
 
 ```bash
-curl -u viewer -fsS http://127.0.0.1:8080/metrics | grep '^aegis_'
+curl -u viewer -fsS http://127.0.0.1:8088/metrics | grep '^aegis_'
 ```
 
 Counters appear on first use and reset when the process restarts. Compare changes over the same time window. A missing counter on a fresh process can simply mean that event has never occurred.
@@ -486,9 +471,9 @@ Counters appear on first use and reset when the process restarts. Compare change
 
 **A useful weekly question** — How many requests did we make, and how many reports changed a reviewer's decision? The first number comes from metrics. The second requires reading a sample of the cases. A high escalation count alone says very little about model spending.
 
-## Limit resource usage
+## Capacity planning
 
-Measure CPU, available memory and disk usage before enabling additional services.
+Record a baseline during normal traffic, then repeat the measurements during peak ingestion.
 
 ```bash
 free -h
@@ -500,7 +485,7 @@ df -h data
 
 Start with the receiver and local checks. Measure again during a busy period. Look at available memory, the later swap-in and swap-out samples, process RSS and free disk space. Add heavier services one at a time so you can identify what changed.
 
-### The real cost of a quiet model
+### Queue growth
 
 Even when model traffic is zero, each accepted alert costs local CPU, memory and disk I/O. The current queue keeps every event in memory and writes a full replacement snapshot on each change. Ingestion cost grows with history. A CLI display limit of ten still loads the file.
 
@@ -574,12 +559,3 @@ go test -race -count=1 ./...
 go vet ./...
 ./scripts/build.sh
 ```
-
-### What would make the next release useful?
-
-- **Better evidence for humans** — Link all contributing event IDs to a scan finding so a reviewer can reconstruct a sequence without searching neighboring rows.
-- **Bounded storage** — Add retention rules that preserve unresolved cases and active reservation history. Test upgrades and rollback against existing JSON queues.
-- **A verified CrowdSec profile** — Exercise the notification template against an installed engine with IP and non-IP scenarios, grouped deliveries and sender retries.
-- **Vigil reconciliation** — Let an operator verify and link a remote case after an interrupted submission.
-
-Until those pieces ship, the quickest way to understand AEGIS is the four-alert lab. Change one scenario name back to the original, repeat the exercise with a fresh queue and watch what happens to the third row.

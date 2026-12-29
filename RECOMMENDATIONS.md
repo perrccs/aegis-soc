@@ -1,12 +1,12 @@
 # AEGIS setup and optimization
 
-[Quick start](README.md) · [Sample JSON](configs/aegis.json)
+[Quick start](README.md) · [Sample JSON](configs/aegis.json) · [Access controls](SECURITY.md)
 
 ## Start with one host
 
-Start with the native Go binary and a local CrowdSec installation. Keep the bouncer running independently so stopping AEGIS for maintenance leaves enforcement in place. Verify the [sample alert](README.md#run-locally) before enabling real notifications.
+Start with the native Go binary and a local CrowdSec installation. Keep the bouncer running independently so stopping AEGIS for maintenance leaves enforcement in place. Run the [isolated lab](README.md#run-locally), then [verify delivery and case access](docs/verification.md) before enabling real notifications.
 
-The current Compose file references a missing Dockerfile. Use the build and run scripts for this revision. Run AEGIS as an unprivileged user with write access to the queue directory.
+Run AEGIS as an unprivileged user with write access to the queue directory.
 
 ### Make local settings survive updates
 
@@ -21,9 +21,9 @@ Edit the local file, then restart with `./scripts/run.sh`. Git ignores this file
 
 | Setting | Recommendation |
 | --- | --- |
-| `allowlist` | Review both sample IPs before deployment. Use individual IP addresses. CIDR ranges are unsupported. Matches still get recorded and affect only AEGIS routing. |
+| `allowlist` | The sample allowlists only IPv4 loopback. Review any local overrides. Use individual IP addresses. CIDR ranges are unsupported. Matches still get recorded and affect only AEGIS routing. |
 | `crowdsec_webhook_addr` | Keep `127.0.0.1:9001` for a local sender. A container has its own loopback unless it shares the host network. |
-| `listen_addr` | Keep `127.0.0.1:8080` for local metrics. Use an authenticated proxy for remote access. |
+| `listen_addr` | Keep `127.0.0.1:8088` for local metrics. Use an authenticated proxy for remote access. |
 | `queue_path` | Use a private local directory and one writer per file. Leave the adjacent `.lock` file in place. Linux releases the lock when the writer exits. Avoid shared storage. |
 | `resource_mode` | Leave `normal` for the initial test. In `critical` and `offline` the scheduler records deferral for qualifying alerts. Events still accumulate. The current level 1 path behaves the same in `economy` and `normal`. |
 
@@ -64,9 +64,7 @@ Set `ai_activation.shadow_mode` to true to simulate a budget for a week. Use the
 
 ## Measure before adding services
 
-Measure CPU, available memory and disk usage before enabling additional services.
-
-From the repository root, after the first accepted event, run these Linux checks at idle and again during a typical busy period.
+Track changes in queue size, memory pressure and delivery latency over a representative traffic window.
 
 ```bash
 free -h
@@ -74,12 +72,12 @@ vmstat 1 5
 ps -C aegis-soc -o pid,pcpu,rss,etime
 du -h data/events.json
 df -h data
-curl -u viewer -fsS http://127.0.0.1:8080/metrics
+curl -u viewer -fsS http://127.0.0.1:8088/metrics
 ```
 
 - **Memory** — Compare available memory and process RSS (KiB). Check the later `vmstat` rows for sustained swap traffic in `si` and `so`. Existing swap usage alone cannot tell you whether the host is struggling now.
 - **Disk** — Record queue size and free space daily. Each change writes a complete replacement while the old snapshot still exists. Reserve room for both files, growth and other host writes.
-- **Load** — Add one component at a time. If sustained swapping or webhook latency rises, pause the latest addition and repeat the measurements. Defer a full Vigil deployment on this machine.
+- **Load** — Add one component at a time. If sustained swapping or webhook latency rises, pause the latest addition and repeat the measurements.
 - **Alert volume** — Compare increases in `aegis_alerts_total` and `aegis_escalations_total` over the same interval. Investigate noisy scenarios upstream. Allowlisting a source leaves its disk cost unchanged.
 
 ## Protect the queue

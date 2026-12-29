@@ -1,25 +1,20 @@
-// Package policy provides deterministic response validation before any automated action.
+// Package policy determines which sources and severities qualify for review.
 package policy
 
-import (
-	"net/netip"
-	"time"
-)
+import "net/netip"
 
-// Engine validates evidence, checks allowlists, and prevents lockouts.
+// Engine applies the local alert allowlist.
 type Engine struct {
-	allowlist      map[string]bool
-	maxBanDuration time.Duration
+	allowlist map[string]bool
 }
 
 // New creates a policy engine.
-func New(allowlist []string, maxBanDuration string) *Engine {
+func New(allowlist []string) *Engine {
 	al := make(map[string]bool)
 	for _, ip := range allowlist {
 		al[canonical(ip)] = true
 	}
-	dur, _ := time.ParseDuration(maxBanDuration)
-	return &Engine{allowlist: al, maxBanDuration: dur}
+	return &Engine{allowlist: al}
 }
 
 func canonical(ip string) string {
@@ -31,15 +26,5 @@ func canonical(ip string) string {
 
 // ShouldEscalate keeps routine alerts out of the investigation queue.
 func (e *Engine) ShouldEscalate(srcIP, severity string) bool {
-	return e.CanBlock(srcIP) && (severity == "medium" || severity == "high" || severity == "critical")
-}
-
-// CanBlock checks if an IP can be temporarily blocked (not allowlisted).
-func (e *Engine) CanBlock(ip string) bool {
-	return !e.allowlist[canonical(ip)]
-}
-
-// MaxBan returns the maximum allowed ban duration.
-func (e *Engine) MaxBan() time.Duration {
-	return e.maxBanDuration
+	return !e.allowlist[canonical(srcIP)] && (severity == "medium" || severity == "high" || severity == "critical")
 }

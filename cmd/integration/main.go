@@ -1,6 +1,4 @@
-// Package main is the AEGIS SOC integration engine entry point.
-// It ties CrowdSec webhooks, Vigil SOC Lite, NVIDIA NIM, and the
-// deterministic response policy engine together on low-end hardware.
+// Command integration serves the AEGIS alert receiver and local console.
 package main
 
 import (
@@ -88,7 +86,7 @@ func main() {
 		}
 	}()
 
-	pol := policy.New(cfg.Allowlist, cfg.MaxBanDuration)
+	pol := policy.New(cfg.Allowlist)
 	ing := ingestion.New(cfg.CrowdSecWebhookAddr, sched, pol)
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)

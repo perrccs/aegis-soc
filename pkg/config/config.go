@@ -38,7 +38,6 @@ type Config struct {
 	NIMAPIKey           string        `json:"-"`
 	NIMModel            string        `json:"nim_model"`
 	Allowlist           []string      `json:"allowlist"`
-	MaxBanDuration      string        `json:"max_ban_duration"`
 	ResourceMode        string        `json:"resource_mode"`
 	TokenBudgetPerInc   int           `json:"token_budget_per_incident"`
 }
@@ -56,11 +55,11 @@ func Load(path string) (*Config, error) {
 		Journal: true, NIMBaseURL: "https://integrate.api.nvidia.com/v1",
 		ScanInterval:        "15m",
 		Activation:          Activation{RoutineLimit: 6, Enabled: true, Shadow: false, Threshold: 80, Window: "10m", Cooldown: "1h", Daily: 20000},
-		ListenAddr:          "127.0.0.1:8080",
+		ListenAddr:          "127.0.0.1:8088",
+		Allowlist:           []string{"127.0.0.1"},
 		CrowdSecWebhookAddr: "127.0.0.1:9001",
 		QueuePath:           "data/events.json",
 		NIMModel:            "nvidia/nemotron-3.5-super-vl-120b-a12b",
-		MaxBanDuration:      "24h",
 		ResourceMode:        "normal",
 		TokenBudgetPerInc:   5000,
 	}

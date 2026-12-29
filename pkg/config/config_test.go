@@ -80,3 +80,21 @@ func TestRejectVigilTokenForNIM(t *testing.T) {
 		t.Fatal("accepted Vigil token for NVIDIA")
 	}
 }
+
+func TestStockCrowdSecCoexistence(t *testing.T) {
+	for _, name := range []string{"NIM_API_KEY", "NIM_API_KEY_FILE", "NIM_BASE_URL"} {
+		t.Setenv(name, "")
+	}
+	for _, path := range []string{"", "../../configs/aegis.json"} {
+		c, err := Load(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.ListenAddr != "127.0.0.1:8088" || c.CrowdSecWebhookAddr != "127.0.0.1:9001" {
+			t.Fatalf("unexpected local listeners for %q", path)
+		}
+		if len(c.Allowlist) != 1 || c.Allowlist[0] != "127.0.0.1" {
+			t.Fatalf("unexpected trusted sources for %q", path)
+		}
+	}
+}
