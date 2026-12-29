@@ -14,7 +14,7 @@ import (
 func TestWebhook(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "data", "events.json")
 	q := queue.NewJSON(path)
-	s := New("", q, scheduler.New(q, &config.Config{}), policy.New([]string{"127.0.0.1"}, "24h"))
+	s := New("", scheduler.New(q, &config.Config{}), policy.New([]string{"127.0.0.1"}, "24h"))
 	const valid = `{"scenario":"test","source_ip":"192.0.2.1","severity":"HIGH"}`
 	for _, tc := range []struct {
 		method, body string

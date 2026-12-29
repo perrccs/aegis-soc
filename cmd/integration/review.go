@@ -40,9 +40,9 @@ func review(path string, args []string, out io.Writer) error {
 		rows := events[:min(limit, len(events))]
 		fmt.Fprintf(out, "Showing %d of %d pending alerts (oldest first)\n", len(rows), len(events))
 		w := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
-		fmt.Fprintln(w, "ID\tRECEIVED (UTC)\tSEVERITY\tSOURCE IP\tSCENARIO")
+		fmt.Fprintln(w, "ID\tRECEIVED (UTC)\tSEVERITY\tRISK\tAI DECISION\tSOURCE IP\tSCENARIO")
 		for _, e := range rows {
-			fmt.Fprintf(w, "%d\t%s\t%q\t%q\t%.100q\n", e.ID, e.CreatedAt.UTC().Format(time.DateTime), e.Severity, e.SrcIP, e.Type)
+			fmt.Fprintf(w, "%d\t%s\t%q\t%d\t%q\t%q\t%.100q\n", e.ID, e.CreatedAt.UTC().Format(time.DateTime), e.Severity, e.Risk, e.Decision, e.SrcIP, e.Type)
 		}
 		return w.Flush()
 	case "show", "review":

@@ -8,5 +8,13 @@
   "allowlist": ["127.0.0.1", "192.168.1.1"],
   "max_ban_duration": "24h",
   "resource_mode": "normal",
+  "ai_activation": {
+    "enabled": true,
+    "shadow_mode": true,
+    "minimum_risk_score": 80,
+    "correlation_window": "10m",
+    "duplicate_cooldown": "1h",
+    "daily_token_budget": 20000
+  },
   "token_budget_per_incident": 5000
 }

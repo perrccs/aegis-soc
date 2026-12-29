@@ -12,7 +12,20 @@ AEGIS is a small Go service for collecting and prioritizing CrowdSec alerts on a
 | Severity is `info` or `low` | 0 | `recorded` |
 | Severity is `medium`, `high` or `critical` | 1 | `pending` |
 
-**A pending alert needs review.** The scheduler logs its decision. No worker currently drains the queue, calls NVIDIA NIM or sends cases to Vigil. CrowdSec and its bouncer handle enforcement independently. Level 2 correlation, automatic responses and token budgets are planned.
+**A pending alert needs review.** The scheduler records its local risk assessment in the queue. No worker currently drains the queue, calls NVIDIA NIM or sends cases to Vigil. CrowdSec and its bouncer handle enforcement independently. Level 2 correlation, automatic responses and live model usage accounting are planned.
+
+## Shadow mode runs locally
+
+**No model requests are sent.** The scheduler estimates which pending alerts would justify a request. Manual review stays available even when a request would be suppressed.
+
+| Evidence from the same source IP | Default score |
+| --- | --- |
+| Single medium / high / critical alert | 40 / 60 / 90 |
+| Distinct pending-level scenarios within 10 minutes, at least one high or critical | 80, or 100 if the incoming alert is critical |
+
+A score of 80 or more qualifies. Repeating the same scenario alone adds no points. A qualifying alert starts a one-hour cooldown for that IP. A critical alert can override a previous noncritical activation. These are heuristics based on sender labels. They cannot confirm compromise.
+
+Run `./scripts/run.sh pending` to see scores and decisions. The `would_activate` decision reserves 5,000 simulated tokens against a daily 20,000-token allowance. AEGIS makes no background requests. See [tuning and verification](RECOMMENDATIONS.md#tune-shadow-mode) before changing the defaults.
 
 ## Run locally
 

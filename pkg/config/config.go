@@ -3,21 +3,35 @@ package config
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
+	"time"
 )
+
+type Activation struct {
+	Enabled          bool          `json:"enabled"`
+	Shadow           bool          `json:"shadow_mode"`
+	Threshold        int           `json:"minimum_risk_score"`
+	Window           string        `json:"correlation_window"`
+	Cooldown         string        `json:"duplicate_cooldown"`
+	Daily            int           `json:"daily_token_budget"`
+	WindowDuration   time.Duration `json:"-"`
+	CooldownDuration time.Duration `json:"-"`
+}
 
 // Config holds the full AEGIS SOC configuration.
 type Config struct {
-	ListenAddr          string   `json:"listen_addr"`
-	CrowdSecWebhookAddr string   `json:"crowdsec_webhook_addr"`
-	QueuePath           string   `json:"queue_path"`
-	NIMBaseURL          string   `json:"nim_base_url"`
-	NIMAPIKey           string   `json:"nim_api_key"`
-	NIMModel            string   `json:"nim_model"`
-	Allowlist           []string `json:"allowlist"`
-	MaxBanDuration      string   `json:"max_ban_duration"`
-	ResourceMode        string   `json:"resource_mode"`
-	TokenBudgetPerInc   int      `json:"token_budget_per_incident"`
+	Activation          Activation `json:"ai_activation"`
+	ListenAddr          string     `json:"listen_addr"`
+	CrowdSecWebhookAddr string     `json:"crowdsec_webhook_addr"`
+	QueuePath           string     `json:"queue_path"`
+	NIMBaseURL          string     `json:"nim_base_url"`
+	NIMAPIKey           string     `json:"nim_api_key"`
+	NIMModel            string     `json:"nim_model"`
+	Allowlist           []string   `json:"allowlist"`
+	MaxBanDuration      string     `json:"max_ban_duration"`
+	ResourceMode        string     `json:"resource_mode"`
+	TokenBudgetPerInc   int        `json:"token_budget_per_incident"`
 }
 
 func getEnv(key, def string) string {
@@ -30,6 +44,7 @@ func getEnv(key, def string) string {
 // Load reads configuration from path, applying NIM environment overrides last.
 func Load(path string) (*Config, error) {
 	cfg := &Config{
+		Activation:          Activation{Enabled: true, Shadow: true, Threshold: 80, Window: "10m", Cooldown: "1h", Daily: 20000},
 		ListenAddr:          "127.0.0.1:8080",
 		CrowdSecWebhookAddr: "127.0.0.1:9001",
 		QueuePath:           "data/events.json",
@@ -49,6 +64,22 @@ func Load(path string) (*Config, error) {
 		}
 	}
 
+	a := &cfg.Activation
+	if a.Enabled && !a.Shadow {
+		return nil, fmt.Errorf("live AI is unavailable, use shadow_mode or disable ai_activation")
+	}
+	if a.Threshold < 1 || a.Threshold > 100 || a.Daily < 0 || cfg.TokenBudgetPerInc <= 0 {
+		return nil, fmt.Errorf("risk score must be 1–100, daily budget nonnegative and incident budget positive")
+	}
+	var err error
+	a.WindowDuration, err = time.ParseDuration(a.Window)
+	if err != nil || a.WindowDuration <= 0 {
+		return nil, fmt.Errorf("invalid correlation_window")
+	}
+	a.CooldownDuration, err = time.ParseDuration(a.Cooldown)
+	if err != nil || a.CooldownDuration <= 0 {
+		return nil, fmt.Errorf("invalid duplicate_cooldown")
+	}
 	cfg.NIMAPIKey = getEnv("NIM_API_KEY", cfg.NIMAPIKey)
 	cfg.NIMModel = getEnv("NIM_MODEL", cfg.NIMModel)
 	cfg.NIMBaseURL = getEnv("NIM_BASE_URL", cfg.NIMBaseURL)
