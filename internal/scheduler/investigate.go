@@ -1,0 +1,76 @@
+package scheduler
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"sort"
+	"time"
+
+	"aegis-soc/internal/policy"
+	"aegis-soc/internal/queue"
+	"aegis-soc/pkg/metrics"
+)
+
+// investigate runs serially. Send only locally derived facts, never raw
+// webhook text, addresses, hostnames, usernames or journal messages.
+func (s *Scheduler) investigate(ctx context.Context, events []queue.Event) {
+	c := s.cfg
+	if !c.Activation.Enabled || c.Activation.Shadow || c.NIMAPIKey == "" || c.TokenBudgetPerInc < 1024 ||
+		(c.ResourceMode != "normal" && c.ResourceMode != "economy") {
+		return
+	}
+	pol := policy.New(c.Allowlist, c.MaxBanDuration)
+	sort.SliceStable(events, func(i, j int) bool { return events[i].Risk > events[j].Risk })
+	for _, e := range events {
+		if ctx.Err() != nil || !s.client.Ready() {
+			return
+		}
+		if e.Decision != "flagged" || e.Investigation != nil || e.Risk < max(80, c.Activation.Threshold) || !pol.CanBlock(e.SrcIP) {
+			continue
+		}
+		if e.Severity != "medium" && e.Severity != "high" && e.Severity != "critical" {
+			continue
+		}
+		if e.Source != "journal" && e.Source != "crowdsec" {
+			continue
+		}
+		ok, err := s.q.Reserve(e.ID, time.Now(), c.TokenBudgetPerInc, c.Activation.Daily, c.Activation.CooldownDuration)
+		if err != nil {
+			log.Printf("NIM reservation failed: %v", err)
+			return
+		}
+		if !ok {
+			continue
+		}
+		kind := "CrowdSec alert"
+		if e.Source == "journal" {
+			kind = "SSH authentication failures"
+			if e.Severity == "critical" {
+				kind += " followed by successful authentication"
+			}
+		}
+		count := 0
+		distinct := false
+		for _, other := range events {
+			if e.SrcIP == other.SrcIP {
+				count++
+				distinct = distinct || other.Type != e.Type
+			}
+		}
+		prompt := fmt.Sprintf("Give a short defensive assessment for human review. Include uncertainty, likely benign causes and safe verification steps. No commands. Evidence: %s, severity %s, risk %d/100, %d pending events from one source, multiple scenarios: %t.", kind, e.Severity, e.Risk, count, distinct)
+		metrics.Inc("aegis_nim_requests_total")
+		report, err := s.client.Investigate(ctx, prompt)
+		if err != nil {
+			metrics.Inc("aegis_nim_errors_total")
+			log.Printf("NIM request failed for event %d", e.ID)
+		}
+		if err := s.q.Finish(e.ID, report); err != nil {
+			log.Printf("NIM result save failed: %v", err)
+			return
+		}
+		if report != "" {
+			log.Printf("NIM report saved for event %d", e.ID)
+		}
+	}
+}

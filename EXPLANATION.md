@@ -45,7 +45,7 @@ The system dynamically reduces background work when the host is overloaded:
 - Deterministic policy engine (allowlist, max ban duration, severity-based escalation)
 - 3-level investigation scheduling
 - Resource-aware modes via config
-- NVIDIA NIM client with circuit breaker + exponential backoff
+- NVIDIA NIM client with single-attempt requests and a circuit breaker
 - Restricted firewall response controller (never blocks allowlisted IPs)
 - Agent stubs: triage, investigator, correlator, intel, responder, auditor, reporter
 - Prometheus-compatible metrics endpoint on `:8080`
@@ -55,7 +55,7 @@ The system dynamically reduces background work when the host is overloaded:
 
 1. Deploy CrowdSec independently on the host
 2. Connect Vigil SOC Lite (lightweight profile — not all 36 services)
-3. Wire NIM API key into the integration engine
+3. Compare reserved budgets with provider usage data
 4. Replace JSON queue with Redis Streams if needed
 5. Build custom dashboard (not just Grafana)
 6. Add multi-host support

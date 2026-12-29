@@ -9,6 +9,7 @@
   "max_ban_duration": "24h",
   "resource_mode": "normal",
   "scan_interval": "15m",
+  "scan_ssh_journal": true,
   "ai_activation": {
     "enabled": true,
     "shadow_mode": false,

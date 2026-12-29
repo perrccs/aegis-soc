@@ -49,14 +49,21 @@ func findings(events []queue.Event) map[string]uint {
 	return result
 }
 
-// RunScans performs local checks only. Repeat findings are quiet until
+// RunScans collects local evidence before gated model requests. Repeat findings are quiet until
 // another event arrives for that source or the service restarts.
 func (s *Scheduler) RunScans(ctx context.Context) {
 	ticks := time.NewTicker(s.cfg.ScanDuration)
 	defer ticks.Stop()
 	var previous map[string]uint
 	for {
-		current := s.Scan(time.Now())
+		if s.cfg.Journal {
+			if err := s.readJournal(ctx, time.Now()); err != nil && ctx.Err() == nil {
+				metrics.Inc("aegis_journal_errors_total")
+				log.Printf("SSH journal unavailable: %v", err)
+			}
+		}
+		events := s.q.RecentPending(time.Now().Add(-max(time.Hour, s.cfg.ScanDuration)))
+		current := findings(events)
 		metrics.Inc("aegis_scans_total")
 		for ip, id := range current {
 			if old, ok := previous[ip]; ok && old == id {
@@ -66,6 +73,7 @@ func (s *Scheduler) RunScans(ctx context.Context) {
 			log.Printf("local scan: suspicious activity, inspect event %d", id)
 		}
 		previous = current
+		s.investigate(ctx, events)
 		select {
 		case <-ctx.Done():
 			return

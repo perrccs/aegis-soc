@@ -14,9 +14,11 @@ import (
 
 // Event represents a normalized security event.
 type Event struct {
-	Risk     int    `json:"risk_score,omitempty"`
-	Decision string `json:"ai_decision,omitempty"`
-	Reserved int    `json:"shadow_tokens,omitempty"`
+	JournalCursor string         `json:"journal_cursor,omitempty"`
+	Investigation *Investigation `json:"investigation,omitempty"`
+	Risk          int            `json:"risk_score,omitempty"`
+	Decision      string         `json:"ai_decision,omitempty"`
+	Reserved      int            `json:"shadow_tokens,omitempty"`
 
 	ID        uint      `json:"id"`
 	Source    string    `json:"source"`
