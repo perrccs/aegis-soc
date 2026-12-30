@@ -118,3 +118,69 @@ func TestChatSafetyAndBudget(t *testing.T) {
 		t.Fatal("UTC reset failed")
 	}
 }
+
+func TestHostAssistant(t *testing.T) {
+	t.Setenv("AEGIS_PROVIDER_DIR", "off")
+	cfg, err := config.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		b, _ := io.ReadAll(r.Body)
+		if strings.Contains(string(b), "PRIVATE") || strings.Contains(string(b), "192.0.2.") || !strings.Contains(string(b), "1 pending level 1") {
+			t.Error("host context mismatch")
+		}
+		fmt.Fprint(w, `{"choices":[{"message":{"content":"Review evidence."}}]}`)
+	}))
+	defer server.Close()
+	cfg.Protocol, cfg.Model, cfg.ModelKey, cfg.ModelURL = "openai", "mock", "dummy-key", server.URL
+	cfg.Activation.RoutineLimit = 1
+	q := testutil.Queue(t, filepath.Join(t.TempDir(), "q.json"))
+	mux := http.NewServeMux()
+	Mount(mux, &net.TCPAddr{IP: net.ParseIP("127.0.0.1"), Port: 8080}, q, scheduler.New(q, cfg), nil)
+	const origin = "http://127.0.0.1:8080"
+	w := httptest.NewRecorder()
+	mux.ServeHTTP(w, httptest.NewRequest("GET", origin+"/api/activity", nil))
+	var p scheduler.Progress
+	if json.Unmarshal(w.Body.Bytes(), &p) != nil || p.ChatSession == "" {
+		t.Fatal("missing session")
+	}
+	post := func(role, site, session string, explain bool) *httptest.ResponseRecorder {
+		body := fmt.Sprintf(`{"question":"check whats happening","explain":%t,"history":[{"question":"PRIVATE"}]}`, explain)
+		r := httptest.NewRequest("POST", origin+"/api/assistant", strings.NewReader(body))
+		r.Header.Set("Origin", site)
+		r.Header.Set("X-Aegis-Role", role)
+		r.Header.Set("Content-Type", "application/json")
+		r.Header.Set("X-Aegis-Chat", "1")
+		r.Header.Set("X-Aegis-Session", session)
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, r)
+		return rec
+	}
+	session := p.ChatSession
+	if post("viewer", origin, session, false).Code != 403 || post("operator", "https://example.org", session, false).Code != 403 || post("operator", origin, "old", false).Code != 409 {
+		t.Fatal("invalid session accepted")
+	}
+	ask := func(model bool) string {
+		rec := post("operator", origin, session, model)
+		if rec.Code != 200 {
+			t.Fatal(rec.Body.String())
+		}
+		return rec.Body.String()
+	}
+	if !strings.Contains(ask(false), "0 pending") || !strings.Contains(ask(true), "Model skipped") {
+		t.Fatal("empty queue")
+	}
+	_, err = q.Enqueue(queue.Event{Type: "PRIVATE", Payload: "PRIVATE", SrcIP: "192.0.2.1", Status: "pending", Level: 1, Decision: "flagged", Severity: "critical", Risk: 99, Source: "crowdsec"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(ask(false), "1 critical") || calls.Load() != 0 {
+		t.Fatal("local check failed")
+	}
+	if !strings.Contains(ask(true), "Review evidence.") || !strings.Contains(ask(true), "limit reached") || calls.Load() != 1 {
+		t.Fatal("host question inherited a high-risk exemption")
+	}
+}

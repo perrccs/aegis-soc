@@ -218,6 +218,7 @@ function drawRows() {
       : "<p>No queue snapshot available yet.</p>";
 }
 function drawer(title) {
+  $("drawer").classList.remove("workspace");
   $("drawerTitle").textContent = title;
   if (!$("drawer").open) $("drawer").showModal();
   $("drawer").scrollTop = 0;
@@ -490,7 +491,55 @@ function showProgress(e) {
       : '<p class="muted">No model request recorded for this alert.</p>');
 }
 
+const hostThreads = ["Main chat", "Side question"];
+function openAssistant(key = hostThreads[0]) {
+  const serial = ++detailRequest;
+  drawer("Ask AEGIS");
+  $("drawer").classList.add("workspace");
+  $("details").innerHTML = `
+    <div class="sessions">
+      <div class="sessionList" role="group" aria-label="Conversations"></div>
+      <div id="caseChat"></div>
+    </div>`;
+  const list = $("details").querySelector(".sessionList");
+  for (const name of hostThreads) {
+    const button = document.createElement("button");
+    button.textContent = name;
+    button.setAttribute("aria-pressed", name === key);
+    button.onclick = () => openAssistant(name);
+    list.append(button);
+  }
+  for (const [id, thread] of threads) {
+    if (typeof id !== "number" || (!thread.turns.length && !thread.draft && !thread.busy)) continue;
+    const button = document.createElement("button");
+    button.textContent = "Alert #" + id;
+    button.onclick = async () => {
+      const pending = detailRequest + 1;
+      const source = events.find(item => item.id === id)?.src_ip;
+      await details(events.filter(item => item.src_ip === source), id);
+      if (pending === detailRequest) $("chatTab")?.click();
+    };
+    list.append(button);
+  }
+  bindCase({ id: null }, serial, key);
+  $("question").focus();
+}
+$("assistant").onclick = () => openAssistant();
+
+function localCheck(thread) {
+  if (!activity?.can_check) return false;
+  if (activeCase.e.id === null) return !$("explain").checked;
+  return /^(?:check )?(?:what['’]?s happening|what['’]?s going on|host status|threat news|security updates)[?!.]*$/i.test(thread.draft.trim());
+}
+
 function showBudget(thread) {
+  for (const button of document.querySelectorAll(".checkActions button"))
+    button.disabled = thread.busy || !!thread.draft.trim() || !activity?.can_check;
+  if (localCheck(thread)) {
+    $("cost").textContent = thread.busy ? "Checking local evidence…" : "Local check · 0 model requests";
+    $("send").disabled = thread.busy || !thread.draft.trim();
+    return;
+  }
   const exempt = activity?.eventID === activeCase.e.id && activity?.high_risk;
   const blocked =
     !activity || activity.eventID !== activeCase.e.id
@@ -508,23 +557,29 @@ function showBudget(thread) {
   $("send").disabled = thread.busy || !!blocked || !$("question").value.trim();
 }
 
-function bindCase(e, serial) {
+function bindCase(e, serial, key = e.id) {
+  const host = e.id === null;
   activeCase = { e, serial };
   pollActivity();
-  showProgress(e);
-  const thread = threads.get(e.id) || {
+  if (!host) showProgress(e);
+  const thread = threads.get(key) || {
     turns: [],
     busy: false,
     draft: "",
     error: "",
   };
+  if (host) threads.set(key, thread);
   $("caseChat").innerHTML = `
   <div class="activity"><strong id="chatModel"></strong><span id="chatPhase"></span></div>
+  ${host ? `<div class="checkActions">
+    <button>Check what's happening</button><button>Security updates</button><button>Threat news</button>
+  </div>` : ""}
   <section id="messages" aria-live="polite"></section>
   <form id="askForm">
   <textarea rows="3" id="question" maxlength="1000" aria-label="Question for AEGIS" placeholder="What evidence should I verify first?"></textarea>
+  ${host ? '<label class="explain"><input type="checkbox" id="explain"> Ask model to explain this snapshot</label>' : ""}
   <div class="compose"><small id="cost" role="status"></small><button id="send" disabled>Send</button></div>
-  <p class="muted">Manual request to your configured model endpoint. Sends your question, two recent exchanges and an alert summary. Keep secrets out. Chat clears on reload.</p>
+  <p class="muted">${host ? "Optional model requests send this question and host summary only. Each question starts fresh. Threat news stays local." : "Model requests send your question, two recent model exchanges and an alert summary."} Keep secrets out. Chat clears on reload.</p>
   </form>`;
   function switchTab(chat) {
     $("caseChat").hidden = !chat;
@@ -533,17 +588,33 @@ function bindCase(e, serial) {
     $("chatTab").setAttribute("aria-pressed", chat);
     if (chat) $("question").focus();
   }
-  $("chatTab").onclick = () => switchTab(true);
-  $("evidenceTab").onclick = () => switchTab(false);
+  if (host) {
+    $("question").placeholder = "Check what's happening on this server";
+    $("explain").onchange = () => showBudget(thread);
+    for (const button of document.querySelectorAll(".checkActions button")) {
+      button.onclick = () => {
+        if (thread.busy || thread.draft.trim()) return;
+        $("explain").checked = false;
+        thread.draft = button.textContent;
+        draw();
+        $("askForm").requestSubmit();
+      };
+    }
+  } else {
+    $("chatTab").onclick = () => switchTab(true);
+    $("evidenceTab").onclick = () => switchTab(false);
+  }
   function draw() {
     if (serial !== detailRequest) return;
     $("chatModel").textContent = activity?.model || "Model provider";
-    $("chatPhase").textContent = thread.busy ? "Request in progress" : why(e);
+    $("chatPhase").textContent = thread.busy
+      ? "Request in progress"
+      : host ? key + " · Read-only checks" : why(e);
     $("messages").innerHTML =
       thread.turns
         .map(
           (t) =>
-            `<p class="bubble own">${esc(t.question)}</p><p class="bubble"><strong>AEGIS</strong>${esc(t.answer)}</p>`,
+            `<p class="bubble own">${esc(t.question)}</p><p class="bubble"><strong>${t.local ? "Local check" : host ? "Host review" : "AEGIS"} · ${t.time} UTC</strong>${esc(t.answer)}</p>`,
         )
         .join("") +
       (thread.busy
@@ -552,6 +623,7 @@ function bindCase(e, serial) {
       (thread.error ? `<p role="alert">${esc(thread.error)}</p>` : "");
     $("question").value = thread.draft;
     $("question").disabled = thread.busy;
+    if (host) $("explain").disabled = thread.busy;
     showBudget(thread);
     $("messages").scrollTop = $("messages").scrollHeight;
   }
@@ -559,7 +631,14 @@ function bindCase(e, serial) {
   activeCase.thread = thread;
   $("question").oninput = () => {
     thread.draft = $("question").value;
+    threads.set(key, thread);
     showBudget(thread);
+  };
+  $("question").onkeydown = (event) => {
+    if (host && event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+      event.preventDefault();
+      $("askForm").requestSubmit();
+    }
   };
   $("askForm").onsubmit = async (event) => {
     event.preventDefault();
@@ -574,11 +653,12 @@ function bindCase(e, serial) {
       draw();
       return;
     }
-    threads.set(e.id, thread);
+    const local = localCheck(thread);
+    threads.set(key, thread);
     Object.assign(thread, { sent: question, busy: true, error: "", draft: "" });
     draw();
     try {
-      const response = await fetch("/api/events/" + e.id + "/chat", {
+      const response = await fetch(host || local ? "/api/assistant" : "/api/events/" + e.id + "/chat", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -587,7 +667,8 @@ function bindCase(e, serial) {
         },
         body: JSON.stringify({
           question,
-          history: thread.turns.slice(-2).map((t) => ({
+          explain: host && !local,
+          history: host || local ? [] : thread.turns.filter(t => !t.local).slice(-2).map((t) => ({
             question: t.question,
             answer: t.answer.slice(0, 800),
           })),
@@ -597,13 +678,15 @@ function bindCase(e, serial) {
         thread.error = await response.text();
         thread.draft = question;
       } else
-        thread.turns.push({ question, answer: (await response.json()).answer });
+        thread.turns.push({ question, local, time: utc(Date.now()).slice(11), answer: (await response.json()).answer });
     } catch {
       thread.error =
         "Connection lost. The request may have used a reservation.";
       thread.draft = question;
     } finally {
       thread.busy = false;
+      if (thread.turns.length > 100) thread.turns.shift();
+      if (host && activeCase?.serial === detailRequest && activeCase.thread === thread) $("explain").checked = false;
       if (activeCase?.serial === detailRequest && activeCase.thread === thread)
         activeCase.draw();
       pollActivity();
@@ -667,12 +750,14 @@ async function pollActivity() {
     chatSession ??= activity.chat_session;
     activity.eventID = eventID;
     const a = activity;
+    $("assistant").hidden = !a.can_check;
     renderActivity(a);
     const state = activeCase;
     if ($("drawer").open && state?.serial === detailRequest) {
       showBudget(state.thread);
-      showProgress(state.e);
       $("chatModel").textContent = a.model;
+      if (state.e.id === null) return;
+      showProgress(state.e);
       if (
         previous?.event === state.e.id ||
         a.event === state.e.id ||
