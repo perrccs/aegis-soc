@@ -61,7 +61,7 @@ look next to search. pick **Dark**, **Light** or **System**. on mobile tap the h
 
 run `./aegis-soc --version` if you're wondering which build you're on
 
-![AEGIS Alerts Explorer in dark mode with synthetic alerts grouped by source](./docs/alerts-dark.png)
+![Dark Alerts Explorer with Ask AEGIS beside Refresh and synthetic alerts grouped by IP](./docs/alerts-dark.png)
 
 [Open the dark screenshot](./docs/alerts-dark.png) · [Open the light screenshot](./docs/alerts-explorer.png)
 
@@ -71,6 +71,7 @@ run `./scripts/build.sh` then `./scripts/run.sh` and open [the dashboard on 8088
 
 btw the screenshots use fake alerts. a fresh queue is supposed to be empty
 
+- **Ask AEGIS** beside refresh opens [main chat](#can-i-just-ask-it-what-happened). sign in as an operator to see it
 - **Alerts Explorer** groups the latest 5,000 entries by IP. hit `/` to search. click an IP or scenario in the legend for an exact match. try the last hour, day, week or everything loaded
 - **Investigations** shows attempts, including failed ones. click a row for the evidence, report and timeline. your current filters still apply
 - **SSH Journal** shows what the reader found. the chart icon opens Prometheus metrics
@@ -88,7 +89,7 @@ so yeah that row can show 09:07 and critical together. open the timeline before 
 
 click a row. check the timeline before you read the model's take on it
 
-here's one with a simulated report
+here's alert #251 with a simulated report. keep that number in mind when you look at the local check below
 
 ![AEGIS evidence, assessment and timeline panel](./docs/investigation.png)
 
@@ -116,7 +117,11 @@ that runs a local check. zero tokens. you get the last hour of pending level 1 a
 
 **unknown** means AEGIS couldn't verify it. and if CrowdSec says active, cool. still check your bouncer before assuming anything got blocked
 
-![Main chat with a local check and a separate side question](docs/operator-chat.png)
+![Ask AEGIS recommends reviewing alert 251 after checking recent activity without a model](./docs/operator-chat.png)
+
+[Open the main chat screenshot](./docs/operator-chat.png)
+
+see how it picked #251? that was the highest scoring pending alert in the last hour. the dashboard said “Chat disabled” because no model was configured. the local check still worked and used zero tokens
 
 - **side question** keeps a separate draft and transcript. switch back to main and your half-written question is still there
 - **security updates** reads the last maintenance snapshot. AEGIS checks the existing Ubuntu update notice, reboot marker and ClamAV daily file timestamp at startup and every six hours. other distros may show unknown. it doesn't install patches or scan files
