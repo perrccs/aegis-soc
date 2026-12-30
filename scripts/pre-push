@@ -8,14 +8,9 @@ fi
 while read -r local_ref tip remote_ref base; do
     case "$remote_ref" in
         refs/heads/main|refs/heads/improve-ingestion)
-            if [[ "$tip" =~ ^0+$ ]]; then
-                echo "Refusing deletion of $remote_ref." >&2
-                exit 1
-            fi
-            if [[ ! "$base" =~ ^0+$ ]] && ! git merge-base --is-ancestor "$base" "$tip"; then
-                echo "Refusing to overwrite $remote_ref. Fetch and reconcile remote changes." >&2
-                exit 1
-            fi
+            echo "Direct pushes to $remote_ref are disabled in this clone." >&2
+            echo "Push a topic branch and open a pull request for owner review." >&2
+            exit 1
             ;;
     esac
     if [[ "$tip" =~ ^0+$ ]]; then
