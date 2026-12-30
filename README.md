@@ -10,7 +10,7 @@ that's the part i wanna look into. was it me? did someone else get in? what do i
 
 AEGIS puts CrowdSec alerts and SSH logins in one dashboard. it runs on Linux and keeps the queue, scoring and scheduled checks in one Go process
 
-also why would i waste tokens asking a model about every damn failed login
+also why would i waste tokens asking a model about every failed login
 
 by default it checks locally every 15 minutes. if something scores high enough and passes [the other checks](#when-the-model-gets-a-request), it can ask a model for a second opinion. you can also open an alert and ask your own questions
 
@@ -382,7 +382,7 @@ before you run it, pick which one you think actually makes it into the queue
 
 if you ran the four-alert demo once, the new event is **ID 4**. the two rejected requests didn't take an ID. see `lab/delivery`, risk `40` and `below_threshold`? that's a successful delivery
 
-**two requests authenticated. where the heck did the second alert go?**
+**two requests authenticated. where the fuck did the second alert go?**
 
 because the [audit log](SECURITY.md#isolation-and-audit) records authentication before the body gets checked. if you only looked at the auth entries you'd think both made it through
 
@@ -715,7 +715,7 @@ high-risk pending events go first. the worker reserves one automatic assessment 
 
 **automatic assessment queued** means it'll look again after the delay. a higher score can move ahead. if an alert gets too old for automatic review, you can still look at it locally
 
-**one scenario keeps eating my budget. can i mute it without screwing up the other alerts?**
+**one scenario keeps eating my budget. can i mute it without fucking up the other alerts?**
 
 put its exact name in `ai_activation.manual_only_scenarios`. the default list is empty. try `["lab/notification"]` for a noncritical CrowdSec scenario with that name. matching ignores case
 
