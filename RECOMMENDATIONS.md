@@ -57,7 +57,7 @@ The model receives a generic event category, severity, score, same-source event 
 
 Routine chat defaults to six attempts per UTC day across the queue. Set `ai_activation.daily_request_limit` to adjust it. Automatic investigations and manual follow-ups on active high-risk events have no daily cap. The default eligibility window is one hour. Reviewed events lose the exemption. Provider billing and rate limits still apply. Restrict webhook access because forged alerts can generate costs.
 
-The automatic worker records one reservation per attempt and observes a per-IP cooldown. A failed or interrupted request keeps its reservation and is never retried automatically. Three consecutive failures pause requests for 30 minutes. Changing queue files resets the history. Monitor `aegis_model_requests_total` and `aegis_model_errors_total`.
+The automatic worker records one reservation per attempt and observes a per-IP cooldown. The first critical escalation can pass an earlier noncritical cooldown. The global request interval still applies. A failed or interrupted request keeps its reservation and is never retried automatically. Three consecutive failures pause requests for 30 minutes. Changing queue files resets the history. Monitor `aegis_model_requests_total` and `aegis_model_errors_total`.
 
 ### Tuning automatic review
 
@@ -97,7 +97,7 @@ Poll [service health](README.md#service-health) from a separate local monitor. T
 - **Scan overdue** — Check the clock, process load, available storage and service logs. On startup allow the first scan to finish.
 - **SSH collection failed** — Check journal access under the service account and look for storage errors. Verify a known event against the actual journal.
 - **Queue or audit changed** — Keep CrowdSec enforcement running. Pause notification delivery if possible, stop AEGIS and preserve both the active and moved files. Check for log rotation, a restore, permission changes or another writer. Identify the authoritative snapshot and its matching audit history and credentials before restarting. Never clear the audit log to silence a warning.
-- **Write failed** — Check free space, ownership and filesystem errors. After repair, verify successful delivery and readiness. Reconcile missed events with CrowdSec. AEGIS cannot guarantee that the sender will retry.
+- **Write failed** — Check free space, ownership and filesystem errors. A directory sync failure after replacement leaves the latest snapshot visible with uncertain durability. Writes stop. Check the disk and inspect the snapshot, reservations and external deliveries before restarting. After repair, verify successful delivery and readiness. Reconcile missed events with CrowdSec. AEGIS cannot guarantee that the sender will retry.
 
 ## Protect the queue
 

@@ -24,8 +24,7 @@ func (q *Queue) ChangeVigil(id uint, created time.Time, state, caseID string) (E
 		}
 		old := *e
 		e.VigilState, e.VigilCase = state, caseID
-		if err := q.save(); err != nil {
-			*e = old
+		if err := q.save(func() { *e = old }); err != nil {
 			return Event{}, err
 		}
 		return *e, nil

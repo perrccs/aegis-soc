@@ -99,7 +99,11 @@ func (a *Access) Webhook(next http.Handler) http.Handler {
 				http.Error(w, "Invalid request", 413)
 				return
 			}
-			if !a.verify(r.Header.Get("X-Aegis-Timestamp"), r.Header.Get("X-Aegis-Signature"), body, time.Now()) {
+			if err := a.verify(r.Header.Get("X-Aegis-Timestamp"), r.Header.Get("X-Aegis-Signature"), body, time.Now()); err != nil {
+				if errors.Is(err, errReplayFull) {
+					http.Error(w, "Signature cache busy", http.StatusServiceUnavailable)
+					return
+				}
 				http.Error(w, "Unauthorized", 401)
 				return
 			}
@@ -114,28 +118,36 @@ func (a *Access) Webhook(next http.Handler) http.Handler {
 	})
 }
 
-func (a *Access) verify(timestamp, signature string, body []byte, now time.Time) bool {
+const maxSignatures = 10000
+
+var errReplayFull = errors.New("signature cache full")
+var errSignature = errors.New("invalid or repeated signature")
+
+func (a *Access) verify(timestamp, signature string, body []byte, now time.Time) error {
 	ts, err := strconv.ParseInt(timestamp, 10, 64)
 	if err != nil || ts < now.Unix()-300 || ts > now.Unix()+300 {
-		return false
+		return errSignature
 	}
 	mac := hmac.New(sha256.New, []byte(a.webhook))
 	io.WriteString(mac, timestamp+".")
 	mac.Write(body)
 	expected := hex.EncodeToString(mac.Sum(nil))
 	if !hmac.Equal([]byte(expected), []byte(signature)) {
-		return false
+		return errSignature
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	for k, t := range a.seen {
-		if t.Before(now) {
+		if !now.Before(t) {
 			delete(a.seen, k)
 		}
 	}
-	if _, exists := a.seen[expected]; exists || len(a.seen) >= 10000 {
-		return false
+	if _, exists := a.seen[expected]; exists {
+		return errSignature
+	}
+	if len(a.seen) >= maxSignatures {
+		return errReplayFull
 	}
 	a.seen[expected] = time.Unix(ts+301, 0)
-	return true
+	return nil
 }

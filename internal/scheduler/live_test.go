@@ -188,3 +188,35 @@ func TestKeylessReviewAndChatShareProfile(t *testing.T) {
 		t.Fatal("chat failed", err)
 	}
 }
+
+func TestSameSourceCriticalUpgrade(t *testing.T) {
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		fmt.Fprint(w, `{"choices":[{"message":{"content":"Review the new alert"}}]}`)
+	}))
+	defer server.Close()
+	t.Setenv("AEGIS_PROVIDER_DIR", "off")
+	cfg, err := config.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.Protocol, cfg.Model, cfg.ModelKey, cfg.ModelURL = "openai", "mock", "dummy", server.URL+"/v1"
+	cfg.Activation.AutomaticDuration = time.Nanosecond
+	s := New(testutil.Queue(t, filepath.Join(t.TempDir(), "events")), cfg)
+	for i, tc := range []struct {
+		severity, decision string
+		calls              int32
+	}{
+		{"high", "below_threshold", 0}, {"high", "flagged", 1}, {"critical", "flagged", 2}, {"critical", "cooldown", 2},
+	} {
+		e, err := s.Enqueue(queue.Event{Source: "crowdsec", SrcIP: "192.0.2.9", Severity: tc.severity, Type: fmt.Sprintf("scenario-%d", i), Level: 1, Status: "pending"})
+		if err != nil || e.Decision != tc.decision {
+			t.Fatal(i, e.Decision, err)
+		}
+		s.investigate(t.Context(), s.q.RecentPending(time.Time{}))
+		if calls.Load() != tc.calls {
+			t.Fatalf("event %d: got %d requests, want %d", i, calls.Load(), tc.calls)
+		}
+	}
+}

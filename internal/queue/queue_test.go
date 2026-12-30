@@ -1,9 +1,12 @@
 package queue
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
+	"syscall"
 	"testing"
+	"time"
 )
 
 func TestWriteFailure(t *testing.T) {
@@ -68,5 +71,43 @@ func TestOpenRejectsUnsafeSnapshots(t *testing.T) {
 	}
 	if _, err := Open(path); err == nil {
 		t.Error("opened a publicly readable queue")
+	}
+}
+
+func TestDirectorySyncFailureStopsReservations(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "events")
+	q, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = q.Enqueue(Event{Status: "pending", Decision: "flagged"}); err != nil {
+		t.Fatal(err)
+	}
+	q.syncDir = func(dir *os.File) error {
+		if dir.Name() != filepath.Dir(path) {
+			t.Fatal(dir.Name())
+		}
+		visible, err := Open(path)
+		if err != nil || visible.events[0].Investigation == nil {
+			t.Fatal("sync must follow rename", err)
+		}
+		return syscall.EIO
+	}
+	now := time.Now()
+	if ok, err := q.Reserve(0, now, 5000, time.Hour, time.Second); ok || !errors.Is(err, syscall.EIO) {
+		t.Fatal("unsafe reservation", ok, err)
+	}
+	if q.Healthy() || q.events[0].Investigation == nil {
+		t.Fatal("lost visible reservation or reported healthy")
+	}
+	if _, err := q.Enqueue(Event{}); !errors.Is(err, syscall.EIO) || len(q.events) != 1 {
+		t.Fatal("subsequent write", err)
+	}
+	reopened, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := reopened.Reserve(0, now.Add(2*time.Hour), 5000, time.Hour, time.Second); ok || err != nil {
+		t.Fatal("duplicate reservation", err)
 	}
 }

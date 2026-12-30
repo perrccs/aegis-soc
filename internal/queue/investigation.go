@@ -49,7 +49,7 @@ func (q *Queue) Reserve(id uint, now time.Time, cost int, cooldown, interval tim
 		if elapsed < interval {
 			paced = true
 		}
-		if prev.SrcIP == e.SrcIP && elapsed < cooldown {
+		if prev.SrcIP == e.SrcIP && elapsed < cooldown && !e.BreaksCooldown(*prev) {
 			return false, nil
 		}
 	}
@@ -57,8 +57,7 @@ func (q *Queue) Reserve(id uint, now time.Time, cost int, cooldown, interval tim
 		return false, ErrPaced
 	}
 	e.Investigation = &Investigation{Started: now, Tokens: cost, State: "reserved"}
-	if err := q.save(); err != nil {
-		e.Investigation = nil
+	if err := q.save(func() { e.Investigation = nil }); err != nil {
 		return false, err
 	}
 	return true, nil
@@ -80,8 +79,7 @@ func (q *Queue) Finish(id uint, report string) error {
 			result.Report = report
 		}
 		e.Investigation = &result
-		if err := q.save(); err != nil {
-			e.Investigation = old
+		if err := q.save(func() { e.Investigation = old }); err != nil {
 			return err
 		}
 		return nil
@@ -137,8 +135,7 @@ func (q *Queue) ReserveChat(id uint, now time.Time, daily int) (bool, error) {
 			e.RoutineRequests = 0
 		}
 		e.RoutineRequests++
-		if err := q.save(); err != nil {
-			*e = old
+		if err := q.save(func() { *e = old }); err != nil {
 			return false, err
 		}
 		return true, nil

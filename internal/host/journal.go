@@ -173,8 +173,8 @@ func Journal(ctx context.Context, since time.Time) (Batch, error) {
 		args = append(args, "_COMM="+name)
 	}
 	args = append(args, "+", "_SYSTEMD_UNIT=clamav-daemon.service", "_SYSTEMD_UNIT=clamav-clamonacc.service", "_SYSTEMD_UNIT=falco.service", "_SYSTEMD_UNIT=suricata.service", "+", "CONTAINER_NAME=aegis-falco", "CONTAINER_NAME=aegis-suricata")
-	cmd := exec.CommandContext(ctx, "/usr/bin/journalctl", args...)
-	cmd.Env = []string{"LANG=C", "PATH=/usr/bin:/bin"}
+	cmd := JournalCommand(ctx, args...)
+
 	pipe, err := cmd.StdoutPipe()
 	if err != nil {
 		return Batch{}, err
@@ -191,4 +191,19 @@ func Journal(ctx context.Context, since time.Time) (Batch, error) {
 		return Batch{}, err
 	}
 	return b, wait
+}
+
+// JournalCommand shares the same trusted search locations and minimal
+// environment for SSH and host reports. Never use the caller's PATH.
+func JournalCommand(ctx context.Context, args ...string) *exec.Cmd {
+	path := "/usr/bin/journalctl"
+	for _, candidate := range []string{path, "/bin/journalctl", "/usr/local/bin/journalctl"} {
+		if _, err := exec.LookPath(candidate); err == nil {
+			path = candidate
+			break
+		}
+	}
+	cmd := exec.CommandContext(ctx, path, args...)
+	cmd.Env = []string{"LANG=C", "PATH=/usr/bin:/bin"}
+	return cmd
 }
