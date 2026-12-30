@@ -31,13 +31,12 @@ func TestChatSafetyAndBudget(t *testing.T) {
 		fmt.Fprint(w, `{"choices":[{"message":{"reasoning_content":"internal","content":"<think>internal</think>Check session logs."}}]}`)
 	}))
 	defer model.Close()
-	t.Setenv("NIM_BASE_URL", "")
-	t.Setenv("NIM_API_KEY_FILE", "")
-	t.Setenv("NIM_API_KEY", "dummy-key")
+	t.Setenv("AEGIS_PROVIDER_DIR", "off")
 	c, err := config.Load("")
 	if err != nil {
 		t.Fatal(err)
 	}
+	c.Protocol, c.Model, c.ModelKey = "openai", "mock", "dummy-key"
 	c.ModelURL = model.URL
 	if c.Activation.RoutineLimit != 6 {
 		t.Fatal("default limit")

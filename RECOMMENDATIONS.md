@@ -27,7 +27,7 @@ Edit the local file, then restart with `./scripts/run.sh`. Git ignores this file
 | `queue_path` | Use a private local directory and one writer per file. Leave the adjacent `.lock` file in place. Linux releases the lock when the writer exits. Avoid shared storage. |
 | `resource_mode` | Leave `normal` for the initial test. In `critical` and `offline` the scheduler records deferral for qualifying alerts. Events still accumulate. The current level 1 path behaves the same in `economy` and `normal`. |
 
-Leave `AEGIS_PROVIDER_DIR` and both NIM credential variables unset during local tests. Follow the [security setup](SECURITY.md) for the dashboard and CrowdSec credentials.
+Set `AEGIS_PROVIDER_DIR=off` during local tests. Follow the [security setup](SECURITY.md) for the dashboard and CrowdSec credentials.
 
 ## Tune local checks
 
@@ -45,19 +45,19 @@ Each scan reads up to 5,000 recent SSH entries over the longer of 30 minutes and
 
 Choose a [provider profile](README.md#choose-a-model-provider) for a compatible hosted or local model. Start with a synthetic queue and confirm the host in **Ask AEGIS**. For a local model, check response time against the 30-second timeout before enabling automatic reviews. A slow model can still consume compute after the client disconnects.
 
-For NVIDIA, use `NIM_API_KEY_FILE` with an owner-only key file. Check `NIM_MODEL` against your NVIDIA account. The endpoint is restricted to `https://integrate.api.nvidia.com/v1`.
+Use a dedicated profile and a scoped key for each remote service. See [credential safety](SECURITY.md#model-credentials).
 
 On startup and each scan, one worker checks recent pending events in descending risk order. Only `flagged` events at or above both 80 and the configured threshold qualify. Broader periodic pattern matches alone stay local. Offline, critical resource mode, disabled activation and shadow mode prevent live requests. Previously flagged events can qualify on restart.
 
 The model receives a generic event category, severity, score, same-source event count and whether scenarios differ. IPs, raw messages, scenario strings and user names stay local. View `investigation.report` with `./scripts/run.sh show ID`. Validate the advice independently.
 
-Routine chat defaults to six attempts per UTC day across the queue. Set `ai_activation.daily_request_limit` to adjust it. Automatic investigations and manual follow-ups on active high-risk events have no daily cap. The default eligibility window is one hour. Reviewed events lose the exemption. NVIDIA billing and rate limits still apply. Restrict webhook access because forged alerts can generate costs.
+Routine chat defaults to six attempts per UTC day across the queue. Set `ai_activation.daily_request_limit` to adjust it. Automatic investigations and manual follow-ups on active high-risk events have no daily cap. The default eligibility window is one hour. Reviewed events lose the exemption. Provider billing and rate limits still apply. Restrict webhook access because forged alerts can generate costs.
 
-The automatic worker records one reservation per attempt and observes a per-IP cooldown. A failed or interrupted request keeps its reservation and is never retried automatically. Three consecutive failures pause requests for 30 minutes. Changing queue files resets the history. Monitor `aegis_nim_requests_total` and `aegis_nim_errors_total`.
+The automatic worker records one reservation per attempt and observes a per-IP cooldown. A failed or interrupted request keeps its reservation and is never retried automatically. Three consecutive failures pause requests for 30 minutes. Changing queue files resets the history. Monitor `aegis_model_requests_total` and `aegis_model_errors_total`.
 
 ### Tuning automatic review
 
-Watch `aegis_automatic_deferred_total` alongside `aegis_nim_requests_total`. Frequent deferrals during bursts indicate that assessments are arriving faster than the worker can process them. Check whether repeated low-value scenarios need [manual review rules](README.md#handling-alert-bursts) before reducing the interval. Configure spending controls with the provider. Request spacing alone cannot bound the daily bill.
+Watch `aegis_automatic_deferred_total` alongside `aegis_model_requests_total`. Frequent deferrals during bursts indicate that assessments are arriving faster than the worker can process them. Check whether repeated low-value scenarios need [manual review rules](README.md#handling-alert-bursts) before reducing the interval. Configure spending controls with the provider. Request spacing alone cannot bound the daily bill.
 
 ### Optional shadow simulation
 

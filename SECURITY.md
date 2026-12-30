@@ -1,6 +1,6 @@
 # AEGIS security and migration
 
-These settings apply to v0.9.0 on Linux. CrowdSec and Vigil stay separate. Do not share your model key with either service.
+These settings apply to the current Linux build. CrowdSec and Vigil stay separate. Do not share your model key with either service.
 
 ## Report a vulnerability
 
@@ -38,7 +38,7 @@ After first start, set `require_existing_state` to `true` in the local configura
 Before upgrading, check that the queue is a regular file owned by the service account with mode `0600`. Back up the queue and review ownership before changing permissions. AEGIS refuses queue symlinks, duplicate IDs and files readable by other users. Unknown configuration fields, unsupported resource modes and invalid allowlist entries also stop startup. Both loopback listeners must bind before scanning begins.
 
 1. Use Go 1.26.12 or a newer patched version. Run AEGIS under a dedicated unprivileged account on a trusted host.
-2. Remove nonempty `nim_api_key` values from JSON. Rotate any credential that was committed, logged or shared. Removing a file does not erase its history. For local-only operation leave `AEGIS_PROVIDER_DIR`, both NIM key variables and all three AEGIS_VIGIL_* variables unset.
+2. Remove all model credentials from JSON. Rotate any credential that was committed, logged or shared. Removing a file does not erase its history. For monitoring without external integrations set `AEGIS_PROVIDER_DIR=off` and leave all three `AEGIS_VIGIL_*` variables unset.
 3. Use numeric loopback listeners and a private queue directory. Stop older writers. Back up the old queue privately and inspect old pending records before enabling inference. Earlier versions allowed unauthenticated delivery, and this release does not retroactively authenticate old records or sanitize old files.
 4. Run `./scripts/build.sh` then `./scripts/run.sh`. The first start creates independent random 256-bit credentials. No passwords are printed. The default directory is `data/events.json.access/`. A custom queue uses the same path with `.access` appended.
 5. Open [the local dashboard](http://127.0.0.1:8088/). Use the username `viewer` for ordinary monitoring or `operator` for chat and configured Vigil submissions. Retrieve the matching password privately from the same-named file, for example `cat data/events.json.access/viewer` in a trusted, unrecorded terminal. Avoid pasting passwords into chat, URLs, shell command arguments or tickets.
@@ -54,31 +54,14 @@ HTTP Basic credentials travel over local HTTP. Keep both listeners private and a
 
 To rotate an access password, stop AEGIS and replace only that role's file with a new 32-byte random hex value using owner-only permissions. Restart and update the relevant client. Keep the audit key with its original audit history. Do not rotate it by deleting the access directory.
 
-## Keep NVIDIA credentials outside the checkout
+## Model credentials
 
-Use the following Bash block once in a private terminal. It creates a new file and refuses to replace an existing one.
+Both scheduled reviews and operator chat use the same [provider profile](README.md#choose-a-model-provider). No service is selected by default. Set `AEGIS_PROVIDER_DIR=off` to disable inference even when older settings are present. For upgrades, follow the [migration guide](docs/provider-migration.md).
 
-```bash
-(
-  set -eu
-  set +x
-  umask 077
-  mkdir -p "$HOME/.config/aegis"
-  set -C
-  read -rsp 'NVIDIA NIM key: ' secret
-  printf '\n'
-  test -n "$secret"
-  printf '%s\n' "$secret" > "$HOME/.config/aegis/nim-key"
-)
-```
-
-Start with `NIM_API_KEY_FILE="$HOME/.config/aegis/nim-key" ./scripts/run.sh`. The file must be a regular file owned by the service user with no group or other permissions. A direct `NIM_API_KEY` is still supported for compatibility. Never set both. An environment value may be observable by privileged processes and tooling. A credential file avoids putting the key into the startup environment.
-
-The NVIDIA configuration accepts only `https://integrate.api.nvidia.com/v1`, uses standard TLS validation, ignores proxy environment variables and refuses redirects. Check your NVIDIA account for model access. The SSH reader runs the absolute system journal binary with a minimal environment. AEGIS cannot protect a credential from a compromised host, administrator or process with equivalent privileges.
-
-## Other model providers
-
-[Provider profiles](README.md#choose-a-model-provider) select a single destination at startup. The service rejects mixed NVIDIA environment settings, unsafe file permissions and symlinked profile files. Never reuse a directory to point an existing key at a different host. Protect the parent directories and the service environment from unauthorized changes. AEGIS cannot tell whether a custom hostname belongs to the provider you intended.
+- Use a separate directory outside the checkout for each destination. Protect the parent directories and service environment. Use mode `0700` for the profile and `0600` for each file, owned by the service account.
+- Store `protocol`, `base-url` and `model` in separate files. Add `key` for a remote service. Local profiles reject key files. AEGIS refuses symlinked profile files, mixed legacy environment settings and credentials embedded in JSON.
+- Verify the server before adding a dedicated, limited key. The destination receives that credential. Create a fresh profile when changing hosts. A gateway can log or forward requests. Review its data policy as well as the model provider's policy.
+- Keep credentials out of URLs, model names, shell history and chat. The dashboard displays the host and model. A compromised host or process with equivalent privileges can read the service's secrets.
 
 Remote profiles require HTTPS. The client ignores proxy environment variables, rejects redirects and limits response bodies to 256 KiB. Local profiles use numeric loopback addresses without credentials. Any process controlling the selected listener can receive questions and alert summaries. Check local port ownership before starting AEGIS.
 
