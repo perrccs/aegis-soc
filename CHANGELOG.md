@@ -2,7 +2,8 @@
 
 ## Unreleased
 
-- Add local host findings, file integrity baselines, TCP pressure counters, selected journal alerts and agent coverage summaries. Enable the three new switches explicitly in existing configs.
+- Add local host findings, file integrity baselines, TCP pressure counters, selected journal alerts and agent coverage summaries. All three default on for existing configurations too. Explicit false values are respected.
+- Add a Docker helper for pinned Falco and Suricata images, rule validation, offline transfer and journal integration. ClamAV stays separate.
 
 - Let operators run a bounded review with model-selected read-only checks, live observations, follow-up questions and cancellation. Each model call counts toward the routine allowance.
 

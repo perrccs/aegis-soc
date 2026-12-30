@@ -1,0 +1,319 @@
+#!/usr/bin/env python3
+"""Prepare, transfer and run the optional Linux sensor pair with local Docker."""
+import argparse
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import platform
+import re
+import subprocess
+import sys
+import stat
+import tempfile
+import time
+
+ROOT = Path(__file__).resolve().parents[1]
+CONFIG = ROOT / "deploy/sensors"
+PINS = json.loads((CONFIG / "images.json").read_text())
+CACHE = ROOT / "sensor-cache"
+RULES = CACHE / ("rules-" + PINS["suricata"]["version"])
+ARCHIVE = CACHE / "images.tar"
+LABEL = "org.aegis-soc.sensor"
+ARCH = {"aarch64": "arm64", "x86_64": "amd64"}.get(platform.machine())
+FALCO = ["/usr/bin/falco", "-o", "engine.kind=modern_ebpf",
+         "-o", "webserver.enabled=false", "-o", "syslog_output.enabled=false",
+         "-o", "json_output=true", "-o", "json_include_output_property=false",
+         "-o", "json_include_output_fields_property=false", "-o", "priority=warning"]
+SURICATA = ["/usr/bin/suricata", "-c", "/etc/suricata/suricata.yaml", "-l", "/tmp",
+            "--include", "/alerts.yaml", "-S", "/rules/suricata.rules",
+            "--set", "classification-file=/rules/classification.config"]
+BASE = ["--pull=never", "--cap-drop=ALL", "--security-opt=no-new-privileges"]
+
+
+def docker(*args, capture=False):
+    result = subprocess.run(["docker", *map(str, args)], check=True, text=True,
+                            stdout=subprocess.PIPE if capture else None)
+    if capture:
+        return result.stdout.strip()
+
+
+def image(name):
+    return PINS[name][ARCH]
+
+
+def present(name):
+    return subprocess.run(["docker", "image", "inspect", image(name)],
+                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+
+
+def ensure_images(offline):
+    if not all(present(n) for n in PINS) and ARCHIVE.is_file():
+        docker("load", "-i", ARCHIVE)
+    for name, pin in PINS.items():
+        if not present(name):
+            if offline:
+                raise SystemExit("Offline cache missing pinned " + name + " for " + ARCH)
+            docker("pull", "--platform=linux/" + ARCH, pin["image"])
+        if not present(name):
+            raise SystemExit("Wrong image ID for " + name)
+        print(name, pin["version"], "cached", flush=True)
+
+
+def bind(source, target, writable=False):
+    if "," in str(source) or source.is_symlink() or not source.exists():
+        raise SystemExit("Invalid mount source: " + str(source))
+    mode = "" if writable else ",readonly"
+    return ["--mount", f"type=bind,src={source},dst={target}{mode}"]
+
+
+def stage_config():
+    # The upstream YAML is mode 0600 for the image-specific suricata UID.
+    # Copy only stock files so runtime and updater need no DAC override.
+    folder = CACHE / ("config-" + PINS["suricata"]["version"])
+    if folder.is_symlink():
+        raise SystemExit("Refusing symlink in config cache")
+    with tempfile.TemporaryDirectory(dir=CACHE) as temp:
+        stock = Path(temp) / "stock"
+        cid = docker("create", *BASE, "--network=none", image("suricata"),
+                     "/usr/bin/suricata", "-V", capture=True)
+        try:
+            docker("cp", cid + ":/etc/suricata.dist", stock)
+        finally:
+            docker("rm", "-v", cid)
+        stock.chmod(0o755)
+        for item in stock.iterdir():
+            if not stat.S_ISREG(item.lstat().st_mode):
+                raise SystemExit("Unexpected stock configuration entry")
+            item.chmod(0o644)
+        if folder.exists():
+            # Keep the bind mount intact across repeated up/prepare calls.
+            if (set(p.name for p in folder.iterdir()) != set(p.name for p in stock.iterdir())
+                    or any(not stat.S_ISREG(p.lstat().st_mode)
+                           or p.stat().st_nlink != 1 or digest(p) != digest(stock / p.name) for p in folder.iterdir())):
+                raise SystemExit(f"Stock configuration changed. Run down and move {folder} aside.")
+            folder.chmod(0o755)
+            for item in folder.iterdir():
+                item.chmod(0o644)
+            return folder
+        stock.rename(folder)
+    return folder
+
+
+def config_mount():
+    return bind(CACHE / ("config-" + PINS["suricata"]["version"]), "/etc/suricata")
+
+
+def mounts(path):
+    return config_mount() + bind(path, "/rules") + bind(CACHE / "alerts.yaml", "/alerts.yaml")
+
+
+def validate(path):
+    # The private parent stays 0700. Container root has no DAC_OVERRIDE,
+    # so the two public rule files and overlay must be readable inside it.
+    if path.is_symlink():
+        raise SystemExit("Refusing symbolic link for rules")
+    path.chmod(0o755)
+    with tempfile.NamedTemporaryFile(dir=CACHE, delete=False) as overlay:
+        overlay.write((CONFIG / "alerts.yaml").read_bytes())
+        os.fchmod(overlay.fileno(), 0o644)
+    os.replace(overlay.name, CACHE / "alerts.yaml")
+    for filename in ("suricata.rules", "classification.config"):
+        file = path / filename
+        if (not stat.S_ISREG(file.lstat().st_mode) or file.stat().st_nlink != 1
+                or not file.stat().st_size):
+            raise SystemExit("Missing or invalid " + filename)
+        file.chmod(0o644)
+    common = ["run", "--rm", *BASE, "--network=none"]
+    docker(*common, image("falco"), *FALCO, "-V", "/etc/falco/falco_rules.yaml")
+    docker(*common, *mounts(path), "--entrypoint", SURICATA[0],
+           image("suricata"), *SURICATA[1:], "-T")
+
+
+def verify_bundle():
+    # Transport integrity only. The checksum must come from a trusted host.
+    manifest = CACHE / "SHA256SUMS"
+    if not manifest.is_file():
+        if ARCHIVE.exists():
+            raise SystemExit("Missing bundle checksum file")
+        return
+    expected = manifest.read_text().splitlines()
+    files = [ARCHIVE, RULES / "suricata.rules", RULES / "classification.config"]
+    for path in files:
+        if path.is_symlink() or not path.is_file() or (
+            f"{digest(path)}  {path.relative_to(CACHE)}" not in expected
+        ):
+            raise SystemExit("Bundle checksum mismatch: " + str(path))
+
+
+def prepare(offline, refresh=False):
+    if offline or (ARCHIVE.exists() and not all(present(n) for n in PINS)):
+        verify_bundle()
+    ensure_images(offline)
+    stage_config()
+    if RULES.is_dir() and not refresh:
+        validate(RULES)
+        return
+    if offline:
+        raise SystemExit("Offline cache lacks rules. Run bundle on a connected machine.")
+    with tempfile.TemporaryDirectory(dir=CACHE) as tmp:
+        target = Path(tmp) / "rules"
+        target.mkdir()
+        docker("run", "--rm", *BASE, "--user", f"{os.getuid()}:{os.getgid()}",
+               *config_mount(), *bind(target, "/out", True), "--entrypoint", "/usr/bin/suricata-update",
+               image("suricata"), "--data-dir", "/tmp/update", "--output", "/out",
+               "--no-reload", "--no-test", "--fail")
+        validate(target)
+        if RULES.exists():
+            RULES.rename(Path(tmp) / "previous")
+        try:
+            target.rename(RULES)
+        except OSError:
+            if (Path(tmp) / "previous").exists():
+                (Path(tmp) / "previous").rename(RULES)
+            raise
+    if refresh and ARCHIVE.exists():
+        bundle()
+
+
+def digest(path):
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def bundle():
+    temp = CACHE / "images.partial"
+    try:
+        docker("save", "-o", temp, *[image(n) for n in PINS])
+        temp.replace(ARCHIVE)
+    finally:
+        if temp.exists():
+            temp.unlink()
+    files = [ARCHIVE, RULES / "suricata.rules", RULES / "classification.config"]
+    (CACHE / "SHA256SUMS").write_text("".join(
+        f"{digest(p)}  {p.relative_to(CACHE)}\n" for p in files))
+    print("Copy sensor-cache with this checkout to another trusted", ARCH, "host.")
+
+
+def interface(requested):
+    if not requested:
+        routes = Path("/proc/net/route").read_text().splitlines()[1:]
+        names = {row.split()[0] for row in routes if row.split()[1] == "00000000"}
+        if len(names) != 1:
+            raise SystemExit("Specify --interface for the intended local network.")
+        requested = names.pop()
+    if not re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,14}", requested) or not (
+            Path("/sys/class/net") / requested).is_dir():
+        raise SystemExit("Invalid local interface.")
+    return requested
+
+
+def run_args(name, nic):
+    args = ["run", "-d", *BASE, "--name", "aegis-" + name, "--label", LABEL + "=" + name,
+            "--restart=unless-stopped", "--log-driver=journald", "--read-only",
+            "--tmpfs", "/tmp:rw,nosuid,nodev,noexec"]
+    if name == "falco":
+        return args + ["--network=none", "--cap-add=BPF", "--cap-add=PERFMON",
+                       "--cap-add=SYS_RESOURCE", "--cap-add=SYS_PTRACE",
+                       *bind(Path("/proc"), "/host/proc"),
+                       *bind(Path("/sys/kernel/btf"), "/sys/kernel/btf"),
+                       image(name), *FALCO]
+    return args + ["--network=host", "--cap-add=NET_RAW", *mounts(RULES),
+                   "--entrypoint", SURICATA[0], image(name), *SURICATA[1:],
+                   "--af-packet=" + nic]
+
+
+def existing(name):
+    container = "aegis-" + name
+    ids = docker("ps", "-aq", "--no-trunc", "--filter", "name=^/" + container + "$",
+                 capture=True)
+    if not ids:
+        return None
+    info = json.loads(docker("inspect", "--type", "container", ids, capture=True))[0]
+    if (info["Config"].get("Labels") or {}).get(LABEL) != name:
+        raise SystemExit("Refusing to manage an unrelated container: " + container)
+    return info
+
+
+def start(nic):
+    for name in PINS:
+        info = existing(name)
+        if info and (info["Image"] != image(name) or
+                     (name == "suricata" and "--af-packet=" + nic not in info["Args"])):
+            raise SystemExit("Sensor version or interface changed. Run down, then up.")
+    created = []
+    try:
+        for name in PINS:
+            info = existing(name)
+            if info:
+                if not info["State"]["Running"]:
+                    docker("start", info["Id"])
+            else:
+                created.append(docker(*run_args(name, nic), capture=True))
+        time.sleep(4)
+        for name in PINS:
+            info = existing(name)
+            if not info or info["State"]["Status"] != "running" or (
+                    info["Id"] in created and info["RestartCount"]):
+                if info:
+                    docker("logs", "--tail", "10", info["Id"])
+                raise SystemExit(name + " failed startup. Inspect kernel and Docker support.")
+        print("Sensors started on", nic, "— verify readiness and alert delivery in the guide.")
+    except BaseException:
+        for cid in created:
+            subprocess.run(["docker", "rm", "-fv", cid], check=False)
+        raise
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=["up","down","status","prepare","bundle","refresh"])
+    parser.add_argument("--interface", help="local interface for passive IDS monitoring")
+    parser.add_argument("--offline", action="store_true", help="never pull images or fetch rules")
+    opt = parser.parse_args()
+    if not ARCH or sys.platform != "linux":
+        parser.error("Linux amd64 or arm64 required")
+    if opt.action == "refresh" and opt.offline:
+        parser.error("Rule refresh needs network access.")
+    if opt.interface and opt.action != "up":
+        parser.error("--interface is only for up")
+    if os.environ.get("DOCKER_HOST","unix://").split(":")[0] != "unix" or not docker(
+            "context", "inspect", "--format", "{{.Endpoints.docker.Host}}", capture=True
+    ).startswith("unix://"):
+        parser.error("Use a local Docker Engine over a Unix socket.")
+    os.umask(0o077)
+    CACHE.mkdir(exist_ok=True)
+    if CACHE.is_symlink() or CACHE.stat().st_uid != os.getuid() or CACHE.stat().st_mode & 0o077:
+        parser.error("Use a private sensor-cache owned by the current user.")
+    lock = os.open(CACHE,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+    fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    if opt.action in ("status","down"):
+        for name in PINS:
+            info = existing(name)
+            if opt.action == "down" and info:
+                docker("rm", "-fv", info["Id"])
+            else:
+                print(name, info["State"]["Status"] if info else "absent")
+        return
+    if opt.action == "up":
+        if not Path("/sys/kernel/btf/vmlinux").exists() or not Path("/run/systemd/journal/socket").is_socket():
+            parser.error("Live sensors require kernel BTF and systemd-journald. See docs/sensors.md.")
+        nic = interface(opt.interface)
+    if opt.action == "refresh" and existing("suricata"):
+        parser.error("Run down before replacing a mounted rule directory.")
+    prepare(opt.offline, opt.action == "refresh")
+    if opt.action == "bundle":
+        bundle()
+    elif opt.action == "up":
+        start(nic)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, subprocess.CalledProcessError) as exc:
+        sys.exit(str(exc))

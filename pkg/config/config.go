@@ -55,8 +55,11 @@ type Config struct {
 // Load reads the host config and resolves exactly one model profile.
 func Load(path string) (*Config, error) {
 	cfg := &Config{
-		Journal:      true,
-		ScanInterval: "15m",
+		TCPPressure:   true,
+		FileIntegrity: true,
+		HostJournal:   true,
+		Journal:       true,
+		ScanInterval:  "15m",
 		Activation: Activation{
 			AutomaticInterval: "10s", RoutineLimit: 6, Enabled: true,
 			Threshold: 80, Window: "10m", Cooldown: "1h", Daily: 20000,

@@ -133,7 +133,9 @@ one upgrade edge case. some older installs never wrote a queue if they never got
 
 ## host monitoring
 
-the sample enables three [local checks](docs/host-monitoring.md). grant only the access you intend. leave both journal switches off if broad journal access is inappropriate. don't change sudo policy or file permissions just to clear a warning
+even older configs now default to enabling three [local checks](docs/host-monitoring.md). grant only the access you intend. leave both journal switches off if broad journal access is inappropriate. don't change sudo policy or file permissions just to clear a warning
+
+the [sensor helper](docs/sensors.md) runs separately as a Docker admin. keep the checkout and cache under trusted ownership. never give the AEGIS service Docker access. Falco can observe host processes and Suricata can read traffic on the selected interface. restrict journal access and retention because original alerts can include addresses and other sensitive details. verify offline archives through a trusted channel before unpacking them
 
 the first file sample is a baseline, even if somebody already changed a file. keep a trusted copy elsewhere. protect and back up `<queue_path>.host-state` with the queue. it contains fixed target names and fingerprints. it isn't authenticated by the audit chain. missing state on startup creates a new baseline even with `require_existing_state`. while running, losing the established file raises a readiness error
 

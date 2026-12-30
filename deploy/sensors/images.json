@@ -1,0 +1,14 @@
+{
+  "falco": {
+    "version": "0.45.2",
+    "image": "falcosecurity/falco@sha256:1562a643953f938e02f47319b5214d93a235f11f646d60e9b8a516fd5a64698e",
+    "amd64": "sha256:866076a50b73513a8cd8a7c405e818af1a558be4fd95eaf1526090db1d0bfefb",
+    "arm64": "sha256:333fa444054a68e7cfec2fac9d5e5221e58bd3f3bbe413c6d494a0c17ccce277"
+  },
+  "suricata": {
+    "version": "8.0.9",
+    "image": "jasonish/suricata@sha256:d9c4e269b2b461f7dad9a4a69ca5d94e41abaa05524e48e2aac3f837b1a169e4",
+    "amd64": "sha256:263fbb79212f0e56ffebac49e6a267b60db7f7275179441ee826ade594c070d6",
+    "arm64": "sha256:27cf092745602952e3a5305c6d4dedad4e581e1bde470e0ec6ef3204b7feb581"
+  }
+}

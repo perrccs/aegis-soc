@@ -12,7 +12,9 @@
 
 CrowdSec and Vigil run separately. This repository contains the AEGIS side of those integrations. Their names and licenses remain with their respective projects. See [verification](docs/verification.md) for the versions exercised together.
 
-The optional journal reader recognizes reports from [ClamAV](https://www.clamav.net/), [Falco](https://falco.org/) and [Suricata](https://suricata.io/). These tools run separately. AEGIS does not distribute their binaries, signatures or rules.
+The [sensor helper](docs/sensors.md) downloads [Falco](https://github.com/falcosecurity/falco) (Apache 2.0) and the [community Docker image](https://github.com/jasonish/docker-suricata) of [Suricata](https://github.com/OISF/suricata) (GPLv2 engine). [suricata-update](https://github.com/OISF/suricata-update) retrieves [Emerging Threats Open](https://rules.emergingthreats.net/open/) rules from Proofpoint. [ClamAV](https://www.clamav.net/) is a separate optional installation.
+
+The MIT license for AEGIS excludes these engines, images, dependencies and rule sets. Their respective licenses and notices apply. Git tracks the helper, configuration and image references. Before redistributing an offline cache, review each component's terms, including source and notice obligations.
 
 ## Dashboard and protocols
 

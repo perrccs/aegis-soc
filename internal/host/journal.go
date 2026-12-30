@@ -48,6 +48,7 @@ var rules = map[string]Rule{
 func Lookup(name string) (Rule, bool) { r, ok := rules[name]; return r, ok }
 
 type entry struct {
+	Container string `json:"CONTAINER_NAME"`
 	Cursor    string `json:"__CURSOR"`
 	Message   string `json:"MESSAGE"`
 	Comm      string `json:"_COMM"`
@@ -75,7 +76,7 @@ func classify(e entry) string {
 		if strings.HasSuffix(strings.TrimSpace(msg), " found") {
 			return "malware-detection"
 		}
-	case e.Unit == "falco.service" || e.Comm == "falco":
+	case e.Container == "aegis-falco" || e.Unit == "falco.service" || e.Comm == "falco":
 		var report struct {
 			Priority string
 			Rule     string
@@ -86,7 +87,7 @@ func classify(e entry) string {
 				return "runtime-alert"
 			}
 		}
-	case e.Unit == "suricata.service" || e.Comm == "suricata":
+	case e.Container == "aegis-suricata" || e.Unit == "suricata.service" || e.Comm == "suricata":
 		var event struct {
 			EventType string `json:"event_type"`
 			Alert     *struct{ Signature string }
@@ -167,11 +168,11 @@ func parse(r io.Reader) (Batch, error) {
 func Journal(ctx context.Context, since time.Time) (Batch, error) {
 	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
-	args := []string{"--quiet", "--no-pager", "--output=json", "--output-fields=MESSAGE,_COMM,_SYSTEMD_UNIT,_TRANSPORT", "--lines=" + strconv.Itoa(maxEntries), "--since=@" + strconv.FormatInt(since.Unix(), 10), "_TRANSPORT=kernel", "+"}
+	args := []string{"--quiet", "--no-pager", "--output=json", "--output-fields=MESSAGE,_COMM,_SYSTEMD_UNIT,_TRANSPORT,CONTAINER_NAME", "--lines=" + strconv.Itoa(maxEntries), "--since=@" + strconv.FormatInt(since.Unix(), 10), "_TRANSPORT=kernel", "+"}
 	for _, name := range strings.Fields("systemd-coredum sudo su useradd usermod userdel groupadd groupdel groupmod gpasswd clamscan clamd clamdscan falco suricata") {
 		args = append(args, "_COMM="+name)
 	}
-	args = append(args, "+", "_SYSTEMD_UNIT=clamav-daemon.service", "_SYSTEMD_UNIT=clamav-clamonacc.service", "_SYSTEMD_UNIT=falco.service", "_SYSTEMD_UNIT=suricata.service")
+	args = append(args, "+", "_SYSTEMD_UNIT=clamav-daemon.service", "_SYSTEMD_UNIT=clamav-clamonacc.service", "_SYSTEMD_UNIT=falco.service", "_SYSTEMD_UNIT=suricata.service", "+", "CONTAINER_NAME=aegis-falco", "CONTAINER_NAME=aegis-suricata")
 	cmd := exec.CommandContext(ctx, "/usr/bin/journalctl", args...)
 	cmd.Env = []string{"LANG=C", "PATH=/usr/bin:/bin"}
 	pipe, err := cmd.StdoutPipe()

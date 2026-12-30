@@ -26,3 +26,6 @@ data/
 /SPECS.md
 /EXPLANATION.md
 /local/
+
+# Local sensor image and rules cache
+/sensor-cache/
