@@ -4,7 +4,7 @@ say i’m checking my server and i see five failed SSH logins
 
 ok
 
-**wait why the hell did the sixth one work?**
+**wait how did the sixth one work tho?**
 
 that's the part i wanna look into. was it me? did someone else get in? what do i check first?
 

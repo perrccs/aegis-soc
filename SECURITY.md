@@ -1,6 +1,6 @@
 # AEGIS security
 
-**oh shit i pasted a key. i deleted the message tho. am i good?**
+**damn i pasted a key. i deleted the message tho. am i good?**
 
 i'd rotate it now. you can figure out who saw it after the old one stops working
 
@@ -21,7 +21,7 @@ first figure out what the key could actually do. the file name matters here
 | Vigil token | the permissions granted by Vigil | revoke it in Vigil and check recent case activity and reader lists |
 | `audit-key` | the ability to forge audit entries with access to the file | preserve the original files, isolate the affected system and compare against independent records |
 
-**wait how the hell can a webhook cost me money?**
+**wait the webhook can cost me money too?**
 
 yeah. it can't sign in to the dashboard. it can submit alerts. if those alerts qualify for live review, AEGIS can spend money on them
 
