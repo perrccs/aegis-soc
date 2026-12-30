@@ -6,10 +6,10 @@ AEGIS is a single-host alert monitor for Linux. It receives CrowdSec notificatio
 | --- | --- | --- |
 | CrowdSec | A matching notification profile | Delivers alerts to the local webhook. CrowdSec and its bouncer retain control of blocking. |
 | SSH journal | Startup and every 15 minutes by default | Checks recent authentication activity and records findings locally. |
-| NVIDIA NIM | An eligible high-risk alert or an operator question | Returns an advisory assessment. Routine chat has a shared six-request daily limit. Active high-risk requests have no daily cap. |
+| [Model provider](#choose-a-model-provider) | An eligible high-risk alert or an operator question | Returns an advisory assessment. Routine chat has a shared six-request daily limit. Active high-risk requests have no daily cap. |
 | Vigil | An operator confirms a pending alert | Opens a restricted case and saves its ID. |
 
-[Release notes](CHANGELOG.md) · [First start](SECURITY.md#first-start-and-upgrades) · [Integration checks](docs/verification.md) · [Security and upgrades](SECURITY.md) · [CrowdSec setup](#connect-crowdsec) · [Vigil setup](#send-an-alert-to-vigil) · [NVIDIA settings](#when-nvidia-gets-a-request) · [Operations](RECOMMENDATIONS.md)
+[Release notes](CHANGELOG.md) · [First start](SECURITY.md#first-start-and-upgrades) · [Integration checks](docs/verification.md) · [Security and upgrades](SECURITY.md) · [CrowdSec setup](#connect-crowdsec) · [Vigil setup](#send-an-alert-to-vigil) · [Provider setup](#choose-a-model-provider) · [License](LICENSE) · [Credits](CREDITS.md) · [Operations](RECOMMENDATIONS.md)
 
 ## Storage on an existing server
 
@@ -17,7 +17,7 @@ On a new installation, start once with the default `require_existing_state` set 
 
 ## Deployment boundary
 
-AEGIS connects separate installations of CrowdSec and Vigil. The dashboard, queue, SSH checks and NVIDIA request policy belong to AEGIS. Run the [delivery and access checks](docs/verification.md) on each deployment. A dashboard alert confirms receipt only. Verify decisions and bouncer activity independently in CrowdSec.
+AEGIS connects separate installations of CrowdSec and Vigil. The dashboard, queue, SSH checks and model request policy belong to AEGIS. Run the [delivery and access checks](docs/verification.md) on each deployment. A dashboard alert confirms receipt only. Verify decisions and bouncer activity independently in CrowdSec.
 
 ## Security console
 
@@ -58,7 +58,7 @@ Open a row and select **Ask AEGIS**. The Overview tab shows the local scoring ru
 
 ![Simulated two-turn investigation chat](docs/alert-chat.png)
 
-For a live session, [create a private key file](SECURITY.md#keep-nvidia-credentials-outside-the-checkout) outside the repository. The service accepts only the official NVIDIA endpoint.
+For NVIDIA NIM, [create a private key file](SECURITY.md#keep-nvidia-credentials-outside-the-checkout) outside the repository. This setup pins requests to the official NVIDIA endpoint. Other services use [separate profiles](#choose-a-model-provider).
 
 ```bash
 ./scripts/build.sh
@@ -69,7 +69,7 @@ One key is enough for a model your account can access. Set `NIM_MODEL` if the de
 
 **Six routine questions per UTC day.** Follow-ups on active high-risk alerts and automatic assessments have no AEGIS daily cap. Providers can still charge for every request. The console checks eligibility for the selected alert and displays the applicable limit before sending.
 
-The provider receives your question, excerpts from up to two prior exchanges, normalized event facts and an excerpt from any saved report. AEGIS does not attach raw alert payloads or IPs. Anything you type is sent, so omit private data. Chat messages stay in browser memory until reload. The local queue persists the routine request count and UTC day. Replies are advisory. The interface shows observed worker steps and explanations, without internal reasoning traces.
+The provider receives your question, excerpts from up to two prior exchanges and normalized event facts. AEGIS does not attach raw alert payloads or IPs. Anything you type is sent, so omit private data. Chat messages stay in browser memory until reload. The local queue persists the routine request count and UTC day. Replies are advisory. The interface shows observed worker steps and explanations, without internal reasoning traces.
 
 ## Data flow
 
@@ -89,7 +89,7 @@ flowchart TD
     Q --> CLI[Review CLI]
     T --> L[Local findings and metrics]
     T --> G{Eligible and outside cooldown?}
-    G -->|Yes, with key| N[NVIDIA NIM]
+    G -->|Yes, with provider| N[Configured model]
     G -->|No| R
     N -->|Advisory report| Q
     R -. Operator confirms .-> F[Vigil restricted case]
@@ -152,6 +152,7 @@ cat > "$lab/config.json" <<EOF
 }
 EOF
 unset AEGIS_VIGIL_URL AEGIS_VIGIL_TOKEN_FILE AEGIS_VIGIL_READER
+unset AEGIS_PROVIDER_DIR
 NIM_API_KEY_FILE='' NIM_API_KEY='' ./scripts/run.sh --config "$lab/config.json"
 ```
 
@@ -191,7 +192,7 @@ Expect four `202` responses. Each means the queue accepted an event. The table b
 printf 'user = "viewer:%s"\n' "$(<"$lab/events.json.access/viewer")" | curl -K - -fsS http://127.0.0.1:18080/metrics | grep '^aegis_'
 ```
 
-Look for `aegis_alerts_total 4`, `aegis_escalations_total 4` and `aegis_ai_flagged_total 1`. After the next ten-second scan, expect a scan finding as well. There should be no NIM request counter in this fresh, keyless process.
+Look for `aegis_alerts_total 4`, `aegis_escalations_total 4` and `aegis_ai_flagged_total 1`. After the next ten-second scan, expect a scan finding as well. There should be no model request counter in this fresh, keyless process.
 
 ### 5. Close the loop
 
@@ -215,7 +216,7 @@ Imagine the following sequence on a host using the default 15-minute timer. Thes
 | 09:03–09:06 | Five SSH authentications fail from the same source | A burst of failures is worth recording |
 | 09:07 | An SSH authentication succeeds from that IP | The sequence warrants closer attention |
 | 09:15 | The next scan reads the sequence | One critical SSH event can enter the queue at risk 90 |
-| 09:15 | The worker evaluates the event | A key, eligible mode and available cooldown can permit one assessment |
+| 09:15 | The worker evaluates the event | A configured provider, eligible mode and available cooldown can permit one assessment |
 | 09:30 | The journal window overlaps the previous check | The stored journal cursor prevents saving the same evidence again |
 
 If all six messages arrive before the first scan, the reader can produce a single critical event. If an earlier scan already recorded the failed attempts, a later scan may add the success as a separate event. The earlier record is still useful.
@@ -248,7 +249,7 @@ The sample configuration allowlists only `127.0.0.1`. Review local overrides bef
 | Default | Question | Behavior |
 | --- | --- | --- |
 | 10 minutes | Are these alerts related? | Compare different scenario labels from the same IP when a new event arrives. |
-| 15 minutes | What deserves another look? | Read the SSH journal, group pending events, then consider eligible events for NIM. The first check runs at startup. |
+| 15 minutes | What deserves another look? | Read the SSH journal, group pending events, then consider eligible events for assessment. The first check runs at startup. |
 | 1 hour | Have we already acted on this source? | Suppress repeat flags and independently limit live investigations for the same IP. |
 
 A single medium, high or critical event starts at **40, 60 or 90**. Two different scenario names from the same IP within the correlation window raise the score when at least one is high or critical. The new event scores 80, or 100 when the incoming event is critical. Scenario comparison ignores case. A change in the message alone adds no points.
@@ -318,7 +319,7 @@ headers:
 Use [CrowdSec's notification documentation](https://docs.crowdsec.net/docs/notification_plugins/intro/) for installation-specific paths and profile controls. When CrowdSec runs inside a container, its loopback address usually refers to that container. Plan connectivity before changing either listener.
 
 > [!WARNING]
-> Replace the placeholder with the separately generated webhook token in CrowdSec's protected configuration. Never use your NVIDIA key here. Both AEGIS listeners require numeric loopback addresses. See [signed delivery](SECURITY.md#crowdsec-notifications) for compatible senders.
+> Replace the placeholder with the separately generated webhook token in CrowdSec's protected configuration. Never use your model key here. Both AEGIS listeners require numeric loopback addresses. See [signed delivery](SECURITY.md#crowdsec-notifications) for compatible senders.
 
 ## Read the SSH journal
 
@@ -339,7 +340,80 @@ The output may contain private account and network information. Keep it on the h
 
 Set `scan_ssh_journal` to `false` on hosts without a readable systemd journal. The CrowdSec receiver and pending-event checks can still run.
 
-## When NVIDIA gets a request
+## Choose a model provider
+
+Use one provider per process. For the existing NVIDIA setup, keep using [the NIM key file](SECURITY.md#keep-nvidia-credentials-outside-the-checkout) and leave `AEGIS_PROVIDER_DIR` unset. For another service, choose the protocol that matches its API.
+
+| Provider or server | `protocol` | Example `base-url` | Authentication |
+| --- | --- | --- | --- |
+| OpenAI Chat Completions | `openai` | `https://api.openai.com/v1` | Bearer token |
+| OpenRouter | `openai` | `https://openrouter.ai/api/v1` | Bearer token |
+| Gemini compatibility API | `openai` | `https://generativelanguage.googleapis.com/v1beta/openai` | Bearer token |
+| Anthropic Messages | `anthropic` | `https://api.anthropic.com/v1` | `x-api-key` |
+| Local Ollama compatibility API | `local` | `http://127.0.0.1:11434/v1` | None |
+
+These are configuration examples. Check the service documentation for current endpoint and model availability. AEGIS appends `/messages` for Anthropic and `/chat/completions` otherwise. Use a model that accepts system instructions, non-streaming text and `max_tokens`. Other API formats, including Responses-only models, need a compatible gateway you trust. AEGIS never automatically tries a second provider.
+
+### Create a remote profile
+
+First run the [local lab](#run-locally). Before connecting a provider, review pending alerts. Eligible items can trigger requests on startup. Run this Bash example as the service user after building AEGIS. Choose a new directory for each provider and verify its hostname before entering a dedicated key.
+
+```bash
+(
+  set -euo pipefail
+  set +x
+  umask 077
+  unset NIM_API_KEY NIM_API_KEY_FILE NIM_MODEL NIM_BASE_URL
+  root="$HOME/.config/aegis/providers"
+  mkdir -p "$root"
+  dir="$root/openai"
+  mkdir "$dir"
+  printf '%s\n' openai > "$dir/protocol"
+  printf '%s\n' https://api.openai.com/v1 > "$dir/base-url"
+  read -rp 'Model ID: ' model
+  printf '%s\n' "$model" > "$dir/model"
+  read -rsp 'Provider key: ' secret
+  printf '\n'
+  printf '%s\n' "$secret" > "$dir/key"
+  unset secret
+  AEGIS_PROVIDER_DIR="$dir" ./scripts/run.sh
+)
+```
+
+For Anthropic, change the directory name, protocol and base URL together. The directory must be absolute and owned by the service user. Use mode `0700` for the directory and `0600` for each file. Keep all four files outside the checkout. The key goes to the configured server. HTTPS verifies the connection to that hostname. You still need to trust the operator of that server.
+
+### Use a local model
+
+Start an OpenAI-compatible server on the same host and make sure the model is installed. For example, with Ollama listening on its default port, create a profile once with the following commands.
+
+```bash
+(
+  set -eu
+  umask 077
+  dir="$HOME/.config/aegis/providers/ollama"
+  mkdir -p "$(dirname "$dir")"
+  mkdir "$dir"
+  printf '%s\n' local > "$dir/protocol"
+  printf '%s\n' http://127.0.0.1:11434/v1 > "$dir/base-url"
+  read -rp 'Installed model ID: ' model
+  printf '%s\n' "$model" > "$dir/model"
+)
+```
+
+A local profile requires a numeric loopback address and rejects a `key` file. Check whether your local server forwards requests elsewhere. AEGIS cannot enforce that server's privacy settings.
+
+### Restart or switch
+
+```bash
+unset NIM_API_KEY NIM_API_KEY_FILE NIM_MODEL NIM_BASE_URL
+AEGIS_PROVIDER_DIR="$HOME/.config/aegis/providers/ollama" ./scripts/run.sh
+```
+
+Replace `ollama` with the desired profile name. In a service manager, set the same variable to the full absolute directory path. Reload the dashboard after restart, open **Ask AEGIS** and check the displayed host and model. A stale tab cannot submit a conversation after restart. Stored reports remain available for review and are excluded from chat prompts. Switching providers keeps the queue's routine request count and previous reservations.
+
+To stop inference, unset `AEGIS_PROVIDER_DIR` and both NVIDIA key variables before restarting. Local scans continue. To pause requests while keeping credentials configured, select `offline` resource mode.
+
+## When the model gets a request
 
 Automatic assessments run as part of the scheduled check. Explicit chat requests run when you press Send. The webhook returns after saving the event. It never waits for a model response.
 
@@ -347,9 +421,9 @@ Automatic assessments run as part of the scheduled check. Explicit chat requests
 
 | Goal | Configuration | Result |
 | --- | --- | --- |
-| Run locally | No `NIM_API_KEY` or `NIM_API_KEY_FILE` set | Local scores, flags and scheduled checks |
+| Run locally | No `AEGIS_PROVIDER_DIR`, `NIM_API_KEY` or `NIM_API_KEY_FILE` set | Local scores, flags and scheduled checks |
 | Estimate demand | `ai_activation.shadow_mode` set to `true` | Simulated reservations and `would_activate` decisions |
-| Request assessments | Valid key, activation enabled, shadow off and `normal` or `economy` resource mode | Eligible pending events can reach the configured endpoint |
+| Request assessments | Provider configured, activation enabled, shadow off and `normal` or `economy` resource mode | Eligible pending events can reach the configured endpoint |
 | Pause model traffic | `resource_mode` set to `offline` or `critical` | Keep local collection and scans running |
 | Disable arrival scoring | `ai_activation.enabled` set to `false` | Manual queue and periodic local checks remain available |
 
@@ -357,7 +431,7 @@ Shadow mode models demand at arrival. The live worker rechecks pending status, c
 
 ### Handling alert bursts
 
-The local scanner runs independently of NVIDIA. When an assessment takes time, the SSH reader and local correlation can still run on schedule. The dashboard shows the last local scan time separately from model activity.
+The local scanner runs independently of the model worker. When an assessment takes time, the SSH reader and local correlation can still run on schedule. The dashboard shows the last local scan time separately from model activity.
 
 The worker reads recent pending events in descending risk order and reserves one automatic assessment at a time. The default minimum interval between reservations is ten seconds, including after a restart with the same queue. When the console shows **Automatic assessment queued**, the worker will recheck pending events after a delay. Higher-risk events can move ahead. Events that age out of the lookback remain available for local review.
 
@@ -388,9 +462,9 @@ A failed or interrupted attempt keeps its reservation. The same event is never r
 
 ## What leaves the machine
 
-CrowdSec delivers incoming notifications. Its own upstream connections are managed separately. The operator can send a [restricted case](#send-an-alert-to-vigil) to Vigil even when NVIDIA is disabled. With the Vigil settings and model credentials unset, AEGIS processes alerts locally.
+CrowdSec delivers incoming notifications. Its own upstream connections are managed separately. The operator can send a [restricted case](#send-an-alert-to-vigil) to Vigil even when inference is disabled. With the Vigil settings, model profile and model credentials unset, AEGIS processes alerts locally.
 
-For automatic requests, the NIM worker constructs a short assessment prompt from a fixed set of fields. A representative summary might read as follows.
+For automatic requests, the model worker constructs a short assessment prompt from a fixed set of fields. A representative summary might read as follows.
 
 > SSH authentication failures followed by successful authentication. Severity critical. Risk 90/100. One pending event from this source. Multiple scenarios false.
 
@@ -401,7 +475,7 @@ For automatic requests, the NIM worker constructs a short assessment prompt from
 | Count of pending events from this IP | Usernames and exact scenario labels |
 | Whether scenarios differ | Queue file, local event IDs and journal cursors |
 
-The official NVIDIA endpoint receives the model name, authentication credential and ordinary connection metadata. Keep the key out of Git and shell history. Use a private credential file.
+The selected endpoint receives the model name and ordinary connection metadata. Remote profiles also send their dedicated credential. Keep the key out of Git and shell history. Use a private credential file.
 
 AEGIS treats the report as text. It never executes commands from a report, changes firewall rules or forwards the report to Vigil. If you share an event for review, inspect the entire local record first. The local payload can contain much more detail than the model received.
 
@@ -414,7 +488,7 @@ test -e configs/aegis.local.json || cp configs/aegis.json configs/aegis.local.js
 chmod 600 configs/aegis.local.json
 ```
 
-The runner prefers `configs/aegis.local.json` over [the sample](configs/aegis.json). An explicit `--config` wins. Each file loads over Go's built-in defaults. The runner does not merge both JSON files. Set `NIM_MODEL` to override the configured model. Store the credential separately. Custom provider URLs are rejected.
+The runner prefers `configs/aegis.local.json` over [the sample](configs/aegis.json). An explicit `--config` wins. Each file loads over Go's built-in defaults. The runner does not merge both JSON files. Set `NIM_MODEL` to override the configured model. Store the credential separately. The JSON fields `nim_model` and `nim_base_url` apply only to NVIDIA. A selected provider directory supplies its own settings.
 
 | Setting | Sample value | What to verify |
 | --- | --- | --- |
@@ -434,7 +508,7 @@ The runner prefers `configs/aegis.local.json` over [the sample](configs/aegis.js
 | `ai_activation.daily_token_budget` | `20000` | Token estimate for shadow mode only. |
 | `token_budget_per_incident` | `5000` | This setting belongs at the top level of the JSON file. |
 
-Restart after changing configuration. The runner switches to the repository root, so relative queue paths resolve there. If you run the binary directly from a service manager, set a working directory or use absolute paths. Check your provider account for an available model before enabling NIM.
+Restart after changing configuration. The runner switches to the repository root, so relative queue paths resolve there. If you run the binary directly from a service manager, set a working directory or use absolute paths. Check your provider account for an available model before enabling inference.
 
 ## Review alerts locally
 
@@ -506,8 +580,8 @@ Counters appear on first use and reset when the process restarts. Compare change
 | `aegis_journal_incomplete_total` | Reads with unreadable entries or at the 5,000-entry limit |
 | `aegis_journal_errors_total` | Journal collection or storage errors |
 | `aegis_automatic_deferred_total` | Times the worker paused for request spacing. One event may cause multiple pauses. |
-| `aegis_nim_requests_total` | Automatic and manual attempts |
-| `aegis_chat_requests_total` | Manual attempts included in the NIM total |
+| `aegis_nim_requests_total` | Automatic and manual attempts across providers (legacy metric name) |
+| `aegis_chat_requests_total` | Manual attempts included in the model total |
 | `aegis_nim_errors_total` | Failed assessment calls |
 
 **A useful weekly question** — How many requests did we make, and how many reports changed a reviewer's decision? The first number comes from metrics. The second requires reading a sample of the cases. A high escalation count alone says very little about model spending.
@@ -548,9 +622,9 @@ Check the method and rendered body. Use POST, send one object, keep it within 64
 </details>
 
 <details>
-<summary><strong>I see a critical alert but no NVIDIA report.</strong></summary>
+<summary><strong>I see a critical alert but no model report.</strong></summary>
 
-Start with `show ID`. Check the decision, current review status and any existing reservation. Verify that the event is recent enough for the next scan, that the service has a key and that shadow mode is off. Check resource mode, provider model availability, source cooldown and provider quota. A high score alone does not guarantee a request.
+Start with `show ID`. Check the decision, current review status and any existing reservation. Verify that the event is recent enough for the next scan, that the service has a configured provider and that shadow mode is off. Check resource mode, provider model availability, source cooldown and provider quota. A high score alone does not guarantee a request.
 
 </details>
 
@@ -588,7 +662,7 @@ Follow one event through the code in this order.
 | 5 | [Queue](internal/queue/queue.go) | What happens when a snapshot write fails? |
 | 6 | [Periodic scanner](internal/scheduler/scan.go) | Which patterns deserve a local finding? |
 | 7 | [Investigation worker](internal/scheduler/investigate.go) and [reservations](internal/queue/investigation.go) | Can a paid attempt proceed? |
-| 8 | [NIM client](internal/nim/nim.go) | What is sent, bounded and validated? |
+| 8 | [Model client](internal/provider/client.go) | What is sent, bounded and validated? |
 | 9 | [Review CLI](cmd/integration/review.go) | How does an operator see the result? |
 
 ### Run the checks

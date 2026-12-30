@@ -64,7 +64,7 @@ func (s *Scheduler) ManualOnly(e queue.Event) bool {
 // webhook text, addresses, hostnames, usernames or journal messages.
 func (s *Scheduler) investigate(ctx context.Context, events []queue.Event) bool {
 	c := s.cfg
-	if !c.Activation.Enabled || c.Activation.Shadow || c.NIMAPIKey == "" || c.TokenBudgetPerInc < 1024 ||
+	if !c.Activation.Enabled || c.Activation.Shadow || !c.HasProvider() || c.TokenBudgetPerInc < 1024 ||
 		(c.ResourceMode != "normal" && c.ResourceMode != "economy") {
 		return false
 	}
@@ -85,7 +85,7 @@ func (s *Scheduler) investigate(ctx context.Context, events []queue.Event) bool 
 			return true
 		}
 		if err != nil {
-			log.Printf("NIM reservation failed: %v", err)
+			log.Printf("Model reservation failed: %v", err)
 			return false
 		}
 		if !ok {
@@ -111,23 +111,23 @@ func (s *Scheduler) investigate(ctx context.Context, events []queue.Event) bool 
 			}
 		}
 		prompt := fmt.Sprintf("Give a short defensive assessment for human review. Include uncertainty, likely benign causes and safe verification steps. No commands. Evidence: %s, severity %s, risk %d/100, %d pending events from one source, multiple scenarios: %t.", kind, e.Severity, e.Risk, count, distinct)
-		s.assessmentPhase("Requesting NVIDIA assessment", e.ID)
+		s.assessmentPhase("Requesting model assessment", e.ID)
 		metrics.Inc("aegis_nim_requests_total")
 		report, err := s.client.Investigate(ctx, prompt)
 		if err != nil {
 			metrics.Inc("aegis_nim_errors_total")
-			log.Printf("NIM request failed for event %d", e.ID)
+			log.Printf("Model request failed for event %d", e.ID)
 		}
 		if s.sensitive(report) {
 			report = ""
 		}
 		s.assessmentPhase("Saving assessment", e.ID)
 		if err := s.q.Finish(e.ID, report); err != nil {
-			log.Printf("NIM result save failed: %v", err)
+			log.Printf("Model result save failed: %v", err)
 			return false
 		}
 		if report != "" {
-			log.Printf("NIM report saved for event %d", e.ID)
+			log.Printf("Model report saved for event %d", e.ID)
 		}
 	}
 	return false

@@ -1,6 +1,6 @@
 # AEGIS security and migration
 
-These settings apply to v0.8.0 on Linux. CrowdSec and Vigil stay separate. Do not share your NVIDIA key with either service.
+These settings apply to v0.9.0 on Linux. CrowdSec and Vigil stay separate. Do not share your model key with either service.
 
 ## First start and upgrades
 
@@ -13,7 +13,7 @@ After first start, set `require_existing_state` to `true` in the local configura
 Before upgrading, check that the queue is a regular file owned by the service account with mode `0600`. Back up the queue and review ownership before changing permissions. AEGIS refuses queue symlinks, duplicate IDs and files readable by other users. Unknown configuration fields, unsupported resource modes and invalid allowlist entries also stop startup. Both loopback listeners must bind before scanning begins.
 
 1. Use Go 1.26.12 or a newer patched version. Run AEGIS under a dedicated unprivileged account on a trusted host.
-2. Remove nonempty `nim_api_key` values from JSON. Rotate any credential that was committed, logged or shared. Removing a file does not erase its history. For local-only operation leave both NIM key variables and all three AEGIS_VIGIL_* variables unset.
+2. Remove nonempty `nim_api_key` values from JSON. Rotate any credential that was committed, logged or shared. Removing a file does not erase its history. For local-only operation leave `AEGIS_PROVIDER_DIR`, both NIM key variables and all three AEGIS_VIGIL_* variables unset.
 3. Use numeric loopback listeners and a private queue directory. Stop older writers. Back up the old queue privately and inspect old pending records before enabling inference. Earlier versions allowed unauthenticated delivery, and this release does not retroactively authenticate old records or sanitize old files.
 4. Run `./scripts/build.sh` then `./scripts/run.sh`. The first start creates independent random 256-bit credentials. No passwords are printed. The default directory is `data/events.json.access/`. A custom queue uses the same path with `.access` appended.
 5. Open [the local dashboard](http://127.0.0.1:8088/). Use the username `viewer` for ordinary monitoring or `operator` for chat and configured Vigil submissions. Retrieve the matching password privately from the same-named file, for example `cat data/events.json.access/viewer` in a trusted, unrecorded terminal. Avoid pasting passwords into chat, URLs, shell command arguments or tickets.
@@ -49,7 +49,17 @@ Use the following Bash block once in a private terminal. It creates a new file a
 
 Start with `NIM_API_KEY_FILE="$HOME/.config/aegis/nim-key" ./scripts/run.sh`. The file must be a regular file owned by the service user with no group or other permissions. A direct `NIM_API_KEY` is still supported for compatibility. Never set both. An environment value may be observable by privileged processes and tooling. A credential file avoids putting the key into the startup environment.
 
-The live client accepts only `https://integrate.api.nvidia.com/v1`, uses standard TLS validation, ignores proxy environment variables and refuses redirects. Check your NVIDIA account for model access. The SSH reader runs the absolute system journal binary with a minimal environment. AEGIS cannot protect a credential from a compromised host, administrator or process with equivalent privileges.
+The NVIDIA configuration accepts only `https://integrate.api.nvidia.com/v1`, uses standard TLS validation, ignores proxy environment variables and refuses redirects. Check your NVIDIA account for model access. The SSH reader runs the absolute system journal binary with a minimal environment. AEGIS cannot protect a credential from a compromised host, administrator or process with equivalent privileges.
+
+## Other model providers
+
+[Provider profiles](README.md#choose-a-model-provider) select a single destination at startup. The service rejects mixed NVIDIA environment settings, unsafe file permissions and symlinked profile files. Never reuse a directory to point an existing key at a different host. Protect the parent directories and the service environment from unauthorized changes. AEGIS cannot tell whether a custom hostname belongs to the provider you intended.
+
+Remote profiles require HTTPS. The client ignores proxy environment variables, rejects redirects and limits response bodies to 256 KiB. Local profiles use numeric loopback addresses without credentials. Any process controlling the selected listener can receive questions and alert summaries. Check local port ownership before starting AEGIS.
+
+Restart after rotating credentials. Reload open tabs before chatting. Dashboard clients must pass the current `chat_session` from `GET /api/activity` in `X-Aegis-Session` with each chat request. A stale session returns HTTP 409 before a reservation. This value prevents accidental conversation replay across restarts. Operator authentication is still required.
+
+Use a provider-side spending limit where available. Keep credentials, raw logs and identifying data out of questions. Redaction cannot recognize every secret format.
 
 ## CrowdSec notifications
 
@@ -77,7 +87,7 @@ Run `go test -race ./...`, `go vet ./...` and `govulncheck ./...` after each upg
 
 ## Vigil trust boundary
 
-Follow the [case setup](README.md#send-an-alert-to-vigil). The configured origin receives the Vigil bearer token. Protect the launch environment and verify the hostname. HTTPS uses system certificate validation. Plain HTTP is accepted only for numeric loopback addresses on a trusted machine. Redirects and environment proxies are disabled. Keep the token separate from the NVIDIA key and the CrowdSec webhook credential. Restart after rotation. The local queue and dashboard expose linked case IDs to viewers. Vigil controls access to the case itself.
+Follow the [case setup](README.md#send-an-alert-to-vigil). The configured origin receives the Vigil bearer token. Protect the launch environment and verify the hostname. HTTPS uses system certificate validation. Plain HTTP is accepted only for numeric loopback addresses on a trusted machine. Redirects and environment proxies are disabled. Keep the token separate from the model key and the CrowdSec webhook credential. Restart after rotation. The local queue and dashboard expose linked case IDs to viewers. Vigil controls access to the case itself.
 
 ## Integration coverage
 

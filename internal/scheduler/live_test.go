@@ -33,7 +33,7 @@ func TestJournalAndLiveGate(t *testing.T) {
 	t.Setenv("NIM_API_KEY_FILE", "")
 	cfg, err := config.Load("")
 	if err == nil {
-		cfg.NIMBaseURL = server.URL + "/v1"
+		cfg.ModelURL = server.URL + "/v1"
 	}
 	if err != nil {
 		t.Fatal(err)
@@ -74,9 +74,9 @@ func TestJournalAndLiveGate(t *testing.T) {
 	cfg.ResourceMode = "offline"
 	run()
 	cfg.ResourceMode = "normal"
-	cfg.NIMAPIKey = ""
+	cfg.ModelKey = ""
 	run()
-	cfg.NIMAPIKey = "dummy"
+	cfg.ModelKey = "dummy"
 	if calls.Load() != 0 {
 		t.Fatal("unexpected request")
 	}
@@ -107,7 +107,7 @@ func TestNoRetryOnProviderFailure(t *testing.T) {
 	t.Setenv("NIM_API_KEY_FILE", "")
 	cfg, err := config.Load("")
 	if err == nil {
-		cfg.NIMBaseURL = server.URL
+		cfg.ModelURL = server.URL
 	}
 	if err != nil {
 		t.Fatal(err)

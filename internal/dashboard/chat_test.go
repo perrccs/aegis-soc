@@ -1,6 +1,7 @@
 package dashboard
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"net"
@@ -37,7 +38,7 @@ func TestChatSafetyAndBudget(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c.NIMBaseURL = model.URL
+	c.ModelURL = model.URL
 	if c.Activation.RoutineLimit != 6 {
 		t.Fatal("default limit")
 	}
@@ -45,7 +46,7 @@ func TestChatSafetyAndBudget(t *testing.T) {
 	q := testutil.Queue(t, path)
 	for i := range 2 {
 		score := 60 + i*20
-		if _, err := q.Enqueue(queue.Event{SrcIP: "192.0.2.1", Type: "PRIVATE_FIXTURE", Payload: "PRIVATE_FIXTURE", Source: "crowdsec", Severity: "high", Level: 1, Risk: score, Decision: "flagged", Status: "pending"}); err != nil {
+		if _, err := q.Enqueue(queue.Event{Investigation: &queue.Investigation{State: "complete", Report: "PRIVATE_FIXTURE"}, SrcIP: "192.0.2.1", Type: "PRIVATE_FIXTURE", Payload: "PRIVATE_FIXTURE", Source: "crowdsec", Severity: "high", Level: 1, Risk: score, Decision: "flagged", Status: "pending"}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -53,11 +54,13 @@ func TestChatSafetyAndBudget(t *testing.T) {
 	Mount(mux, &net.TCPAddr{IP: net.ParseIP("127.0.0.1"), Port: 8080}, q, scheduler.New(q, c), nil)
 	const origin = "http://127.0.0.1:8080"
 	id := "0"
+	session := "stale"
 	post := func(site string) *httptest.ResponseRecorder {
 		r := httptest.NewRequest("POST", origin+"/api/events/"+id+"/chat", strings.NewReader(`{"question":"What should I check next?","history":[{"question":"previous question","answer":"sample"}]}`))
 		r.Header.Set("Origin", site)
 		r.Header.Set("Content-Type", "application/json")
 		r.Header.Set("X-Aegis-Chat", "1")
+		r.Header.Set("X-Aegis-Session", session)
 		w := httptest.NewRecorder()
 		mux.ServeHTTP(w, r)
 		return w
@@ -65,6 +68,16 @@ func TestChatSafetyAndBudget(t *testing.T) {
 	if post("https://example.com").Code != 403 || calls.Load() != 0 {
 		t.Fatal("cross-origin request accepted")
 	}
+	if post(origin).Code != 409 || calls.Load() != 0 {
+		t.Fatal("stale tab contacted provider")
+	}
+	activity := httptest.NewRecorder()
+	mux.ServeHTTP(activity, httptest.NewRequest("GET", origin+"/api/activity", nil))
+	var state scheduler.Progress
+	if json.Unmarshal(activity.Body.Bytes(), &state) != nil || state.ChatSession == "" {
+		t.Fatal("missing chat session")
+	}
+	session = state.ChatSession
 	c.Activation.Shadow = true
 	if post(origin).Code == 200 || calls.Load() != 0 {
 		t.Fatal("shadow mode contacted provider")

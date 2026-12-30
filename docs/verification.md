@@ -1,5 +1,13 @@
 # Verification and rollout
 
+## v0.9.0 provider checks
+
+The Linux build passed Go vet, race-enabled tests and the README local lab. TLS test servers checked request paths, payloads, authentication headers and response parsing. Tests also covered unsafe profile files, mixed credentials, oversized replies, redirects and stale browser sessions.
+
+A Chromium operator submitted a question through the built dashboard to a loopback test server. The request omitted authentication headers, source IP and raw alert content. The reply appeared in chat. Browser checks also exercised viewer restrictions, webhook replay protection, readiness recovery and a test Vigil endpoint. No paid model, production key or live third-party inference endpoint was used. The full upstream integration results below are from v0.8.0.
+
+## Integration environment
+
 AEGIS v0.8.0 was tested with synthetic alerts on Linux. The integration test ran the official CrowdSec v1.8.3 Linux release, the AEGIS binary and the [Vigil API at 9148923](https://github.com/Vigil-SOC/vigil/tree/9148923fbed6232ee4f02cf0266e8a356ac3431d). Vigil used a fresh PostgreSQL 16 database migrated with its own upgrade command, its application database role and Redis. The test used separate credentials for the submitting account, intended reader and unrelated user.
 
 ## v0.8.0 end-to-end and restart tests

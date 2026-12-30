@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"strings"
 	"time"
 
@@ -11,6 +12,7 @@ import (
 )
 
 type Progress struct {
+	ChatSession    string    `json:"chat_session"`
 	Health         Health    `json:"health"`
 	ManualOnly     bool      `json:"manual_only"`
 	Assessment     string    `json:"assessment,omitempty"`
@@ -49,7 +51,10 @@ func (s *Scheduler) Activity() Progress {
 		p.Journal = "waiting"
 	}
 	p.Interval = c.ScanInterval
-	p.Model = c.NIMModel
+	p.Model = "No model provider"
+	if u, err := url.Parse(c.ModelURL); err == nil && c.HasProvider() {
+		p.Model = u.Host + " · " + c.Model
+	}
 	p.Limit = c.Activation.RoutineLimit
 	p.Remaining = s.q.Remaining(time.Now(), p.Limit)
 	switch {
@@ -58,9 +63,9 @@ func (s *Scheduler) Activity() Progress {
 	case c.Activation.Shadow:
 		p.Disabled = "Shadow mode is enabled."
 	case c.ResourceMode != "normal" && c.ResourceMode != "economy":
-		p.Disabled = "Resource mode pauses NVIDIA requests."
-	case c.NIMAPIKey == "":
-		p.Disabled = "Chat disabled. Configure NIM_API_KEY_FILE and restart."
+		p.Disabled = "Resource mode pauses model requests."
+	case !c.HasProvider():
+		p.Disabled = "Chat disabled. Configure a model provider and restart."
 	}
 	return p
 }
@@ -84,7 +89,7 @@ func (s *Scheduler) Chat(ctx context.Context, id uint, question string, history 
 		return "", errors.New("Remove credentials before sending.")
 	}
 	if !s.modelMu.TryLock() {
-		return "", errors.New("Another NVIDIA request is active. Try again shortly.")
+		return "", errors.New("Another model request is active. Try again shortly.")
 	}
 	defer s.modelMu.Unlock()
 	p := s.Activity()
@@ -95,7 +100,7 @@ func (s *Scheduler) Chat(ctx context.Context, id uint, question string, history 
 		return "", errors.New(p.Disabled)
 	}
 	if !s.client.Ready() {
-		return "", errors.New("NVIDIA requests are paused after repeated errors.")
+		return "", errors.New("Model requests are paused after repeated errors.")
 	}
 	e, err := s.q.Lookup(id)
 	if err != nil {
@@ -110,9 +115,6 @@ func (s *Scheduler) Chat(ctx context.Context, id uint, question string, history 
 		}
 	}
 	prompt := fmt.Sprintf("Assist a defensive security analyst. Explain evidence, uncertainty and safe checks in plain text. No commands, private reasoning or actions. Use only these alert facts: %s, severity %s, risk %d, decision %s, review status %s. ", kind, e.Severity, e.Risk, e.Decision, e.Status)
-	if a := e.Investigation; a != nil && a.Report != "" {
-		prompt += "Prior assessment (unverified): " + excerpt(a.Report) + "\n"
-	}
 	for _, turn := range history {
 		prompt += "\nOperator: " + excerpt(turn.Question) + "\nAssistant: " + excerpt(turn.Answer)
 	}
@@ -140,7 +142,7 @@ func (s *Scheduler) Chat(ctx context.Context, id uint, question string, history 
 	reply, err := s.client.Investigate(ctx, prompt)
 	if err != nil {
 		metrics.Inc("aegis_nim_errors_total")
-		return "", errors.New("NVIDIA request failed. Check your key, model access and endpoint. Failed routine attempts count toward the daily limit.")
+		return "", errors.New("Model request failed. Check your key, model access and endpoint. Failed routine attempts count toward the daily limit.")
 	}
 	if s.sensitive(reply) {
 		return "", errors.New("Sensitive response withheld.")

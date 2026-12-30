@@ -30,6 +30,7 @@ type Activation struct {
 
 // Config holds the full AEGIS SOC configuration.
 type Config struct {
+	Protocol             string        `json:"-"`
 	RequireExistingState bool          `json:"require_existing_state"`
 	SignedWebhook        bool          `json:"signed_webhook"`
 	Journal              bool          `json:"scan_ssh_journal"`
@@ -39,9 +40,9 @@ type Config struct {
 	ListenAddr           string        `json:"listen_addr"`
 	CrowdSecWebhookAddr  string        `json:"crowdsec_webhook_addr"`
 	QueuePath            string        `json:"queue_path"`
-	NIMBaseURL           string        `json:"nim_base_url"`
-	NIMAPIKey            string        `json:"-"`
-	NIMModel             string        `json:"nim_model"`
+	ModelURL             string        `json:"nim_base_url"`
+	ModelKey             string        `json:"-"`
+	Model                string        `json:"nim_model"`
 	Allowlist            []string      `json:"allowlist"`
 	ResourceMode         string        `json:"resource_mode"`
 	TokenBudgetPerInc    int           `json:"token_budget_per_incident"`
@@ -58,7 +59,7 @@ func getEnv(key, def string) string {
 func Load(path string) (*Config, error) {
 	cfg := &Config{
 		Journal:      true,
-		NIMBaseURL:   "https://integrate.api.nvidia.com/v1",
+		ModelURL:     "https://integrate.api.nvidia.com/v1",
 		ScanInterval: "15m",
 		Activation: Activation{
 			AutomaticInterval: "10s", RoutineLimit: 6, Enabled: true,
@@ -68,7 +69,7 @@ func Load(path string) (*Config, error) {
 		Allowlist:           []string{"127.0.0.1"},
 		CrowdSecWebhookAddr: "127.0.0.1:9001",
 		QueuePath:           "data/events.json",
-		NIMModel:            "nvidia/nemotron-3.5-super-vl-120b-a12b",
+		Model:               "nvidia/nemotron-3.5-super-vl-120b-a12b",
 		ResourceMode:        "normal",
 		TokenBudgetPerInc:   5000,
 	}
@@ -146,29 +147,36 @@ func Load(path string) (*Config, error) {
 			return nil, fmt.Errorf("listeners must use a numeric loopback IP and port")
 		}
 	}
-	cfg.NIMAPIKey = os.Getenv("NIM_API_KEY")
-	if path := os.Getenv("NIM_API_KEY_FILE"); path != "" {
-		if cfg.NIMAPIKey != "" {
-			return nil, fmt.Errorf("choose only one NIM key source")
+	if dir := os.Getenv("AEGIS_PROVIDER_DIR"); dir != "" {
+		if err := cfg.loadProvider(dir); err != nil {
+			return nil, err
 		}
-		cfg.NIMAPIKey, err = guard.ReadSecret(path)
-		if err != nil {
-			return nil, fmt.Errorf("cannot load NIM key file: %w", err)
+	} else {
+		cfg.Protocol = "openai"
+		cfg.ModelKey = os.Getenv("NIM_API_KEY")
+		if path := os.Getenv("NIM_API_KEY_FILE"); path != "" {
+			if cfg.ModelKey != "" {
+				return nil, fmt.Errorf("choose only one NIM key source")
+			}
+			cfg.ModelKey, err = guard.ReadSecret(path)
+			if err != nil {
+				return nil, fmt.Errorf("cannot load NIM key file: %w", err)
+			}
+		}
+		cfg.Model = getEnv("NIM_MODEL", cfg.Model)
+		cfg.ModelURL = strings.TrimRight(getEnv("NIM_BASE_URL", cfg.ModelURL), "/")
+		if cfg.ModelURL != "https://integrate.api.nvidia.com/v1" {
+			return nil, fmt.Errorf("only the official NVIDIA integration endpoint is permitted")
 		}
 	}
-	cfg.NIMModel = getEnv("NIM_MODEL", cfg.NIMModel)
-	cfg.NIMBaseURL = strings.TrimRight(getEnv("NIM_BASE_URL", cfg.NIMBaseURL), "/")
-	if cfg.NIMBaseURL != "https://integrate.api.nvidia.com/v1" {
-		return nil, fmt.Errorf("only the official NVIDIA integration endpoint is permitted")
+	if strings.Contains(cfg.ModelKey, "vgl_api_") {
+		return nil, fmt.Errorf("Vigil credentials cannot be used for inference")
 	}
-	if strings.Contains(cfg.NIMAPIKey, "vgl_api_") {
-		return nil, fmt.Errorf("Vigil credentials cannot be used for NVIDIA")
-	}
-	if guard.Redact(cfg.NIMModel, cfg.NIMAPIKey) != cfg.NIMModel {
+	if guard.Redact(cfg.Model, cfg.ModelKey) != cfg.Model {
 		return nil, fmt.Errorf("invalid model name")
 	}
-	if cfg.NIMAPIKey != "" && cfg.Activation.Enabled && !cfg.Activation.Shadow && cfg.TokenBudgetPerInc < 1024 {
-		return nil, fmt.Errorf("live NIM requires at least 1024 reserved tokens per incident")
+	if cfg.HasProvider() && cfg.Activation.Enabled && !cfg.Activation.Shadow && cfg.TokenBudgetPerInc < 1024 {
+		return nil, fmt.Errorf("live inference requires at least 1024 reserved tokens per incident")
 	}
 	return cfg, nil
 }

@@ -15,7 +15,7 @@ func TestEnvironmentOverridesSample(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.NIMAPIKey != "test" || cfg.NIMModel != "override" {
+	if cfg.ModelKey != "test" || cfg.Model != "override" {
 		t.Fatal("environment ignored")
 	}
 }
@@ -42,7 +42,7 @@ func TestCredentialIsolation(t *testing.T) {
 	t.Setenv("NIM_API_KEY", "")
 	t.Setenv("NIM_BASE_URL", "")
 	cfg, err := Load("")
-	if err != nil || cfg.NIMAPIKey != value {
+	if err != nil || cfg.ModelKey != value {
 		t.Fatal("key file rejected")
 	}
 	data, err := json.Marshal(cfg)

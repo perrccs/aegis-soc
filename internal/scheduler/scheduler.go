@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"aegis-soc/internal/guard"
-	"aegis-soc/internal/nim"
+	"aegis-soc/internal/provider"
 	"aegis-soc/internal/queue"
 	"aegis-soc/pkg/config"
 )
@@ -20,14 +20,14 @@ type Scheduler struct {
 	modelMu    sync.Mutex
 	progressMu sync.RWMutex
 	progress   Progress
-	client     *nim.Client
+	client     *provider.Client
 	q          *queue.Queue
 	cfg        *config.Config
 }
 
 // New creates a scheduler.
 func New(q *queue.Queue, cfg *config.Config) *Scheduler {
-	return &Scheduler{q: q, cfg: cfg, client: nim.NewClient(cfg.NIMBaseURL, cfg.NIMAPIKey, cfg.NIMModel)}
+	return &Scheduler{q: q, cfg: cfg, client: provider.NewClient(cfg.Protocol, cfg.ModelURL, cfg.ModelKey, cfg.Model)}
 }
 
 // SetAccess installs the service credentials before the worker starts.
@@ -41,7 +41,7 @@ func (s *Scheduler) record(action string, id uint) error {
 }
 
 func (s *Scheduler) sensitive(value string) bool {
-	return guard.Redact(value, s.cfg.NIMAPIKey) != value || (s.access != nil && s.access.ContainsSecret(value))
+	return guard.Redact(value, s.cfg.ModelKey) != value || (s.access != nil && s.access.ContainsSecret(value))
 }
 
 // Enqueue preserves manual review independently of AI eligibility.

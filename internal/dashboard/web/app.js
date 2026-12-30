@@ -278,9 +278,9 @@ function guide() {
   $("details").innerHTML =
     `<h3>Alerts Explorer</h3><p>View up to 5,000 recent queue events. Times are UTC. Search by IP, scenario or #ID. Select a legend entry to search for its label.</p>
  <h3>Grouped rows</h3><p>The scenario and time come from the latest matching event. Severity and risk show the highest values in the group. A group stays pending while any matching alert needs review. Select a row to inspect its timeline.</p>
- <h3>Investigations</h3><p>The folder view shows saved NVIDIA attempts, including failures. Reports are advisory. Check billed usage with NVIDIA.</p>
+ <h3>Investigations</h3><p>The folder view shows saved assessment attempts, including failures. Reports are advisory. Check billed usage with your provider.</p>
  <h3>SSH Journal</h3><p>The status bar counts visible SSH journal entries in the last scan window. The table shows saved findings. If expected logins are missing, check journal access for the service account.</p>
- <h3>Local access</h3><p>Operators can ask NVIDIA a question and, when configured, open a restricted Vigil case. Use the CLI to mark an alert reviewed. The table refreshes every 30 seconds when the drawer is closed.</p>`;
+ <h3>Local access</h3><p>Operators can ask the model a question and, when configured, open a restricted Vigil case. Use the CLI to mark an alert reviewed. The table refreshes every 30 seconds when the drawer is closed.</p>`;
 }
 async function refresh() {
   if (loading) return;
@@ -437,7 +437,7 @@ const decisions = {
   disabled: "Automated scoring was disabled at arrival.",
   deferred: "Resource mode paused model work when this alert arrived.",
   budget_exhausted: "The shadow budget could not cover this assessment.",
-  would_activate: "Shadow mode simulated an assessment without calling NVIDIA.",
+  would_activate: "Shadow mode simulated an assessment without calling the provider.",
 };
 
 function why(e) {
@@ -467,7 +467,7 @@ function showProgress(e) {
   const a = e.investigation;
   const reason =
     activity?.eventID === e.id && activity.manual_only
-      ? "Manual review only. This scenario is excluded from automatic NVIDIA requests."
+      ? "Manual review only. This scenario is excluded from automatic model requests."
       : why(e);
   const stage =
     activity?.event === e.id
@@ -487,7 +487,7 @@ function showProgress(e) {
     "<h3>Investigation</h3>" +
     (a
       ? `<p class="muted">${esc(a.state)} · ${fmt(a.reserved_tokens)} tokens reserved · ${utc(a.started)} UTC</p><p class="evidence">${esc(a.report) || "No report available."}</p>`
-      : '<p class="muted">No NVIDIA request recorded for this alert.</p>');
+      : '<p class="muted">No model request recorded for this alert.</p>');
 }
 
 function showBudget(thread) {
@@ -500,7 +500,7 @@ function showBudget(thread) {
           ? "Routine limit reached · resets at 00:00 UTC"
           : "");
   $("cost").textContent = thread.busy
-    ? "Waiting for NVIDIA…"
+    ? "Waiting for the provider…"
     : blocked ||
       (exempt
         ? "High risk · No daily cap · Provider charges apply"
@@ -524,7 +524,7 @@ function bindCase(e, serial) {
   <form id="askForm">
   <textarea rows="3" id="question" maxlength="1000" aria-label="Question for AEGIS" placeholder="What evidence should I verify first?"></textarea>
   <div class="compose"><small id="cost" role="status"></small><button id="send" disabled>Send</button></div>
-  <p class="muted">Manual request to your configured NVIDIA endpoint. Sends your question, two recent exchanges and an alert summary with any prior assessment. Keep secrets out. Chat clears on reload.</p>
+  <p class="muted">Manual request to your configured model endpoint. Sends your question, two recent exchanges and an alert summary. Keep secrets out. Chat clears on reload.</p>
   </form>`;
   function switchTab(chat) {
     $("caseChat").hidden = !chat;
@@ -537,7 +537,7 @@ function bindCase(e, serial) {
   $("evidenceTab").onclick = () => switchTab(false);
   function draw() {
     if (serial !== detailRequest) return;
-    $("chatModel").textContent = activity?.model || "NVIDIA NIM";
+    $("chatModel").textContent = activity?.model || "Model provider";
     $("chatPhase").textContent = thread.busy ? "Request in progress" : why(e);
     $("messages").innerHTML =
       thread.turns
@@ -580,7 +580,11 @@ function bindCase(e, serial) {
     try {
       const response = await fetch("/api/events/" + e.id + "/chat", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "X-Aegis-Chat": "1" },
+        headers: {
+          "Content-Type": "application/json",
+          "X-Aegis-Chat": "1",
+          "X-Aegis-Session": chatSession,
+        },
         body: JSON.stringify({
           question,
           history: thread.turns.slice(-2).map((t) => ({
@@ -607,6 +611,7 @@ function bindCase(e, serial) {
   };
   draw();
 }
+let chatSession;
 let polling = false;
 function renderActivity(a) {
   const health = $("health");
@@ -659,6 +664,7 @@ async function pollActivity() {
     if (!r.ok) throw Error();
     const previous = activity;
     activity = await r.json();
+    chatSession ??= activity.chat_session;
     activity.eventID = eventID;
     const a = activity;
     renderActivity(a);

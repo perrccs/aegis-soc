@@ -34,7 +34,7 @@ func TestOccupiedWebhookPreventsScan(t *testing.T) {
 		QueuePath:  filepath.Join(t.TempDir(), "events.json"),
 		ListenAddr: "127.0.0.1:0", CrowdSecWebhookAddr: busy.Addr().String(),
 		ScanDuration: time.Minute, ResourceMode: "normal", TokenBudgetPerInc: 5000,
-		NIMBaseURL: model.URL, NIMAPIKey: "synthetic",
+		Protocol: "openai", ModelURL: model.URL, ModelKey: "synthetic",
 		Activation: config.Activation{Enabled: true, Threshold: 80},
 	}
 	q := testutil.Queue(t, cfg.QueuePath)

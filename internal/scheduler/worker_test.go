@@ -30,7 +30,7 @@ func TestLocalScansContinueDuringInference(t *testing.T) {
 	done := make(chan struct{})
 	cfg := &config.Config{
 		ResourceMode: "normal", ScanDuration: 20 * time.Millisecond,
-		NIMBaseURL: model.URL, NIMAPIKey: "synthetic", TokenBudgetPerInc: 5000,
+		Protocol: "openai", ModelURL: model.URL, ModelKey: "synthetic", TokenBudgetPerInc: 5000,
 		Activation: config.Activation{Enabled: true, Threshold: 80, AutomaticDuration: 300 * time.Millisecond, CooldownDuration: time.Hour, ManualScenarios: []string{"lab/noise"}},
 	}
 	q := testutil.Queue(t, filepath.Join(t.TempDir(), "queue"))

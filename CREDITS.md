@@ -1,0 +1,26 @@
+# Credits and third-party software
+
+[AEGIS contributors](https://github.com/perrccs/aegis-soc/graphs/contributors) maintain the connector, alert queue, review dashboard, scoring rules and model adapters. The [rights notice](LICENSE) covers the original AEGIS work.
+
+## Runtime and integrations
+
+| Project | Role | License |
+| --- | --- | --- |
+| [Go](https://go.dev/) | Compiler and standard library used by the AEGIS binary | [BSD 3-Clause](https://go.dev/LICENSE) |
+| [CrowdSec](https://github.com/crowdsecurity/crowdsec) | Independent detection engine and HTTP notifications | [MIT](https://github.com/crowdsecurity/crowdsec/blob/master/LICENSE) |
+| [Vigil](https://github.com/Vigil-SOC/vigil) | Independent case management API | [Apache 2.0](https://github.com/Vigil-SOC/vigil/blob/main/LICENSE) |
+
+CrowdSec and Vigil run separately. This repository contains the AEGIS side of those integrations. Their names and licenses remain with their respective projects. See [verification](docs/verification.md) for the versions exercised together.
+
+## Design references
+
+- [krugis/nazar](https://github.com/krugis/nazar) informed the review of priority and rate limits during alert bursts.
+- [Eduzin1504/ai-waf-soc](https://github.com/Eduzin1504/ai-waf-soc) provided examples of selective model triage and credential filtering.
+- [Boukadre/soc-ambassade](https://github.com/Boukadre/soc-ambassade) informed the end-to-end workflow checks.
+- [Prometheus management API](https://prometheus.io/docs/prometheus/latest/management_api/) and [Kubernetes probes](https://kubernetes.io/docs/concepts/configuration/liveness-readiness-startup-probes/) informed the separate liveness and readiness checks.
+
+These references describe design influences. They are independent of AEGIS and are not required dependencies.
+
+## Model protocols
+
+The adapters target [OpenAI Chat Completions](https://platform.openai.com/docs/api-reference/chat), including [NVIDIA NIM](https://docs.nvidia.com/nim/), and [Anthropic Messages](https://docs.anthropic.com/en/api/messages). No model weights or service credentials are included. Check the provider's service terms and the selected model's license before sending data.

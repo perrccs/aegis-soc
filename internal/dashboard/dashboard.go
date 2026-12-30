@@ -2,6 +2,7 @@
 package dashboard
 
 import (
+	"crypto/rand"
 	"embed"
 	"encoding/json"
 	"io"
@@ -78,9 +79,12 @@ func Mount(mux *http.ServeMux, addr net.Addr, q *queue.Queue, sched *scheduler.S
 			CanSend bool `json:"can_send_vigil"`
 		}{e, vigil != nil && r.Header.Get("X-Aegis-Role") == "operator" && e.Status == "pending" && e.VigilState == ""})
 	})
+	// A stale browser tab must not replay a conversation after a provider switch.
+	chatSession := rand.Text()
 	ui.HandleFunc("GET /api/activity", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		p := sched.Activity()
+		p.ChatSession = chatSession
 		if r.Header.Get("X-Aegis-Role") == "viewer" {
 			p.Disabled = "Viewer access. Operator sign-in required for chat."
 		}
@@ -107,6 +111,10 @@ func Mount(mux *http.ServeMux, addr net.Addr, q *queue.Queue, sched *scheduler.S
 		b, readErr := io.ReadAll(http.MaxBytesReader(w, r.Body, 16384))
 		if err != nil || readErr != nil || json.Unmarshal(b, &body) != nil {
 			http.Error(w, "Invalid chat request.", 400)
+			return
+		}
+		if r.Header.Get("X-Aegis-Session") != chatSession {
+			http.Error(w, "Service restarted. Reload before chatting.", http.StatusConflict)
 			return
 		}
 		answer, err := sched.Chat(r.Context(), uint(id), body.Question, body.History)

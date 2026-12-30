@@ -27,7 +27,7 @@ Edit the local file, then restart with `./scripts/run.sh`. Git ignores this file
 | `queue_path` | Use a private local directory and one writer per file. Leave the adjacent `.lock` file in place. Linux releases the lock when the writer exits. Avoid shared storage. |
 | `resource_mode` | Leave `normal` for the initial test. In `critical` and `offline` the scheduler records deferral for qualifying alerts. Events still accumulate. The current level 1 path behaves the same in `economy` and `normal`. |
 
-Leave both NIM credential variables unset during local tests. Follow the [security setup](SECURITY.md) for the dashboard and CrowdSec credentials.
+Leave `AEGIS_PROVIDER_DIR` and both NIM credential variables unset during local tests. Follow the [security setup](SECURITY.md) for the dashboard and CrowdSec credentials.
 
 ## Tune local checks
 
@@ -41,9 +41,11 @@ Set `scan_ssh_journal` to false on hosts without systemd. Otherwise the service 
 
 Each scan reads up to 5,000 recent SSH entries over the longer of 30 minutes and two scan intervals. It recognizes standard English OpenSSH password, public-key and keyboard-interactive PAM messages. It groups attempts by IP, ignores allowlisted sources and skips already stored journal cursors. High volume or long downtime can leave gaps. Monitor `aegis_journal_findings_total` and `aegis_journal_errors_total`.
 
-### NVIDIA setup and spending limits
+### Model setup and spending limits
 
-Use `NIM_API_KEY_FILE` with an owner-only key file. Check `NIM_MODEL` against your NVIDIA account. The endpoint is restricted to `https://integrate.api.nvidia.com/v1`.
+Choose a [provider profile](README.md#choose-a-model-provider) for a compatible hosted or local model. Start with a synthetic queue and confirm the host in **Ask AEGIS**. For a local model, check response time against the 30-second timeout before enabling automatic reviews. A slow model can still consume compute after the client disconnects.
+
+For NVIDIA, use `NIM_API_KEY_FILE` with an owner-only key file. Check `NIM_MODEL` against your NVIDIA account. The endpoint is restricted to `https://integrate.api.nvidia.com/v1`.
 
 On startup and each scan, one worker checks recent pending events in descending risk order. Only `flagged` events at or above both 80 and the configured threshold qualify. Broader periodic pattern matches alone stay local. Offline, critical resource mode, disabled activation and shadow mode prevent live requests. Previously flagged events can qualify on restart.
 
