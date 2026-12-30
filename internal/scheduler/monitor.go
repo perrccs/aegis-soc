@@ -109,12 +109,13 @@ func (m *hostMonitor) serviceStatus(ctx context.Context) string {
 	defer m.check.Unlock()
 	if time.Since(m.checked) > 15*time.Second {
 		cs := unitStatus(ctx, "crowdsec.service")
+		fw := unitStatus(ctx, "crowdsec-firewall-bouncer.service")
 		av := unitStatus(ctx, "clamav-daemon.service")
 		if ctx.Err() != nil {
 			return "Service check interrupted."
 		}
 		m.checked = time.Now()
-		m.services = fmt.Sprintf("systemd at %s · CrowdSec %s · ClamAV %s\nVerify blocking separately in your bouncer.", stamp(m.checked), cs, av)
+		m.services = fmt.Sprintf("systemd at %s · CrowdSec %s · firewall bouncer %s · ClamAV %s\nVerify blocking separately in your bouncer.", stamp(m.checked), cs, fw, av)
 	}
 	return m.services
 }

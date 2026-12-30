@@ -1,22 +1,28 @@
 # AEGIS SOC
 
-say i’m checking my server and i see five failed SSH logins
+**what changed on my server while i was asleep?**
 
-ok
+say a new cron job shows up at 2am. a few minutes later Falco flags a process in a container and Suricata catches suspicious traffic leaving the box
 
-**wait how did the sixth one work tho?**
+first thing i'd check is whether we shipped anything at 2am. then i'd pull up the original alerts and compare the times. three things happening close together could be related. could also be a very normal deploy and one very weird connection
 
-that's the part i wanna look into. was it me? did someone else get in? what do i check first?
+that's what i built AEGIS for. it's a Linux security dashboard that puts host changes, CrowdSec alerts and reports from your sensors in one place. you can review the evidence, ask for a second opinion and open a restricted case in Vigil
 
-AEGIS puts CrowdSec alerts, SSH activity and [host findings](#what-else-does-it-watch) in one dashboard. it runs on Linux and keeps the queue, scoring and scheduled checks in one Go process
+| what are you trying to catch? | where to start |
+| --- | --- |
+| changed accounts, sudo rules, scheduled jobs or systemd files | [built-in file checks](docs/host-monitoring.md) |
+| privilege changes, denied access, process crashes or suspicious SSH logins | [local journal checks](docs/host-monitoring.md#journal-and-external-tools) |
+| connection pressure and dropped connections | [TCP counters](docs/host-monitoring.md) |
+| unusual process or container activity | [Falco](docs/sensors.md) |
+| network signatures or malware detections | [Suricata and optional ClamAV](docs/sensors.md) |
+| repeated abuse against a web app, proxy or another service | [CrowdSec](#connect-crowdsec) with the right log sources and collections |
+| which servers are healthy and which have firewall rules loaded | [fleet checks and enforcement](docs/fleet.md) |
 
-also why would i waste tokens asking a model about every failed login
+CrowdSec sends alerts as they happen. local scans run at startup and every 15 minutes by default. external detections depend on the sensors you actually run
 
-by default it checks locally every 15 minutes. if something scores high enough and passes [the other checks](#when-the-model-gets-a-request), it can ask a model for a second opinion. you can also open an alert and ask your own questions
+**how many tokens does that cost?** zero for local monitoring. if you connect a provider, [eligible high-risk events](#when-the-model-gets-a-request) can trigger a review. you can ask questions too
 
-no key? the local checks still work
-
-> (keep in mind this is not foolproof and still experimental)
+> still experimental. test the whole path on your own systems before relying on it
 
 [just let me try it](#run-locally) · [show me the dashboard](#security-console) · [when does it use tokens](#when-the-model-gets-a-request) · [what gets sent out](#what-leaves-the-machine) · [did you test it](docs/verification.md)
 
@@ -52,11 +58,11 @@ already have data? read [upgrade and recovery](SECURITY.md#first-start-and-upgra
 
 idk yet. seeing the alert here tells you AEGIS got it
 
-check the decision in CrowdSec. then check that your bouncer actually applied it. [here’s how to test delivery and access](docs/verification.md)
+check the decision in CrowdSec. then check that your bouncer actually applied it. the [fleet guide](docs/fleet.md) walks through installing the stock nftables bouncer and checking each server. [here’s how to test delivery and access](docs/verification.md)
 
 ## what else does it watch
 
-say someone adds a cron job and changes the SSH config. there might be zero failed logins. open **Host monitoring → Show host findings** and look for `scheduled-tasks` and `ssh-config`
+back to that 2am cron job. open **Host monitoring → Show host findings** and look for `scheduled-tasks`. the first scan sets a baseline so double check what was already there
 
 ![Host monitoring showing four simulated configuration changes](./docs/host-monitoring.png)
 
@@ -151,7 +157,7 @@ yeah. sign in as an operator and hit **Ask AEGIS** beside refresh. you don't eve
 
 > check whats happening
 
-that runs a local check. zero tokens. you get the last hour of pending level 1 alerts, which one scored highest, when the SSH reader last ran and whether systemd sees CrowdSec and ClamAV running. service results can be up to 15 seconds old
+that runs a local check. zero tokens. you get the last hour of pending level 1 alerts, which one scored highest, when the SSH reader last ran and whether systemd sees CrowdSec, its firewall bouncer and ClamAV running. service results can be up to 15 seconds old
 
 **unknown** means AEGIS couldn't verify it. and if CrowdSec says active, cool. still check your bouncer before assuming anything got blocked
 

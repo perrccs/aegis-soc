@@ -1,0 +1,147 @@
+---
+- name: Inspect AEGIS and stock CrowdSec protection
+  hosts: aegis
+  gather_facts: false
+  become: true
+  tags: [status]
+  tasks:
+    - name: Read service, polling and packet filter evidence
+      aegis_status:
+        port: "{{ aegis_port | default(8088) }}"
+        viewer: "{{ aegis_viewer | default(omit) }}"
+        bouncer_name: "{{ aegis_bouncer_name | default('') }}"
+      register: check_result
+
+    - name: Show each host without credentials or addresses
+      ansible.builtin.debug:
+        var: check_result.evidence
+
+- name: Enable stock CrowdSec firewall enforcement
+  hosts: aegis
+  gather_facts: false
+  become: true
+  serial: 1
+  any_errors_fatal: true
+  tags: [never, enforce]
+  tasks:
+    - name: Require explicit approval and a real run
+      ansible.builtin.assert:
+        that:
+          - aegis_confirm_firewall | default(false) | bool
+          - not ansible_check_mode
+
+    - name: Require running local CrowdSec
+      ansible.builtin.command: systemctl is-active --quiet crowdsec.service
+      changed_when: false
+
+    - name: Require a working local API before installing
+      ansible.builtin.command: cscli lapi status
+      changed_when: false
+      no_log: true
+
+    - name: Install the stock nftables bouncer from configured signed repositories
+      ansible.builtin.apt:
+        name:
+          - nftables
+          - crowdsec-firewall-bouncer-nftables
+        state: present
+        fail_on_autoremove: true
+      no_log: true
+
+    - name: Start the bouncer on boot and now
+      ansible.builtin.systemd_service:
+        name: crowdsec-firewall-bouncer.service
+        enabled: true
+        state: started
+
+    - name: Wait for this registration to poll and for the input drop rule
+      aegis_status:
+        port: "{{ aegis_port | default(8088) }}"
+        viewer: "{{ aegis_viewer | default(omit) }}"
+        bouncer_name: "{{ aegis_bouncer_name | default('') }}"
+      register: verification
+      retries: 12
+      delay: 5
+      until: >-
+        verification.evidence.crowdsec and verification.evidence.bouncer and
+        verification.evidence.recent_pull and verification.evidence.ipv4_input_drop and
+        (not (aegis_require_ipv6 | default(true) | bool) or verification.evidence.ipv6_input_drop)
+
+- name: Roll out a reviewed AEGIS binary to existing systemd installations
+  hosts: aegis
+  gather_facts: false
+  become: true
+  serial: 1
+  any_errors_fatal: true
+  tags: [never, upgrade]
+  tasks:
+    - name: Require a selected binary and expected digest
+      ansible.builtin.assert:
+        that:
+          - not ansible_check_mode
+          - aegis_binary is defined
+          - aegis_binary_sha256 | default('') is match('^[0-9a-f]{64}$')
+
+    - name: Require a healthy starting point and working viewer credential
+      aegis_status:
+        port: "{{ aegis_port | default(8088) }}"
+        viewer: "{{ aegis_viewer | default(omit) }}"
+      register: before
+      failed_when: not (before.evidence.aegis and before.evidence.ready)
+
+    - name: Check the installed binary
+      ansible.builtin.stat:
+        path: /usr/local/bin/aegis-soc
+        checksum_algorithm: sha256
+      register: installed
+
+    - name: Require an existing regular file
+      ansible.builtin.assert:
+        that:
+          - installed.stat.isreg | default(false)
+
+    - name: Update one machine
+      when: installed.stat.checksum != aegis_binary_sha256
+      block:
+        - name: Stage and validate binary before atomic replacement
+          ansible.builtin.copy:
+            src: "{{ aegis_binary }}"
+            dest: /usr/local/bin/aegis-soc
+            owner: root
+            group: root
+            mode: '0755'
+            backup: true
+            validate: "/usr/bin/python3 -c 'import hashlib,sys; sys.exit(hashlib.sha256(open(sys.argv[1], \"rb\").read()).hexdigest() != sys.argv[2])' %s {{ aegis_binary_sha256 }}"
+          register: replacement
+
+        - name: Restart AEGIS
+          ansible.builtin.systemd_service:
+            name: aegis-soc.service
+            state: restarted
+
+        - name: Require authenticated readiness before moving on
+          aegis_status:
+            port: "{{ aegis_port | default(8088) }}"
+            viewer: "{{ aegis_viewer | default(omit) }}"
+          register: probe
+          retries: 12
+          delay: 5
+          until: probe.evidence.aegis and probe.evidence.ready
+      rescue:
+        - name: Restore the previous binary if replacement succeeded
+          ansible.builtin.copy:
+            remote_src: true
+            src: "{{ replacement.backup_file }}"
+            dest: /usr/local/bin/aegis-soc
+            mode: preserve
+          when: replacement.backup_file is defined
+
+        - name: Restart the restored version
+          ansible.builtin.systemd_service:
+            name: aegis-soc.service
+            state: restarted
+          when: replacement.backup_file is defined
+
+        - name: Stop deployment for investigation
+          ansible.builtin.fail:
+            msg: Check this machine before resuming the rollout.

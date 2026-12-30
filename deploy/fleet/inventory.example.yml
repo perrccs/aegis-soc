@@ -1,0 +1,6 @@
+aegis:
+  hosts:
+    web01:
+      ansible_host: web01.example.org
+    web02:
+      ansible_host: web02.example.org
