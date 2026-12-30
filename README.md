@@ -36,7 +36,7 @@ CrowdSec and Vigil stay stock. we're building the connector, the dashboard and t
 | [Model provider](#choose-a-model-provider) | An eligible high-risk alert or an operator question | Returns an advisory assessment. Routine chat has a shared six-request daily limit. Active high-risk requests have no daily cap. |
 | Vigil | An operator confirms a pending alert | Opens a restricted case and saves its ID. |
 
-[Release notes](CHANGELOG.md) · [Security and upgrades](SECURITY.md) · [Integration checks](docs/verification.md) · [Operations](RECOMMENDATIONS.md) · [MIT License](LICENSE) · [Credits](CREDITS.md) · [Third-party notices](THIRD-PARTY-LICENSES.md)
+[Downloads](https://github.com/perrccs/aegis-soc/releases) · [Contributing](CONTRIBUTING.md) · [Release notes](CHANGELOG.md) · [Security and upgrades](SECURITY.md) · [Integration checks](docs/verification.md) · [Operations](RECOMMENDATIONS.md) · [MIT License](LICENSE) · [Credits](CREDITS.md) · [Third-party notices](THIRD-PARTY-LICENSES.md)
 
 ## putting this on an actual server?
 
@@ -287,6 +287,24 @@ check Vigil first. search for the alert number and UTC time. check the readers t
 a timeout, redirect, unexpected response or crash can leave a reservation behind. it survives a restart and blocks another submission. there's no automatic reconciliation. if you've verified the case really doesn't exist, create it manually in Vigil
 
 got an explicit rejection instead? fix the config and reopen the alert. AEGIS won't retry it as a public case
+
+## just give me the download
+
+open [releases](https://github.com/perrccs/aegis-soc/releases) and grab the latest Linux archive for your machine plus `SHA256SUMS`. use `amd64` for `x86_64` or `arm64` for `aarch64`. check with `uname -m` if you're unsure
+
+for example, in a fresh directory with just the amd64 download and its checksum file
+
+```bash
+sha256sum --ignore-missing -c SHA256SUMS &&
+tar -xzf aegis-soc-v0.10.0-linux-amd64.tar.gz &&
+./aegis-soc --version
+```
+
+check that the archive you downloaded says `OK`. run `AEGIS_PROVIDER_DIR=off ./aegis-soc --config configs/aegis.json` as a regular user for local checks. open [the console](http://127.0.0.1:8088/) and use the operator password in `data/events.json.access/operator`
+
+keep the same working directory across restarts. upgrading? back up your state first and extract into a fresh directory so you don't overwrite your config. check [upgrade instructions](SECURITY.md#first-start-and-upgrades) and [provider migration](docs/provider-migration.md)
+
+want the sensor helper or the full lab below? use the source archive or a git checkout. older downloads are for historical reference and may lack security fixes
 
 ## run locally
 

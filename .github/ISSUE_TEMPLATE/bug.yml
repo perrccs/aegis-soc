@@ -1,0 +1,27 @@
+name: Bug report
+description: Something broke or behaved unexpectedly
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Report security issues privately using SECURITY.md. Use synthetic examples only. Remove credentials, IPs, hostnames and identifying details.
+  - type: input
+    id: environment
+    attributes:
+      label: AEGIS version, Linux distribution and architecture
+      placeholder: v0.10.0, Debian 13, amd64
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Include only the settings needed to reproduce this with synthetic data.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What did you expect and what happened instead?
+    validations:
+      required: true
