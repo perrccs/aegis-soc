@@ -45,8 +45,7 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("load config: %w", err)
 	}
-	os.Unsetenv("NIM_API_KEY")
-	os.Unsetenv("NIM_API_KEY_FILE")
+	config.ClearProviderEnv()
 	if flag.NArg() > 0 {
 		return review(cfg.QueuePath, flag.Args(), os.Stdout)
 	}

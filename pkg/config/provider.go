@@ -6,23 +6,25 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"syscall"
 
 	"aegis-soc/internal/guard"
 )
 
+// The Gemini model ID becomes one URL path segment.
+var validGeminiID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]*$`)
+
 func (c *Config) HasProvider() bool {
-	return c.ModelKey != "" || c.Protocol == "local"
+	return c.ModelKey != "" || c.Protocol == "local" || c.Protocol == "ollama"
 }
 
 // loadProvider reads one self-contained profile outside the checkout. No
-// credential or endpoint is inherited from the legacy NVIDIA configuration.
+// credential or endpoint is inherited from the legacy configuration.
 func (c *Config) loadProvider(dir string) error {
-	for _, name := range []string{"NIM_API_KEY", "NIM_API_KEY_FILE", "NIM_MODEL", "NIM_BASE_URL"} {
-		if os.Getenv(name) != "" {
-			return errors.New("unset NIM variables before selecting AEGIS_PROVIDER_DIR")
-		}
+	if legacyConfigured() {
+		return errors.New("unset legacy model variables before selecting AEGIS_PROVIDER_DIR")
 	}
 	info, err := os.Lstat(filepath.Clean(dir))
 	if err != nil || !filepath.IsAbs(dir) || !info.IsDir() || info.Mode().Perm()&0077 != 0 || info.Sys().(*syscall.Stat_t).Uid != uint32(os.Geteuid()) {
@@ -39,9 +41,12 @@ func (c *Config) loadProvider(dir string) error {
 	if err != nil || u.Hostname() == "" || u.User != nil || strings.ContainsAny(c.ModelURL, "?#%\\") || guard.Redact(c.ModelURL) != c.ModelURL {
 		return errors.New("invalid provider base URL")
 	}
+	if c.Protocol == "gemini" && !validGeminiID.MatchString(c.Model) {
+		return errors.New("use a bare Gemini model ID")
+	}
 	keyFile := filepath.Join(dir, "key")
 	switch c.Protocol {
-	case "local":
+	case "local", "ollama":
 		ip, err := netip.ParseAddr(u.Hostname())
 		if err != nil || !ip.IsLoopback() || (u.Scheme != "http" && u.Scheme != "https") {
 			return errors.New("local inference requires a numeric loopback address")
@@ -49,16 +54,16 @@ func (c *Config) loadProvider(dir string) error {
 		if _, err := os.Lstat(keyFile); !os.IsNotExist(err) {
 			return errors.New("local profile must not contain a key")
 		}
-	case "openai", "anthropic":
+	case "openai", "anthropic", "responses", "gemini", "azure":
 		if u.Scheme != "https" {
 			return errors.New("remote providers require HTTPS")
 		}
 		c.ModelKey, err = guard.ReadSecret(keyFile)
-		if err != nil || strings.Contains(c.ModelKey, "nvapi-") || strings.Contains(c.ModelURL, c.ModelKey) {
-			return errors.New("invalid provider key; use a dedicated key file and keep NVIDIA credentials in NIM_API_KEY_FILE")
+		if err != nil || !validDestination(c) || strings.Contains(c.ModelURL, c.ModelKey) {
+			return errors.New("invalid provider key or destination")
 		}
 	default:
-		return errors.New("provider protocol must be openai, anthropic or local")
+		return errors.New("unsupported model protocol")
 	}
 	return nil
 }

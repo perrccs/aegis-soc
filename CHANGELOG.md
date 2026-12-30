@@ -1,10 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- Start without a default provider and use one private profile for scheduled reviews and chat. Set `AEGIS_PROVIDER_DIR=off` to disable inference.
+- Support Responses, Azure v1 Chat Completions, Gemini generateContent and native Ollama alongside existing protocols.
+- Add provider-neutral counters. See [migration notes](docs/provider-migration.md) for existing credentials and dashboards.
+
 ## v0.9.0
 
-- Add separate profiles for OpenAI-compatible services, Anthropic Messages and keyless local servers. Existing NVIDIA settings continue to work.
-- Show the destination host and model in chat. Exclude saved reports from prompts and reject stale chat sessions after restart. Reload the dashboard after upgrading. Custom chat clients need the [session header](SECURITY.md#other-model-providers).
-- Reject oversized provider replies and mixed provider settings. Keep the existing `aegis_nim_*` metrics for all adapters.
+- Add separate profiles for OpenAI-compatible services, Anthropic Messages and keyless local servers. Existing provider settings continue to work.
+- Show the destination host and model in chat. Exclude saved reports from prompts and reject stale chat sessions after restart. Reload the dashboard after upgrading. Custom chat clients need the [session header](SECURITY.md#model-credentials).
+- Reject oversized provider replies and mixed provider settings. Keep the existing request metrics for all adapters.
 - Document [provider setup](README.md#choose-a-model-provider), [credits](CREDITS.md) and [licensing](LICENSE).
 
 ## v0.8.0
@@ -21,7 +27,7 @@
 
 ## v0.6.0
 
-- Local scans now continue during NVIDIA requests. The console reports the last local scan independently of pending assessments.
+- Local scans now continue during model requests. The console reports the last local scan independently of pending assessments.
 - Automatic reservations are spaced ten seconds apart by default. The interval survives restarts using the same queue. High-risk incidents retain their daily exemption.
 - Operators can exclude exact, noncritical CrowdSec scenarios from automatic assessment. The default exclusion list is empty.
 - Credential filtering now covers common password and token assignments, private key headers and embedded URL passwords.
