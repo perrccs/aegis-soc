@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
@@ -28,11 +29,10 @@ func TestJournalAndLiveGate(t *testing.T) {
 		fmt.Fprint(w, `{"choices":[{"message":{"content":"Check authentication records"}}]}`)
 	}))
 	defer server.Close()
-	t.Setenv("NIM_API_KEY", "dummy")
-	t.Setenv("NIM_BASE_URL", "")
-	t.Setenv("NIM_API_KEY_FILE", "")
+	t.Setenv("AEGIS_PROVIDER_DIR", "off")
 	cfg, err := config.Load("")
 	if err == nil {
+		cfg.Protocol, cfg.Model, cfg.ModelKey = "openai", "mock", "dummy"
 		cfg.ModelURL = server.URL + "/v1"
 	}
 	if err != nil {
@@ -102,11 +102,10 @@ func TestNoRetryOnProviderFailure(t *testing.T) {
 		w.WriteHeader(429)
 	}))
 	defer server.Close()
-	t.Setenv("NIM_API_KEY", "dummy")
-	t.Setenv("NIM_BASE_URL", "")
-	t.Setenv("NIM_API_KEY_FILE", "")
+	t.Setenv("AEGIS_PROVIDER_DIR", "off")
 	cfg, err := config.Load("")
 	if err == nil {
+		cfg.Protocol, cfg.Model, cfg.ModelKey = "openai", "mock", "dummy"
 		cfg.ModelURL = server.URL
 	}
 	if err != nil {
@@ -146,5 +145,46 @@ func TestRiskExemption(t *testing.T) {
 	cfg.Allowlist = []string{e.SrcIP}
 	if s.HighRisk(e, now) {
 		t.Fatal("ignored allowlist")
+	}
+}
+
+func TestKeylessReviewAndChatShareProfile(t *testing.T) {
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		b, _ := io.ReadAll(r.Body)
+		if r.URL.Path != "/api/chat" || r.Header.Get("Authorization") != "" || strings.Contains(string(b), "192.0.2.") || !strings.Contains(string(b), `"model":"local-test"`) {
+			t.Error("profile or privacy mismatch")
+		}
+		fmt.Fprint(w, `{"message":{"content":"Review the journal.","thinking":"hidden"}}`)
+	}))
+	defer server.Close()
+	dir := t.TempDir()
+	if err := os.Chmod(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	for k, v := range map[string]string{"protocol": "ollama", "base-url": server.URL + "/api", "model": "local-test"} {
+		if err := os.WriteFile(filepath.Join(dir, k), []byte(v), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("AEGIS_PROVIDER_DIR", dir)
+	cfg, err := config.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := New(testutil.Queue(t, filepath.Join(t.TempDir(), "q.json")), cfg)
+	if _, err := s.Enqueue(queue.Event{Source: "crowdsec", SrcIP: "192.0.2.1", Type: "test", Severity: "critical", Level: 1, Status: "pending"}); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	s.investigate(ctx, s.q.RecentPending(time.Now().Add(-time.Hour)))
+	e, err := s.q.Lookup(0)
+	if err != nil || e.Investigation == nil || e.Investigation.Report != "Review the journal." {
+		t.Fatal("missing automatic report", err)
+	}
+	reply, err := s.Chat(ctx, 0, "What evidence should I check?", nil)
+	if err != nil || reply != "Review the journal." || calls.Load() != 2 {
+		t.Fatal("chat failed", err)
 	}
 }

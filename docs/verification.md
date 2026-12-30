@@ -1,5 +1,9 @@
 # Verification and rollout
 
+## Current adapter tests
+
+The Go suite uses local HTTP and TLS fixtures for Chat Completions, Responses, Azure v1, Anthropic Messages, Gemini generateContent and Ollama. It checks operation paths, key placement, local requests without authentication, response parsing and filtering of structured reasoning fields. These tests cannot establish that a particular hosted model is available to your account.
+
 ## v0.9.0 provider checks
 
 The Linux build passed Go vet, race-enabled tests and the README local lab. TLS test servers checked request paths, payloads, authentication headers and response parsing. Tests also covered unsafe profile files, mixed credentials, oversized replies, redirects and stale browser sessions.
@@ -42,16 +46,16 @@ The regression suite covers a busy webhook port with a pending high-risk alert, 
 | --- | --- |
 | CrowdSec plugin | The stock HTTP plugin delivered a synthetic alert through the [example template](../README.md#notification-format). |
 | CrowdSec local API | A local machine authenticated, submitted a synthetic IP alert and received HTTP 201. A notification profile delivered it to AEGIS. |
-| AEGIS | The dashboard showed the pending medium alert with risk 40. NVIDIA was disabled. |
+| AEGIS | The dashboard showed the pending medium alert with risk 40. Inference was disabled. |
 | Vigil case creation | Operator confirmation returned a case ID. The intended reader fetched the restricted case with HTTP 200. The alert IP was absent. |
 | Access control | Vigil returned HTTP 404 for both the submitting account and an unrelated account. Both had general case permissions. |
 | Restart | Reopening the same alert after restarting AEGIS retained the link. The Vigil log showed one successful case creation. |
 | Interrupted submission | A submission while Vigil was unavailable stayed unconfirmed. AEGIS retained the reservation to prevent automatic resubmission. |
-| NVIDIA | The public model catalog listed the configured model. Completion requests were tested with a local test server. Paid inference and account access remain unverified. |
+| Model service | The public model catalog listed the configured model. Completion requests were tested with a local test server. Paid inference and account access remain unverified. |
 
 Vigil logged that the restricted case opened without a default SLA. Verify ownership and deadlines inside Vigil if your process depends on them. The case ID confirms creation only.
 
-The test started at the CrowdSec local API with a synthetic alert. It did not exercise production log parsers, firewall enforcement, live SSH traffic, systemd service permissions, Vigil background investigations or NVIDIA billing. Listener ports were isolated for testing. Local configuration and service versions can change the outcome.
+The test started at the CrowdSec local API with a synthetic alert. It did not exercise production log parsers, firewall enforcement, live SSH traffic, systemd service permissions, Vigil background investigations or provider billing. Listener ports were isolated for testing. Local configuration and service versions can change the outcome.
 
 ## Verify CrowdSec enforcement separately
 
@@ -78,6 +82,6 @@ Check that the expected bouncer is enabled and polling recently. Confirm the mat
 3. Confirm the alert in the dashboard. The test command can exercise a plugin even when no profile references it. Separately check that an alert matching the intended profile reaches AEGIS. Preserve existing remediation profiles.
 4. Configure [Vigil](../README.md#send-an-alert-to-vigil). Use a test reader and submit one synthetic pending alert as an operator. Check the case ID, reader list and visibility from a second account. Stop if an unrelated account can read the case.
 5. Verify [journal access](../README.md#read-the-ssh-journal) as the actual service account. Compare a known authentication event with local findings over a scan interval. An empty queue alone does not establish coverage.
-6. Review pending alerts before adding an [NVIDIA key](../SECURITY.md#keep-nvidia-credentials-outside-the-checkout). Use a separate test queue for the first question. Confirm a reply and check provider usage. Active high-risk requests have no daily application cap.
+6. Review pending alerts before enabling a [model profile](../SECURITY.md#model-credentials). Use a separate test queue for the first question. Confirm a reply and check provider usage. Active high-risk requests have no daily application cap.
 
 Keep credentials, production alert exports, host inventory and private network settings outside Git. Use the ignored local JSON file for nonsecret deployment settings.

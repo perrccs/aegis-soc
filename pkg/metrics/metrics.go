@@ -27,6 +27,12 @@ func Handler() http.Handler {
 		mu.Lock()
 		snapshot := maps.Clone(counters)
 		mu.Unlock()
+		// Keep older dashboards working during migration.
+		for _, suffix := range []string{"requests_total", "errors_total"} {
+			if n, ok := snapshot["aegis_model_"+suffix]; ok {
+				snapshot["aegis_nim_"+suffix] = n
+			}
+		}
 		w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
 		for _, name := range slices.Sorted(maps.Keys(snapshot)) {
 			fmt.Fprintf(w, "# TYPE %s counter\n%s %d\n", name, name, snapshot[name])

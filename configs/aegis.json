@@ -3,8 +3,6 @@
   "crowdsec_webhook_addr": "127.0.0.1:9001",
   "require_existing_state": false,
   "queue_path": "data/events.json",
-  "nim_base_url": "https://integrate.api.nvidia.com/v1",
-  "nim_model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
   "allowlist": ["127.0.0.1"],
   "resource_mode": "normal",
   "scan_interval": "15m",

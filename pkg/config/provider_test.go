@@ -11,6 +11,13 @@ func TestProviderProfiles(t *testing.T) {
 		name, protocol, base, key string
 		valid                     bool
 	}{
+		{"responses", "responses", "https://example.org/v1", "synthetic", true},
+		{"azure", "azure", "https://example.org/openai/v1", "synthetic", true},
+		{"gemini", "gemini", "https://example.org/v1beta", "synthetic", true},
+		{"invalid-path", "gemini", "https://example.org/v1beta", "synthetic", false},
+		{"ollama", "ollama", "http://127.0.0.1:11434/api", "", true},
+		{"remote-ollama", "ollama", "https://example.org/api", "", false},
+		{"legacy-profile", "openai", legacyEndpoint, "nvapi-example", true},
 		{"openai", "openai", "https://example.org/api/v1", "synthetic", true},
 		{"messages", "anthropic", "https://example.org/v1", "synthetic", true},
 		{"loopback", "local", "http://127.0.0.1:11434/v1", "", true},
@@ -45,6 +52,10 @@ func TestProviderProfiles(t *testing.T) {
 				}
 			}
 			switch tc.name {
+			case "invalid-path":
+				if err := os.WriteFile(d+"/model", []byte("../mock?x"), 0600); err != nil {
+					t.Fatal(err)
+				}
 			case "mixed":
 				t.Setenv("NIM_API_KEY", "test")
 			case "permissions":
@@ -67,5 +78,21 @@ func TestProviderProfiles(t *testing.T) {
 				t.Fatal("profile mismatch")
 			}
 		})
+	}
+}
+
+func TestNoDefaultModel(t *testing.T) {
+	for _, v := range legacyVars {
+		t.Setenv(v, "")
+	}
+	for _, dir := range []string{"", "off"} {
+		t.Setenv("AEGIS_PROVIDER_DIR", dir)
+		if dir == "off" {
+			t.Setenv("NIM_API_KEY", "inherited")
+		}
+		c, err := Load("../../configs/aegis.json")
+		if err != nil || c.HasProvider() || c.ModelURL != "" || c.Protocol != "" || c.Model != "" {
+			t.Fatal("unexpected provider", err)
+		}
 	}
 }

@@ -40,26 +40,18 @@ type Config struct {
 	ListenAddr           string        `json:"listen_addr"`
 	CrowdSecWebhookAddr  string        `json:"crowdsec_webhook_addr"`
 	QueuePath            string        `json:"queue_path"`
-	ModelURL             string        `json:"nim_base_url"`
+	ModelURL             string        `json:"-"`
 	ModelKey             string        `json:"-"`
-	Model                string        `json:"nim_model"`
+	Model                string        `json:"-"`
 	Allowlist            []string      `json:"allowlist"`
 	ResourceMode         string        `json:"resource_mode"`
 	TokenBudgetPerInc    int           `json:"token_budget_per_incident"`
 }
 
-func getEnv(key, def string) string {
-	if v := os.Getenv(key); v != "" {
-		return v
-	}
-	return def
-}
-
-// Load reads configuration from path, applying NIM environment overrides last.
+// Load reads the host config and resolves exactly one model profile.
 func Load(path string) (*Config, error) {
 	cfg := &Config{
 		Journal:      true,
-		ModelURL:     "https://integrate.api.nvidia.com/v1",
 		ScanInterval: "15m",
 		Activation: Activation{
 			AutomaticInterval: "10s", RoutineLimit: 6, Enabled: true,
@@ -69,11 +61,11 @@ func Load(path string) (*Config, error) {
 		Allowlist:           []string{"127.0.0.1"},
 		CrowdSecWebhookAddr: "127.0.0.1:9001",
 		QueuePath:           "data/events.json",
-		Model:               "nvidia/nemotron-3.5-super-vl-120b-a12b",
 		ResourceMode:        "normal",
 		TokenBudgetPerInc:   5000,
 	}
 
+	var legacy legacyProvider
 	if path != "" {
 		data, err := os.ReadFile(path)
 		if err != nil {
@@ -82,10 +74,11 @@ func Load(path string) (*Config, error) {
 		// Recognize retired fields so upgrades can keep their local file.
 		var file struct {
 			*Config
-			LegacyKey string `json:"nim_api_key"`
+			*legacyProvider
 			LegacyBan string `json:"max_ban_duration"`
 		}
 		file.Config = cfg
+		file.legacyProvider = &legacy
 		if !json.Valid(data) || bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
 			return nil, fmt.Errorf("expected one JSON configuration object")
 		}
@@ -94,8 +87,8 @@ func Load(path string) (*Config, error) {
 		if err := dec.Decode(&file); err != nil {
 			return nil, fmt.Errorf("invalid configuration: %w", err)
 		}
-		if file.LegacyKey != "" {
-			return nil, fmt.Errorf("remove nim_api_key from JSON and use NIM_API_KEY_FILE")
+		if legacy.Key != "" {
+			return nil, fmt.Errorf("remove API keys from JSON and use an owner-only provider profile")
 		}
 	}
 	if strings.TrimSpace(cfg.QueuePath) == "" {
@@ -147,27 +140,15 @@ func Load(path string) (*Config, error) {
 			return nil, fmt.Errorf("listeners must use a numeric loopback IP and port")
 		}
 	}
-	if dir := os.Getenv("AEGIS_PROVIDER_DIR"); dir != "" {
-		if err := cfg.loadProvider(dir); err != nil {
-			return nil, err
-		}
-	} else {
-		cfg.Protocol = "openai"
-		cfg.ModelKey = os.Getenv("NIM_API_KEY")
-		if path := os.Getenv("NIM_API_KEY_FILE"); path != "" {
-			if cfg.ModelKey != "" {
-				return nil, fmt.Errorf("choose only one NIM key source")
-			}
-			cfg.ModelKey, err = guard.ReadSecret(path)
-			if err != nil {
-				return nil, fmt.Errorf("cannot load NIM key file: %w", err)
-			}
-		}
-		cfg.Model = getEnv("NIM_MODEL", cfg.Model)
-		cfg.ModelURL = strings.TrimRight(getEnv("NIM_BASE_URL", cfg.ModelURL), "/")
-		if cfg.ModelURL != "https://integrate.api.nvidia.com/v1" {
-			return nil, fmt.Errorf("only the official NVIDIA integration endpoint is permitted")
-		}
+	switch dir := os.Getenv("AEGIS_PROVIDER_DIR"); dir {
+	case "off": // Explicitly disable inference even if a key is inherited.
+	case "":
+		err = legacy.load(cfg)
+	default:
+		err = cfg.loadProvider(dir)
+	}
+	if err != nil {
+		return nil, err
 	}
 	if strings.Contains(cfg.ModelKey, "vgl_api_") {
 		return nil, fmt.Errorf("Vigil credentials cannot be used for inference")
