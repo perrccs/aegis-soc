@@ -1,0 +1,63 @@
+name: Linux releases
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+concurrency: linux-releases
+jobs:
+  publish:
+    if: github.repository == 'perrccs/aegis-soc' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Build reviewed revisions without publishing credentials
+        shell: bash
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          git merge-base --is-ancestor HEAD origin/main
+          manifest="$RUNNER_TEMP/releases"
+          if [[ "$GITHUB_REF_NAME" == v0.10.0 ]]; then
+            cp .github/release/history "$manifest"
+          fi
+          echo "$GITHUB_REF_NAME $(git rev-parse HEAD)" >> "$manifest"
+          while read -r tag commit; do
+            [[ "$(git rev-parse "refs/tags/$tag^{commit}")" == "$commit" ]]
+            ./scripts/release.sh "$commit"
+            mkdir "dist/$tag"
+            mv dist/aegis-soc-"$tag"-linux-*.tar.gz dist/SHA256SUMS "dist/$tag/"
+            (cd "dist/$tag" && sha256sum -c SHA256SUMS)
+          done < "$manifest"
+      - name: Upload verified archives and publish finished drafts
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/existing.json"
+          while read -r tag commit; do
+            latest=false
+            title="$tag · historical build"
+            notes="Historical build for reference only. Older versions lack later security fixes. Use the latest release for new installations. Built from $commit with Go 1.26.12 and current distribution notices."
+            if [[ "$tag" == "$GITHUB_REF_NAME" ]]; then
+              latest=true
+              title="AEGIS SOC $tag"
+              notes="Experimental Linux release. Choose amd64 for x86_64 or arm64 for aarch64 and verify the download with SHA256SUMS. Extract into a fresh directory. Back up existing state before upgrading. See the [changes](https://github.com/$GITHUB_REPOSITORY/blob/$tag/CHANGELOG.md) and [setup guide](https://github.com/$GITHUB_REPOSITORY/blob/$tag/README.md#just-give-me-the-download)."
+            fi
+            state=$(jq -r --arg t "$tag" '.[] | select(.tag_name==$t) | .draft' "$RUNNER_TEMP/existing.json")
+            if [[ "$state" == false ]]; then continue; fi
+            if [[ -z "$state" ]]; then
+              gh release create "$tag" --verify-tag --draft --title "$title" --notes "$notes"
+            fi
+            gh release upload "$tag" "dist/$tag/"* --clobber
+            gh release edit "$tag" --draft=false --latest="$latest"
+          done < "$RUNNER_TEMP/releases"

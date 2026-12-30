@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## v0.10.0
+
+- Add Linux amd64 and arm64 release downloads, SHA-256 checksums and contribution templates.
 
 - Allow a critical escalation through an earlier noncritical assessment cooldown on the same IP. Preserve repeat suppression and global pacing.
 - Sync the queue directory after atomic replacement and stop writes if durability is uncertain.

@@ -1,0 +1,22 @@
+name: Feature request
+description: Suggest a change to monitoring, review or deployment
+body:
+  - type: markdown
+    attributes:
+      value: Keep private infrastructure details and credentials out of this issue.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: How would you know the change works?
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: Would this need more permissions, external requests or storage?
