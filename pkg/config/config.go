@@ -30,20 +30,21 @@ type Activation struct {
 
 // Config holds the full AEGIS SOC configuration.
 type Config struct {
-	SignedWebhook       bool          `json:"signed_webhook"`
-	Journal             bool          `json:"scan_ssh_journal"`
-	ScanInterval        string        `json:"scan_interval"`
-	ScanDuration        time.Duration `json:"-"`
-	Activation          Activation    `json:"ai_activation"`
-	ListenAddr          string        `json:"listen_addr"`
-	CrowdSecWebhookAddr string        `json:"crowdsec_webhook_addr"`
-	QueuePath           string        `json:"queue_path"`
-	NIMBaseURL          string        `json:"nim_base_url"`
-	NIMAPIKey           string        `json:"-"`
-	NIMModel            string        `json:"nim_model"`
-	Allowlist           []string      `json:"allowlist"`
-	ResourceMode        string        `json:"resource_mode"`
-	TokenBudgetPerInc   int           `json:"token_budget_per_incident"`
+	RequireExistingState bool          `json:"require_existing_state"`
+	SignedWebhook        bool          `json:"signed_webhook"`
+	Journal              bool          `json:"scan_ssh_journal"`
+	ScanInterval         string        `json:"scan_interval"`
+	ScanDuration         time.Duration `json:"-"`
+	Activation           Activation    `json:"ai_activation"`
+	ListenAddr           string        `json:"listen_addr"`
+	CrowdSecWebhookAddr  string        `json:"crowdsec_webhook_addr"`
+	QueuePath            string        `json:"queue_path"`
+	NIMBaseURL           string        `json:"nim_base_url"`
+	NIMAPIKey            string        `json:"-"`
+	NIMModel             string        `json:"nim_model"`
+	Allowlist            []string      `json:"allowlist"`
+	ResourceMode         string        `json:"resource_mode"`
+	TokenBudgetPerInc    int           `json:"token_budget_per_incident"`
 }
 
 func getEnv(key, def string) string {

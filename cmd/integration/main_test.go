@@ -42,6 +42,7 @@ func TestOccupiedWebhookPreventsScan(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	initializeAccess(t, cfg.QueuePath)
 	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
 	defer cancel()
 	if err := serve(ctx, cfg); !errors.Is(err, syscall.EADDRINUSE) {

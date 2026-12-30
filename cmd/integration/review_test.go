@@ -18,6 +18,7 @@ func TestReview(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	initializeAccess(t, path)
 	var out bytes.Buffer
 	run := func(args ...string) error { out.Reset(); return review(path, args, &out) }
 	lock, err := queue.LockWriter(path)

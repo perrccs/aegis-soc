@@ -11,6 +11,10 @@ AEGIS is a single-host alert monitor for Linux. It receives CrowdSec notificatio
 
 [Release notes](CHANGELOG.md) · [First start](SECURITY.md#first-start-and-upgrades) · [Integration checks](docs/verification.md) · [Security and upgrades](SECURITY.md) · [CrowdSec setup](#connect-crowdsec) · [Vigil setup](#send-an-alert-to-vigil) · [NVIDIA settings](#when-nvidia-gets-a-request) · [Operations](RECOMMENDATIONS.md)
 
+## Storage on an existing server
+
+On a new installation, start once with the default `require_existing_state` set to `false`. Verify the first scan and test delivery. Then set `"require_existing_state": true` in the persistent local configuration and restart. Keep that configuration outside the data volume. This prevents AEGIS from initializing a new empty queue if the volume is missing. See [upgrade and recovery](SECURITY.md#first-start-and-upgrades) before replacing files.
+
 ## Deployment boundary
 
 AEGIS connects separate installations of CrowdSec and Vigil. The dashboard, queue, SSH checks and NVIDIA request policy belong to AEGIS. Run the [delivery and access checks](docs/verification.md) on each deployment. A dashboard alert confirms receipt only. Verify decisions and bouncer activity independently in CrowdSec.
@@ -416,6 +420,7 @@ The runner prefers `configs/aegis.local.json` over [the sample](configs/aegis.js
 | --- | --- | --- |
 | `listen_addr` | `127.0.0.1:8088` | Can your local metrics collector reach it? |
 | `crowdsec_webhook_addr` | `127.0.0.1:9001` | Does the notification target use this host and port? |
+| `require_existing_state` | `false` | Set to true after initial setup to require all state files. |
 | `queue_path` | `data/events.json` | Is the parent directory private, writable and on persistent storage? |
 | `scan_interval` | `15m` | How long can you wait for journal findings? Minimum accepted interval is one second. |
 | `scan_ssh_journal` | `true` | Can this service account see SSH authentication records? |

@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.8.0
+
+- Persist an empty queue on first start. Refuse to restart with a partial set of queue, audit and credential files.
+- Add `require_existing_state` to prevent initialization on an absent volume. Enable it after provisioning.
+- Read the [migration instructions](SECURITY.md#first-start-and-upgrades) before upgrading an older installation.
+
 ## v0.7.0
 
 - Added authenticated liveness and readiness endpoints and a dashboard warning for interrupted monitoring.

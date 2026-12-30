@@ -1,8 +1,14 @@
 # AEGIS security and migration
 
-These settings apply to v0.7.0 on Linux. CrowdSec and Vigil stay separate. Do not share your NVIDIA key with either service.
+These settings apply to v0.8.0 on Linux. CrowdSec and Vigil stay separate. Do not share your NVIDIA key with either service.
 
 ## First start and upgrades
+
+**Back up the complete state before upgrading.** For the default path, preserve `data/events.json`, `data/events.json.audit` and `data/events.json.access/` together. The directory must contain the operator, viewer, webhook and audit-key files. Stop AEGIS before copying. Protect backups as credentials.
+
+Version 0.8.0 refuses partial state, including a queue copied without its matching audit log and credentials. Older installations that never received an event may have no queue. Only after independently confirming the installation was empty, stop the service and initialize a new owner-only JSON array at the missing path as the service account. Never replace an existing snapshot or assume a missing file was empty. For previously active installations restore the matching backup and reconcile alerts with CrowdSec.
+
+After first start, set `require_existing_state` to `true` in the local configuration outside the data mount. If all files disappear, the default `false` allows a fresh installation. Neither mode detects a complete rollback to a valid older backup.
 
 Before upgrading, check that the queue is a regular file owned by the service account with mode `0600`. Back up the queue and review ownership before changing permissions. AEGIS refuses queue symlinks, duplicate IDs and files readable by other users. Unknown configuration fields, unsupported resource modes and invalid allowlist entries also stop startup. Both loopback listeners must bind before scanning begins.
 
@@ -53,7 +59,7 @@ For senders capable of signing requests, set `"signed_webhook": true` in the AEG
 
 ## Runtime storage checks
 
-The running service checks file identity, size, modification time, ownership and permissions before queue replacement and audit append. Keep both files outside automatic log rotation. Use [stopped backups and restores](RECOMMENDATIONS.md#protect-the-queue). These metadata checks can miss changes between checks or edits that preserve metadata. They cannot guarantee disk capacity, detect a missing prior snapshot at a fresh start or protect against a compromised service account.
+The running service checks file identity, size, modification time, ownership and permissions before queue replacement and audit append. Keep both files outside automatic log rotation. Use [stopped backups and restores](RECOMMENDATIONS.md#protect-the-queue). These metadata checks can miss changes between checks or edits that preserve metadata. They cannot guarantee disk capacity, detect an entirely missing state directory with first-start defaults or protect against a compromised service account.
 
 ## Isolation and audit
 

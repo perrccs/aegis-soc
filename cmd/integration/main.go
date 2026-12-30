@@ -57,11 +57,19 @@ func run() error {
 }
 
 func serve(ctx context.Context, cfg *config.Config) error {
+	if cfg.RequireExistingState {
+		if err := checkState(cfg.QueuePath, true); err != nil {
+			return err
+		}
+	}
 	lock, err := queue.LockWriter(cfg.QueuePath)
 	if err != nil {
 		return err
 	}
 	defer lock.Close()
+	if err := checkState(cfg.QueuePath, cfg.RequireExistingState); err != nil {
+		return err
+	}
 	q, err := queue.Open(cfg.QueuePath)
 	if err != nil {
 		return err
@@ -80,6 +88,9 @@ func serve(ctx context.Context, cfg *config.Config) error {
 	}
 	defer webhook.Close()
 
+	if err := q.Initialize(); err != nil {
+		return fmt.Errorf("initialize queue: %w", err)
+	}
 	access, err := guard.Open(cfg.QueuePath, cfg.SignedWebhook)
 	if err != nil {
 		return fmt.Errorf("access controls: %w", err)

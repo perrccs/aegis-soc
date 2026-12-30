@@ -86,7 +86,7 @@ curl -u viewer -fsS http://127.0.0.1:8088/metrics
 
 ## Readiness failures
 
-Poll [service health](README.md#service-health) from a separate local monitor. Treat timeouts and HTTP 503 as reasons to investigate. Avoid automatic restarts on storage warnings. A restart with a missing queue can begin an empty history.
+Poll [service health](README.md#service-health) from a separate local monitor. Treat timeouts and HTTP 503 as reasons to investigate. Avoid automatic restarts on storage warnings. A partial snapshot blocks startup. Enable `require_existing_state` after provisioning to cover loss of the entire volume.
 
 - **Scan overdue** — Check the clock, process load, available storage and service logs. On startup allow the first scan to finish.
 - **SSH collection failed** — Check journal access under the service account and look for storage errors. Verify a known event against the actual journal.
@@ -99,7 +99,7 @@ The service and each review command load the entire snapshot into memory. The li
 
 1. Before maintenance, pause notification delivery and account for alerts the sender may need to replay. Stop AEGIS. Leave CrowdSec enforcement running.
 2. Copy the stopped queue, its audit log and the associated private credentials to protected backup storage. Verify the copy with `cmp` and keep it under the same access controls as the original. Messages can contain sensitive log data.
-3. To start a new queue, set `queue_path` to a fresh filename and restart. Verify a test alert before resuming delivery. Archived pending events remain in the old file and IDs can repeat across files.
+3. To intentionally start a new queue, use a fresh path and provision it once with `require_existing_state` disabled. Re-enable the setting and update sender credentials. Verify a test alert before resuming delivery. Archived pending events remain in the old file and IDs can repeat across files.
 4. To restore a snapshot, stop the service and point `queue_path` back to a verified copy. Preserve newer events separately. AEGIS does not merge snapshots.
 
 If snapshot writes become a bottleneck, prioritize retention and a transactional store such as SQLite before adding more workers. Keep a single writer until the storage layer supports concurrency across processes.

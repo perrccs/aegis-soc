@@ -20,6 +20,9 @@ func review(path string, args []string, out io.Writer) error {
 	if len(args) == 0 || len(args) > 2 {
 		return fmt.Errorf("%s", usage)
 	}
+	if err := checkState(path, true); err != nil {
+		return err
+	}
 	switch args[0] {
 	case "pending":
 		limit := 20
@@ -77,6 +80,9 @@ func review(path string, args []string, out io.Writer) error {
 			return err
 		}
 		defer lock.Close()
+		if err := checkState(path, true); err != nil {
+			return err
+		}
 		access, err := guard.Open(path, false)
 		if err != nil {
 			return err

@@ -149,6 +149,18 @@ func (q *Queue) save() (err error) {
 	return nil
 }
 
+// Initialize persists an empty array before the first service start. This
+// makes an idle installation distinguishable from a deleted snapshot.
+func (q *Queue) Initialize() error {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if q.snapshot != nil {
+		return nil
+	}
+	q.events = []Event{}
+	return q.save()
+}
+
 // Enqueue returns the persisted event including its assigned ID.
 func (q *Queue) Enqueue(e Event) (Event, error) {
 	return q.EnqueueWith(e, nil)
