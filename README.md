@@ -755,7 +755,7 @@ that pause lives in memory. reservations live in the queue and survive a restart
 
 with Vigil settings and model credentials unset and no profile selected, AEGIS processes alerts locally. CrowdSec handles its own upstream connections
 
-the optional threat feed makes a direct HTTPS request to Microsoft at startup and every six hours in normal or economy mode. Microsoft sees the connection IP. no alerts or chat go with it. it’s off by default
+the optional threat feed makes an HTTPS request to Microsoft at startup and every six hours in normal or economy mode. Microsoft sees the connection IP. the feed respects `HTTPS_PROXY` and `NO_PROXY`. no alerts or chat go with it. it’s off by default
 
 turning off inference **doesn't disable Vigil**. an operator can still send a [restricted case](#send-an-alert-to-vigil) if it's configured
 

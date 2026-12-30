@@ -120,7 +120,7 @@ func (m *hostMonitor) serviceStatus(ctx context.Context) string {
 }
 
 func headlines(ctx context.Context) (string, error) {
-	transport := &http.Transport{DisableKeepAlives: true}
+	transport := &http.Transport{Proxy: http.ProxyFromEnvironment, DisableKeepAlives: true}
 	client := http.Client{Transport: transport, Timeout: 8 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, threatURL, nil)
 	if err != nil {

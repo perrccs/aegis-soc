@@ -139,7 +139,7 @@ there's no interactive shell. AEGIS runs `/usr/bin/systemctl is-active --quiet` 
 
 host explanations are opt-in per question. the provider gets your question, aggregate alert counts, monitoring warnings, service status and maintenance timestamps and counts. the latest queue entry stores the routine reservation. raw logs, alert IDs, headlines and earlier chats stay out of this prompt. keep secrets out of your question too
 
-`threat_feed` defaults to false. when enabled in normal or economy mode the service reads [Microsoft Threat Intelligence](https://www.microsoft.com/en-us/security/blog/topic/threat-intelligence/feed/) directly over HTTPS every six hours and at startup. no proxy, redirects or article downloads. the reader limits responses to 2 MiB and the dashboard escapes headlines. treat them as external text. a stale signature file or missing update notice needs follow-up
+`threat_feed` defaults to false. when enabled in normal or economy mode the service reads [Microsoft Threat Intelligence](https://www.microsoft.com/en-us/security/blog/topic/threat-intelligence/feed/) over HTTPS every six hours and at startup. the feed client respects HTTPS_PROXY and NO_PROXY. use a trusted proxy if you configure one. no redirects or article downloads. the reader limits responses to 2 MiB and the dashboard escapes headlines. treat them as external text. a stale signature file or missing update notice needs follow-up
 
 ## model credentials
 
