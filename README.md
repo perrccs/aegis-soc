@@ -13,7 +13,7 @@ Scoring, scheduled checks and the review queue run locally in a single Go proces
 | [Model provider](#choose-a-model-provider) | An eligible high-risk alert or an operator question | Returns an advisory assessment. Routine chat has a shared six-request daily limit. Active high-risk requests have no daily cap. |
 | Vigil | An operator confirms a pending alert | Opens a restricted case and saves its ID. |
 
-[Release notes](CHANGELOG.md) · [Security and upgrades](SECURITY.md) · [Integration checks](docs/verification.md) · [Operations](RECOMMENDATIONS.md) · [License](LICENSE) · [Credits](CREDITS.md)
+[Release notes](CHANGELOG.md) · [Security and upgrades](SECURITY.md) · [Integration checks](docs/verification.md) · [Operations](RECOMMENDATIONS.md) · [MIT License](LICENSE) · [Credits](CREDITS.md)
 
 ## Storage on an existing server
 

@@ -5,7 +5,7 @@
 - Add separate profiles for OpenAI-compatible services, Anthropic Messages and keyless local servers. Existing NVIDIA settings continue to work.
 - Show the destination host and model in chat. Exclude saved reports from prompts and reject stale chat sessions after restart. Reload the dashboard after upgrading. Custom chat clients need the [session header](SECURITY.md#other-model-providers).
 - Reject oversized provider replies and mixed provider settings. Keep the existing `aegis_nim_*` metrics for all adapters.
-- Document [provider setup](README.md#choose-a-model-provider), [credits](CREDITS.md) and [rights](LICENSE).
+- Document [provider setup](README.md#choose-a-model-provider), [credits](CREDITS.md) and [licensing](LICENSE).
 
 ## v0.8.0
 
