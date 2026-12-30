@@ -88,7 +88,15 @@ def stage_config():
                 raise SystemExit("Unexpected stock configuration entry")
             item.chmod(0o644)
         if folder.exists():
-            folder.rename(Path(temp) / "previous")
+            # Keep the bind mount intact across repeated up/prepare calls.
+            if (set(p.name for p in folder.iterdir()) != set(p.name for p in stock.iterdir())
+                    or any(not stat.S_ISREG(p.lstat().st_mode)
+                           or p.stat().st_nlink != 1 or digest(p) != digest(stock / p.name) for p in folder.iterdir())):
+                raise SystemExit(f"Stock configuration changed. Run down and move {folder} aside.")
+            folder.chmod(0o755)
+            for item in folder.iterdir():
+                item.chmod(0o644)
+            return folder
         stock.rename(folder)
     return folder
 

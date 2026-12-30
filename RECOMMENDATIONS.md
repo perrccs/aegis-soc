@@ -37,11 +37,11 @@ Existing local JSON files override the sample. Set `ai_activation.shadow_mode` t
 
 ### Host checks
 
-Use the [host monitoring guide](docs/host-monitoring.md) to enable file integrity, host journal reports and TCP pressure checks. Verify the first baseline against a trusted deployment. Monitor critical findings and coverage warnings independently of AI.
+Use the [host monitoring guide](docs/host-monitoring.md) to verify file integrity, host journal reports and TCP pressure checks after upgrades. All three default on. Follow the [sensor setup guide](docs/sensors.md) for runtime and network coverage, offline installs and rule updates. Verify the first baseline against a trusted deployment. Monitor critical findings and coverage warnings independently of AI.
 
 ### SSH journal checks
 
-Set `scan_ssh_journal` to false on hosts without systemd. Otherwise the service user needs permission to read the SSH service journal. Check visibility as that user with `journalctl -n 5 _COMM=sshd _COMM=sshd-session _COMM=sshd-auth`. Missing access may look like an empty journal. Avoid running AEGIS as root.
+Set `scan_ssh_journal` and `scan_host_journal` to false on hosts without systemd. Otherwise the service user needs permission to read the SSH service journal. Check visibility as that user with `journalctl -n 5 _COMM=sshd _COMM=sshd-session _COMM=sshd-auth`. Missing access may look like an empty journal. Avoid running AEGIS as root.
 
 Each scan reads up to 5,000 recent SSH entries over the longer of 30 minutes and two scan intervals. It recognizes standard English OpenSSH password, public-key and keyboard-interactive PAM messages. It groups attempts by IP, ignores allowlisted sources and skips already stored journal cursors. High volume or long downtime can leave gaps. Monitor `aegis_journal_findings_total` and `aegis_journal_errors_total`.
 

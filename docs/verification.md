@@ -1,5 +1,9 @@
 # Verification and rollout
 
+## Sensor checks
+
+The [sensor workflow](../.github/workflows/sensors.yml) validates pinned Falco and Suricata rules on Linux amd64, checks the exported archive, loads it into Docker and replays a synthetic packet with a test rule and networking disabled. Go tests cover journal classification and configuration defaults. These checks leave live eBPF, interface capture, actual journal access, reboot behavior and arm64 deployment for [host verification](sensors.md#verify-delivery).
+
 ## Current adapter tests
 
 The Go suite uses local HTTP and TLS fixtures for Chat Completions, Responses, Azure v1, Anthropic Messages, Gemini generateContent and Ollama. It checks operation paths, key placement, local requests without authentication, response parsing and filtering of structured reasoning fields. These tests cannot establish that a particular hosted model is available to your account.

@@ -65,9 +65,29 @@ say someone adds a cron job and changes the SSH config. there might be zero fail
 - **files** compares selected account, sudo, SSH, cron, systemd, loader and hosts settings with the last readable snapshot. the first scan sets the baseline. verify that starting point yourself
 - **journal** looks for account changes, privilege activity, access denials, firewall bursts, process crashes and kernel resource warnings
 - **TCP** checks for rising listen drops or SYN cookies. a busy service can do that too
-- **external reports** can come from ClamAV for malware, Falco for processes and containers, and Suricata for network alerts. you need those sensors running and sending [compatible journal messages](docs/host-monitoring.md#journal-and-external-tools). installing AEGIS alone doesn't give you those detections
+- **external reports** come from Falco for process and container activity, Suricata for network alerts and optionally ClamAV for malware
 
-**already running an older config?** the sample enables `file_integrity`, `scan_host_journal` and `tcp_pressure`. add those three as `true` in your active config and restart the updated service. omitted switches stay off. if a check is empty or unreadable, verify it before trusting it
+**upgrading?** file checks, host journal checks and TCP pressure now turn on automatically even if your config never mentioned them. setting `file_integrity`, `scan_host_journal` or `tcp_pressure` to `false` still turns that check off. restart AEGIS and verify the baseline and journal access
+
+## ok so what do i actually need
+
+**just trying it out?** [run AEGIS](#run-locally). you get the local checks without Docker or a model key
+
+**want runtime and network alerts too?** on a supported Linux host with Docker, kernel BTF and journald, run this once as the Docker admin from a checkout you plan to keep
+
+```bash
+./scripts/sensors up
+./scripts/sensors status
+```
+
+that starts Falco and Suricata. it picks the default network interface if there's just one default IPv4 route. use `./scripts/sensors up --interface eno1` if you need to pick one yourself
+
+first run downloads the pinned images and rules. Docker restarts the pair after reboot unless you stopped them. keep `sensor-cache/` around so you don't have to fetch the rules again. the repo includes the setup and config. the actual engines stay in Docker
+
+**wait it says running so we're good?** check [what actually reached the journal](docs/sensors.md#verify-delivery) and make sure AEGIS can read it. start AEGIS separately. please don't give the dashboard Docker access
+
+- [already have the sensors](docs/sensors.md#use-existing-services) · [install ClamAV separately](docs/sensors.md#add-clamav-separately)
+- [download once for offline machines](docs/sensors.md#prepare-an-offline-copy) · [update rules or remove the pair](docs/sensors.md#updates-and-removal)
 
 host alerts show up as **local review**. they don't trigger an IP ban or spend tokens on their own. ask “check host” for a free local summary. for actual blocking, verify the CrowdSec decision and the bouncer independently
 
@@ -304,6 +324,9 @@ cat > "$lab/config.json" <<EOF
   "crowdsec_webhook_addr": "127.0.0.1:19001",
   "queue_path": "$lab/events.json",
   "scan_interval": "10s",
+  "file_integrity": false,
+  "tcp_pressure": false,
+  "scan_host_journal": false,
   "scan_ssh_journal": false
 }
 EOF
@@ -623,7 +646,7 @@ keep that output on the host. it can include usernames and network details. expe
 - **why didn't it save the same burst twice?** AEGIS stores the journal cursor of the last piece of evidence. a later burst with a new cursor can produce a new event
 - **what can it miss?** long outages, heavy traffic, localized messages or a different logging format can leave gaps. it only reads the configured SSH sources
 
-no readable systemd journal on this host? set `scan_ssh_journal` to `false`. the CrowdSec receiver and pending checks still run
+no readable systemd journal on this host? set both `scan_ssh_journal` and `scan_host_journal` to `false`. the CrowdSec receiver and pending checks still run
 
 ## choose a model provider
 

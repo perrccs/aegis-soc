@@ -4,7 +4,7 @@ AEGIS collects evidence for review. CrowdSec decisions require a configured boun
 
 ## Enable the checks
 
-The shipped `configs/aegis.json` enables all three checks. Existing files that omit them keep them off. Add the following fields to the active JSON object, keeping the other settings. The systemd example reads `/etc/aegis-soc/config.json`. The repository runner prefers `configs/aegis.local.json` when present.
+All three checks default to enabled, including on upgrade. Explicit false settings are preserved. To override defaults, change the relevant fields in your active JSON object. The systemd example reads `/etc/aegis-soc/config.json`. The repository runner prefers `configs/aegis.local.json` when present.
 
 ```json
 {
@@ -54,13 +54,13 @@ The reader uses a separate local journal query for up to 5,000 selected entries 
 
 Run the collector without root. Journal membership grants broad read access. Verify with the actual service account and enable it only when appropriate. The host and SSH readers have separate switches. An empty window can mean no activity or missing access. A partial result, entry cap or error can hide events. No individual source is guaranteed healthy by a successful query.
 
-For third-party reports, first confirm the sensor works independently and sends output to the local systemd journal. AEGIS does not install, configure or execute these scanners. File-only logs, forwarded logs under other unit names, and differently formatted payloads may never match.
+For third-party reports, first confirm the sensor works independently and sends output to the local systemd journal. The [sensor setup helper](sensors.md) can provision Falco and Suricata separately from the Go service. ClamAV requires its own installation. File-only logs, forwarded logs under other unit names, and differently formatted payloads may never match.
 
 | Sensor | Expected journal source | Message format |
 | --- | --- | --- |
 | [ClamAV](https://docs.clamav.net/) | `clamav-daemon.service`, `clamav-clamonacc.service`, or process `clamscan`, `clamd`, `clamdscan` | Message ending in ` FOUND` |
-| [Falco](https://falco.org/docs/) | `falco.service` or process `falco` | A JSON object with a nonempty `rule` and `priority` of Warning, Error, Critical, Alert or Emergency |
-| [Suricata](https://docs.suricata.io/) | `suricata.service` or process `suricata` | One JSON object with `event_type` equal to `alert` and nonempty `alert.signature` |
+| [Falco](https://falco.org/docs/) | `falco.service`, process `falco` or `CONTAINER_NAME=aegis-falco` | A JSON object with a nonempty `rule` and `priority` of Warning, Error, Critical, Alert or Emergency |
+| [Suricata](https://docs.suricata.io/) | `suricata.service`, process `suricata` or `CONTAINER_NAME=aegis-suricata` | One JSON object with `event_type` equal to `alert` and nonempty `alert.signature` |
 
 Only sensor names with matching reports in the latest window appear under **Host monitoring**. Local process names can be imitated. Treat matches as leads. AEGIS itself cannot identify every miner, ransomware infection or unauthorized outbound connection. Coverage depends on the sensors, their rules and the logs available to this service.
 
