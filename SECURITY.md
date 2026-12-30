@@ -162,7 +162,9 @@ check which process owns the loopback port. whoever runs that listener gets the 
 
 ### i switched providers and chat says 409
 
-reload the dashboard. after a restart, AEGIS refuses requests from an old tab so yesterday's chat doesn't accidentally go to today's provider
+**did i screw up the provider settings?**
+
+a 409 by itself doesn’t tell you that. reload the dashboard first. after a restart, AEGIS refuses requests from an old tab so yesterday's chat doesn't accidentally go to today's provider
 
 writing your own client? get `chat_session` from `GET /api/activity` and pass it in `X-Aegis-Session` with each chat request. a stale session returns HTTP 409 before a reservation. you still need operator authentication
 
