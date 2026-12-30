@@ -162,7 +162,7 @@ check which process owns the loopback port. whoever runs that listener gets the 
 
 ### i switched providers and chat says 409
 
-**did i fuck up the provider settings?**
+**did i get the provider settings wrong?**
 
 a 409 by itself doesn’t tell you that. reload the dashboard first. after a restart, AEGIS refuses requests from an old tab so yesterday's chat doesn't accidentally go to today's provider
 

@@ -382,7 +382,7 @@ before you run it, pick which one you think actually makes it into the queue
 
 if you ran the four-alert demo once, the new event is **ID 4**. the two rejected requests didn't take an ID. see `lab/delivery`, risk `40` and `below_threshold`? that's a successful delivery
 
-**two requests authenticated. where the fuck did the second alert go?**
+**two requests authenticated. where did the second alert go?**
 
 because the [audit log](SECURITY.md#isolation-and-audit) records authentication before the body gets checked. if you only looked at the auth entries you'd think both made it through
 
@@ -715,7 +715,7 @@ high-risk pending events go first. the worker reserves one automatic assessment 
 
 **automatic assessment queued** means it'll look again after the delay. a higher score can move ahead. if an alert gets too old for automatic review, you can still look at it locally
 
-**one scenario keeps eating my budget. can i mute it without fucking up the other alerts?**
+**one scenario keeps eating my budget. can i mute it without affecting the other alerts?**
 
 put its exact name in `ai_activation.manual_only_scenarios`. the default list is empty. try `["lab/notification"]` for a noncritical CrowdSec scenario with that name. matching ignores case
 
