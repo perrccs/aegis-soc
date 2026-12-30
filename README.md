@@ -806,3 +806,6 @@ to run the checks yourself, use Linux with Go and a C compiler for the race dete
 ```bash
 ./scripts/check.sh
 ```
+
+
+(keep in mind this is not foolproof and still experimental)
