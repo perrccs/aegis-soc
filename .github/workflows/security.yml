@@ -40,6 +40,13 @@ jobs:
           go-version-file: go.mod
           cache: false
       - run: ./scripts/check.sh
+      - name: Verify the binary archive and notices
+        run: |
+          ./scripts/package.sh
+          archive="dist/aegis-soc-$(go env GOOS)-$(go env GOARCH).tar.gz"
+          for file in LICENSE THIRD-PARTY-LICENSES.md licenses/*/*; do
+            tar -xOzf "$archive" "$file" | cmp "$file" -
+          done
       - name: Check reachable Go vulnerabilities
         run: |
           GOBIN="$RUNNER_TEMP" go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
