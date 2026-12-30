@@ -110,3 +110,27 @@ func TestInvalidDeploymentSettings(t *testing.T) {
 		}
 	}
 }
+
+func TestHostChecksDefaultOnAndRespectOptOut(t *testing.T) {
+	t.Setenv("AEGIS_PROVIDER_DIR", "off")
+	for _, tt := range []struct {
+		data string
+		want bool
+	}{
+		{`{}`, true},
+		{`{"scan_ssh_journal":false}`, true},
+		{`{"scan_host_journal":false,"file_integrity":false,"tcp_pressure":false}`, false},
+	} {
+		path := t.TempDir() + "/config.json"
+		if err := os.WriteFile(path, []byte(tt.data), 0600); err != nil {
+			t.Fatal(err)
+		}
+		c, err := Load(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.HostJournal != tt.want || c.FileIntegrity != tt.want || c.TCPPressure != tt.want || c.ThreatFeed {
+			t.Fatal("incorrect monitoring defaults")
+		}
+	}
+}

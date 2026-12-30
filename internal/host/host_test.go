@@ -161,3 +161,21 @@ func TestTCPDeltas(t *testing.T) {
 		t.Fatal("missing fields accepted")
 	}
 }
+
+func TestContainerReports(t *testing.T) {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	for name, msg := range map[string]string{
+		"aegis-falco":    `{"priority":"Warning","rule":"PRIVATE"}`,
+		"aegis-suricata": `{"event_type":"alert","alert":{"signature":"PRIVATE"}}`,
+		"unrelated":      `{"priority":"Warning","rule":"PRIVATE"}`,
+	} {
+		if err := enc.Encode(map[string]string{"__CURSOR": name, "_COMM": "dockerd", "CONTAINER_NAME": name, "MESSAGE": msg}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	batch, err := parse(&buf)
+	if err != nil || len(batch.Findings) != 2 || batch.Findings[0].Kind != "network-alert" || batch.Findings[1].Kind != "runtime-alert" || batch.Findings[1].Count != 1 || strings.Contains(fmt.Sprint(batch), "PRIVATE") {
+		t.Fatal(batch, err)
+	}
+}

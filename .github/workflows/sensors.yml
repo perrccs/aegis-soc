@@ -1,0 +1,25 @@
+name: Sensor bundle
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'scripts/sensors'
+      - 'scripts/test-sensors.py'
+      - 'deploy/sensors/**'
+      - '.github/workflows/sensors.yml'
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Fetch and validate both pinned engines and rule sets
+        run: ./scripts/sensors bundle
+      - name: Verify archive and exercise offline replay
+        run: |
+          (cd sensor-cache && sha256sum -c SHA256SUMS)
+          python3 scripts/test-sensors.py
