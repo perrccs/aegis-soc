@@ -68,8 +68,37 @@ def bind(source, target, writable=False):
     return ["--mount", f"type=bind,src={source},dst={target}{mode}"]
 
 
+def stage_config():
+    # The upstream YAML is mode 0600 for the image-specific suricata UID.
+    # Copy only stock files so runtime and updater need no DAC override.
+    folder = CACHE / ("config-" + PINS["suricata"]["version"])
+    if folder.is_symlink():
+        raise SystemExit("Refusing symlink in config cache")
+    with tempfile.TemporaryDirectory(dir=CACHE) as temp:
+        stock = Path(temp) / "stock"
+        cid = docker("create", *BASE, "--network=none", image("suricata"),
+                     "/usr/bin/suricata", "-V", capture=True)
+        try:
+            docker("cp", cid + ":/etc/suricata.dist", stock)
+        finally:
+            docker("rm", "-v", cid)
+        stock.chmod(0o755)
+        for item in stock.iterdir():
+            if not stat.S_ISREG(item.lstat().st_mode):
+                raise SystemExit("Unexpected stock configuration entry")
+            item.chmod(0o644)
+        if folder.exists():
+            folder.rename(Path(temp) / "previous")
+        stock.rename(folder)
+    return folder
+
+
+def config_mount():
+    return bind(CACHE / ("config-" + PINS["suricata"]["version"]), "/etc/suricata")
+
+
 def mounts(path):
-    return bind(path, "/rules") + bind(CACHE / "alerts.yaml", "/alerts.yaml")
+    return config_mount() + bind(path, "/rules") + bind(CACHE / "alerts.yaml", "/alerts.yaml")
 
 
 def validate(path):
@@ -114,6 +143,7 @@ def prepare(offline, refresh=False):
     if offline or (ARCHIVE.exists() and not all(present(n) for n in PINS)):
         verify_bundle()
     ensure_images(offline)
+    stage_config()
     if RULES.is_dir() and not refresh:
         validate(RULES)
         return
@@ -123,7 +153,7 @@ def prepare(offline, refresh=False):
         target = Path(tmp) / "rules"
         target.mkdir()
         docker("run", "--rm", *BASE, "--user", f"{os.getuid()}:{os.getgid()}",
-               *bind(target, "/out", True), "--entrypoint", "/usr/bin/suricata-update",
+               *config_mount(), *bind(target, "/out", True), "--entrypoint", "/usr/bin/suricata-update",
                image("suricata"), "--data-dir", "/tmp/update", "--output", "/out",
                "--no-reload", "--no-test", "--fail")
         validate(target)

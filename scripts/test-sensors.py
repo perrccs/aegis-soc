@@ -25,7 +25,7 @@ with tempfile.TemporaryDirectory() as tmp:
     for f in (capture, rule):
         f.chmod(0o644)
     output = docker("run", "--rm", *s["BASE"], "--network=none", "--read-only",
-                    "--tmpfs", "/tmp", *s["bind"](capture, "/test.pcap"),
+                    "--tmpfs", "/tmp", *s["config_mount"](), *s["bind"](capture, "/test.pcap"),
                     *s["bind"](rule, "/test.rules"),
                     *s["bind"](s["CACHE"] / "alerts.yaml", "/alerts.yaml"),
                     "--entrypoint", "/usr/bin/suricata", s["image"]("suricata"),
