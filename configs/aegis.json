@@ -7,6 +7,9 @@
   "resource_mode": "normal",
   "scan_interval": "15m",
   "scan_ssh_journal": true,
+  "scan_host_journal": true,
+  "file_integrity": true,
+  "tcp_pressure": true,
   "threat_feed": false,
   "ai_activation": {
     "enabled": true,

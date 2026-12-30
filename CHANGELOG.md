@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add local host findings, file integrity baselines, TCP pressure counters, selected journal alerts and agent coverage summaries. Enable the three new switches explicitly in existing configs.
+
 - Let operators run a bounded review with model-selected read-only checks, live observations, follow-up questions and cancellation. Each model call counts toward the routine allowance.
 
 - Add operator chat for local monitoring, separate side questions, optional model explanations and opt-in Microsoft threat headlines.

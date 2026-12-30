@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"aegis-soc/internal/guard"
+	"aegis-soc/internal/host"
 	"aegis-soc/internal/provider"
 	"aegis-soc/internal/queue"
 	"aegis-soc/pkg/config"
@@ -16,6 +17,8 @@ import (
 
 // Scheduler decides when and how to investigate queued events.
 type Scheduler struct {
+	baseline   host.Baseline
+	tcp        host.TCP
 	access     *guard.Access
 	modelMu    sync.Mutex
 	monitor    hostMonitor

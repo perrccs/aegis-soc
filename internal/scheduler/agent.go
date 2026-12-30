@@ -17,6 +17,7 @@ type AgentStep struct {
 
 const agentGuide = `Conduct a defensive review. Select read-only observations by returning ONLY a JSON array of one to three unused names, e.g. ["alerts","monitoring"]. No arguments or commands.
 alerts = pending level 1 counts and peak risk in the last hour
+host = pending host security categories and file integrity and journal coverage
 trend = compare pending level 1 counts in the last two hours
 monitoring = local readiness, time of last scan and SSH journal status
 services = CrowdSec and ClamAV systemd status
@@ -87,7 +88,7 @@ func (s *Scheduler) RunAgent(ctx context.Context, question string, history []Tur
 		// Validate the whole batch before executing any member.
 		for _, name := range names {
 			switch name {
-			case "alerts", "trend", "monitoring", "services", "maintenance":
+			case "host", "alerts", "trend", "monitoring", "services", "maintenance":
 			default:
 				return errors.New("Unsupported observation requested. Batch rejected.")
 			}
@@ -124,6 +125,8 @@ func (s *Scheduler) RunAgent(ctx context.Context, question string, history []Tur
 
 func (s *Scheduler) observe(ctx context.Context, name string, now time.Time) string {
 	switch name {
+	case "host":
+		return s.hostSummary(now)
 	case "alerts":
 		events := s.q.RecentPending(now.Add(-time.Hour))
 		var critical, ssh, peak int

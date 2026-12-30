@@ -18,6 +18,8 @@ data/
 *.key
 *.pem
 *.audit
+*.host-state
+.host-*
 *.lock
 
 # Local deployment notes and host inventory
