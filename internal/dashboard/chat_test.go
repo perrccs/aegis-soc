@@ -147,8 +147,9 @@ func TestHostAssistant(t *testing.T) {
 	if json.Unmarshal(w.Body.Bytes(), &p) != nil || p.ChatSession == "" {
 		t.Fatal("missing session")
 	}
+	agentMode := false
 	post := func(role, site, session string, explain bool) *httptest.ResponseRecorder {
-		body := fmt.Sprintf(`{"question":"check whats happening","explain":%t,"history":[{"question":"PRIVATE"}]}`, explain)
+		body := fmt.Sprintf(`{"question":"check whats happening","explain":%t,"agent":%t,"history":[{"question":"PRIVATE"}]}`, explain, agentMode)
 		r := httptest.NewRequest("POST", origin+"/api/assistant", strings.NewReader(body))
 		r.Header.Set("Origin", site)
 		r.Header.Set("X-Aegis-Role", role)
@@ -160,6 +161,15 @@ func TestHostAssistant(t *testing.T) {
 		return rec
 	}
 	session := p.ChatSession
+	agentMode = true
+	if post("viewer", origin, session, false).Code != 403 || post("operator", "https://example.org", session, false).Code != 403 || post("operator", origin, "old", false).Code != 409 || post("operator", origin, session, true).Code != 400 {
+		t.Fatal("agent bypassed request checks")
+	}
+	stream := post("operator", origin, session, false)
+	if !stream.Flushed || stream.Header().Get("Content-Type") != "application/x-ndjson" || !strings.Contains(stream.Body.String(), "requires a saved alert") || calls.Load() != 0 {
+		t.Fatal("empty queue should stop before a provider call")
+	}
+	agentMode = false
 	if post("viewer", origin, session, false).Code != 403 || post("operator", "https://example.org", session, false).Code != 403 || post("operator", origin, "old", false).Code != 409 {
 		t.Fatal("invalid session accepted")
 	}

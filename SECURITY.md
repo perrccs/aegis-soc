@@ -137,6 +137,12 @@ only the operator can post to `/api/assistant`. same origin, JSON and the same s
 
 there's no interactive shell. AEGIS runs `/usr/bin/systemctl is-active --quiet` for two fixed units, `crowdsec.service` and `clamav-daemon.service`. one second each, minimal environment, exit status only. messages and model replies never supply command arguments. don't give the service sudo
 
+**Investigate with agent** is a separate operator action on the same endpoint. it streams local observations separately from the model answer. the model can select pending counts, an hourly comparison, local monitoring status, service status or cached maintenance notices. there are no model-supplied arguments. the server checks the entire selection before running it. unknown and repeated checks stop the review
+
+each review has a 35 second deadline and at most three routine model attempts. each attempt gets its own audit entry and reservation. selecting a tool also writes an audit entry. a cancelled request may already have reached the provider
+
+the provider gets your question, excerpts of up to two earlier successful agent exchanges in that thread and the results of selected checks. AEGIS doesn't automatically attach IPs, raw alerts, journal lines, headlines or other threads. your own text and previous model replies can contain sensitive information. reload to clear the tab. treat model answers as advice and verify them against local observations
+
 host explanations are opt-in per question. the provider gets your question, aggregate alert counts, monitoring warnings, service status and maintenance timestamps and counts. the latest queue entry stores the routine reservation. raw logs, alert IDs, headlines and earlier chats stay out of this prompt. keep secrets out of your question too
 
 `threat_feed` defaults to false. when enabled in normal or economy mode the service reads [Microsoft Threat Intelligence](https://www.microsoft.com/en-us/security/blog/topic/threat-intelligence/feed/) over HTTPS every six hours and at startup. the feed client respects HTTPS_PROXY and NO_PROXY. use a trusted proxy if you configure one. no redirects or article downloads. the reader limits responses to 2 MiB and the dashboard escapes headlines. treat them as external text. a stale signature file or missing update notice needs follow-up
@@ -152,7 +158,7 @@ scheduled assessments and operator chat share one [provider profile](README.md#c
 - make a new directory outside Git for each destination. use `0700` for the directory and `0600` for its files. the service account owns them. protect the parent directories and launch environment too
 - put `protocol`, `base-url` and `model` in separate files. a remote profile gets a dedicated, limited `key`. local profiles reject key files
 - never change the host under an existing key. AEGIS rejects symlinked profile files, mixed legacy environment settings and keys in the host JSON. the dashboard displays the host and model, so keep secrets out of both
-- set a provider spending limit where available. [six routine questions](README.md#routine-and-high-risk-requests) doesn't cap live high-risk spending
+- set a provider spending limit where available. [six routine requests](README.md#routine-and-high-risk-requests) doesn't cap live high-risk spending
 
 remote profiles require HTTPS. the client ignores proxy environment variables, refuses redirects and limits response bodies to 256 KiB
 

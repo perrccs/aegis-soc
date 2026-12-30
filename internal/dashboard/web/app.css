@@ -1037,3 +1037,26 @@ dialog.workspace {
     max-height: 35dvh;
   }
 }
+.agentControls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  margin-top: 12px;
+  padding-top: 12px;
+}
+.agentControls small {
+  flex: 1 1 200px;
+  line-height: 1.5;
+}
+.agentEvidence {
+  border-left: 3px solid var(--purple);
+  padding: 8px 14px;
+  margin: 12px 0;
+  background: var(--bg);
+  font-size: 13px;
+}
+.agentEvidence p {
+  margin: 6px 0;
+}

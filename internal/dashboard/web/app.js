@@ -532,9 +532,53 @@ function localCheck(thread) {
   return /^(?:check )?(?:what['’]?s happening|what['’]?s going on|host status|threat news|security updates)[?!.]*$/i.test(thread.draft.trim());
 }
 
+function agentEvidence(steps = []) {
+  if (!steps.length) return "";
+  return `<div class="agentEvidence"><strong>Local observations</strong>${steps.map(text => `<p>${esc(text)}</p>`).join("")}</div>`;
+}
+
+async function readReview(response, thread, redraw) {
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) throw Error("Incomplete review");
+      buffer += value;
+      const lines = buffer.split("\n");
+      buffer = lines.pop();
+      for (const line of lines) {
+        const { stage, text } = JSON.parse(line);
+        if (stage === "error") return { error: text };
+        if (stage === "answer") return { answer: text };
+        if (stage === "observation") thread.steps.push(text);
+        if (stage === "progress") thread.phase = text;
+        redraw();
+      }
+    }
+  } finally {
+    reader.cancel().catch(() => {});
+  }
+}
+
 function showBudget(thread) {
+  if ($("agent")) {
+    $("agent").disabled = thread.busy || !thread.draft.trim() ||
+      !activity?.can_check || !!activity.disabled || activity.remaining < 2 ||
+      $("explain").checked;
+    $("stopAgent").hidden = !thread.controller;
+    $("agent").hidden = !!thread.controller;
+    $("agentNote").textContent = thread.controller ? "Stopping cannot refund earlier requests." :
+      activity?.disabled || (activity?.remaining < 2 ? "Two routine requests required." :
+      `Uses up to ${Math.min(3, activity?.remaining ?? 3)} of ${activity?.remaining ?? "…"} remaining routine requests. Sends this question, selected observations and up to two earlier agent exchanges from this thread.`);
+  }
   for (const button of document.querySelectorAll(".checkActions button"))
     button.disabled = thread.busy || !!thread.draft.trim() || !activity?.can_check;
+  if (thread.controller) {
+    $("cost").textContent = thread.phase;
+    $("send").disabled = true;
+    return;
+  }
   if (localCheck(thread)) {
     $("cost").textContent = thread.busy ? "Checking local evidence…" : "Local check · 0 model requests";
     $("send").disabled = thread.busy || !thread.draft.trim();
@@ -579,7 +623,8 @@ function bindCase(e, serial, key = e.id) {
   <textarea rows="3" id="question" maxlength="1000" aria-label="Question for AEGIS" placeholder="What evidence should I verify first?"></textarea>
   ${host ? '<label class="explain"><input type="checkbox" id="explain"> Ask model to explain this snapshot</label>' : ""}
   <div class="compose"><small id="cost" role="status"></small><button id="send" disabled>Send</button></div>
-  <p class="muted">${host ? "Optional model requests send this question and host summary only. Each question starts fresh. Threat news stays local." : "Model requests send your question, two recent model exchanges and an alert summary."} Keep secrets out. Chat clears on reload.</p>
+  ${host ? `<div class="agentControls"><button id="agent" type="button" disabled>Investigate with agent</button><button type="button" id="stopAgent" hidden>Stop review</button><small id="agentNote"></small></div>` : ""}
+  <p class="muted">${host ? "Send runs a local check. With the explanation box selected, Send shares this question and a snapshot with your model. Threat headlines stay local." : "Model requests send your question, two recent model exchanges and an alert summary."} Keep secrets out. Chat clears on reload.</p>
   </form>`;
   function switchTab(chat) {
     $("caseChat").hidden = !chat;
@@ -590,6 +635,8 @@ function bindCase(e, serial, key = e.id) {
   }
   if (host) {
     $("question").placeholder = "Check what's happening on this server";
+    $("agent").onclick = () => submit(true);
+    $("stopAgent").onclick = () => thread.controller?.abort();
     $("explain").onchange = () => showBudget(thread);
     for (const button of document.querySelectorAll(".checkActions button")) {
       button.onclick = () => {
@@ -614,11 +661,11 @@ function bindCase(e, serial, key = e.id) {
       thread.turns
         .map(
           (t) =>
-            `<p class="bubble own">${esc(t.question)}</p><p class="bubble"><strong>${t.local ? "Local check" : host ? "Host review" : "AEGIS"} · ${t.time} UTC</strong>${esc(t.answer)}</p>`,
+            `<p class="bubble own">${esc(t.question)}</p>${agentEvidence(t.steps)}<p class="bubble"><strong>${t.agent ? "Agent review" : t.local ? "Local check" : host ? "Host review" : "AEGIS"} · ${t.time} UTC</strong>${esc(t.answer)}</p>`,
         )
         .join("") +
       (thread.busy
-        ? `<p class="bubble own">${esc(thread.sent)}</p><progress aria-label="Waiting for response"></progress>`
+        ? `<p class="bubble own">${esc(thread.sent)}</p>${agentEvidence(thread.steps)}<progress aria-label="Waiting for response"></progress>`
         : "") +
       (thread.error ? `<p role="alert">${esc(thread.error)}</p>` : "");
     $("question").value = thread.draft;
@@ -640,9 +687,12 @@ function bindCase(e, serial, key = e.id) {
       $("askForm").requestSubmit();
     }
   };
-  $("askForm").onsubmit = async (event) => {
+  $("askForm").onsubmit = (event) => {
     event.preventDefault();
-    if (thread.busy || $("send").disabled) return;
+    submit(false);
+  };
+  async function submit(agent) {
+    if (thread.busy || $(agent ? "agent" : "send").disabled) return;
     const question = thread.draft.trim();
     if (
       /(?:vgl_api_|nvapi-|sk-|AIza|gsk_|hf_|gh[pousr]_|github_pat_)[a-z0-9_.=-]{8,}|(?:bearer|basic)\s+[a-z0-9+/_=.:-]{8,}/i.test(
@@ -653,13 +703,17 @@ function bindCase(e, serial, key = e.id) {
       draw();
       return;
     }
-    const local = localCheck(thread);
+    const local = !agent && localCheck(thread);
+    thread.steps = [];
+    thread.phase = "Starting review…";
+    thread.controller = agent ? new AbortController() : null;
     threads.set(key, thread);
     Object.assign(thread, { sent: question, busy: true, error: "", draft: "" });
     draw();
     try {
       const response = await fetch(host || local ? "/api/assistant" : "/api/events/" + e.id + "/chat", {
         method: "POST",
+        signal: thread.controller?.signal,
         headers: {
           "Content-Type": "application/json",
           "X-Aegis-Chat": "1",
@@ -667,8 +721,9 @@ function bindCase(e, serial, key = e.id) {
         },
         body: JSON.stringify({
           question,
-          explain: host && !local,
-          history: host || local ? [] : thread.turns.filter(t => !t.local).slice(-2).map((t) => ({
+          agent,
+          explain: host && !local && !agent,
+          history: (host && !agent) || local ? [] : thread.turns.filter(t => agent ? t.agent && !t.failed : !t.local).slice(-2).map((t) => ({
             question: t.question,
             answer: t.answer.slice(0, 800),
           })),
@@ -677,13 +732,26 @@ function bindCase(e, serial, key = e.id) {
       if (!response.ok) {
         thread.error = await response.text();
         thread.draft = question;
+      } else if (agent) {
+        const result = await readReview(response, thread, () => {
+          if (activeCase?.serial === detailRequest && activeCase.thread === thread)
+            activeCase.draw();
+        });
+        thread.turns.push({ question, agent, steps: thread.steps, failed: !!result.error,
+          time: utc(Date.now()).slice(11), answer: result.answer || result.error });
       } else
         thread.turns.push({ question, local, time: utc(Date.now()).slice(11), answer: (await response.json()).answer });
     } catch {
-      thread.error =
-        "Connection lost. The request may have used a reservation.";
-      thread.draft = question;
+      if (agent) {
+        const state = thread.controller.signal.aborted ? "Review stopped." : "Connection lost.";
+        thread.turns.push({ question, agent, failed: true, steps: thread.steps,
+          time: utc(Date.now()).slice(11), answer: state + " Requests already reserved still count." });
+      } else {
+        thread.error = "Connection lost. The request may have used a reservation.";
+        thread.draft = question;
+      }
     } finally {
+      thread.controller = null;
       thread.busy = false;
       if (thread.turns.length > 100) thread.turns.shift();
       if (host && activeCase?.serial === detailRequest && activeCase.thread === thread) $("explain").checked = false;
@@ -691,7 +759,7 @@ function bindCase(e, serial, key = e.id) {
         activeCase.draw();
       pollActivity();
     }
-  };
+  }
   draw();
 }
 let chatSession;
