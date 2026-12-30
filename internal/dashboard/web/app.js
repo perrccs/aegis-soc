@@ -566,7 +566,7 @@ function bindCase(e, serial) {
     if (thread.busy || $("send").disabled) return;
     const question = thread.draft.trim();
     if (
-      /(?:vgl_api_|nvapi-|sk-|gh[pousr]_|github_pat_)[a-z0-9_.=-]{8,}|(?:bearer|basic)\s+[a-z0-9+/_=.:-]{8,}/i.test(
+      /(?:vgl_api_|nvapi-|sk-|AIza|gsk_|hf_|gh[pousr]_|github_pat_)[a-z0-9_.=-]{8,}|(?:bearer|basic)\s+[a-z0-9+/_=.:-]{8,}/i.test(
         question,
       )
     ) {

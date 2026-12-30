@@ -112,10 +112,10 @@ func (s *Scheduler) investigate(ctx context.Context, events []queue.Event) bool 
 		}
 		prompt := fmt.Sprintf("Give a short defensive assessment for human review. Include uncertainty, likely benign causes and safe verification steps. No commands. Evidence: %s, severity %s, risk %d/100, %d pending events from one source, multiple scenarios: %t.", kind, e.Severity, e.Risk, count, distinct)
 		s.assessmentPhase("Requesting model assessment", e.ID)
-		metrics.Inc("aegis_nim_requests_total")
+		metrics.Inc("aegis_model_requests_total")
 		report, err := s.client.Investigate(ctx, prompt)
 		if err != nil {
-			metrics.Inc("aegis_nim_errors_total")
+			metrics.Inc("aegis_model_errors_total")
 			log.Printf("Model request failed for event %d", e.ID)
 		}
 		if s.sensitive(report) {

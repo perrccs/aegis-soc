@@ -137,12 +137,12 @@ func (s *Scheduler) Chat(ctx context.Context, id uint, question string, history 
 	} else {
 		metrics.Inc("aegis_high_risk_chats_total")
 	}
-	metrics.Inc("aegis_nim_requests_total")
+	metrics.Inc("aegis_model_requests_total")
 	metrics.Inc("aegis_chat_requests_total")
 	reply, err := s.client.Investigate(ctx, prompt)
 	if err != nil {
-		metrics.Inc("aegis_nim_errors_total")
-		return "", errors.New("Model request failed. Check your key, model access and endpoint. Failed routine attempts count toward the daily limit.")
+		metrics.Inc("aegis_model_errors_total")
+		return "", errors.New("Model request failed. Check the selected profile, endpoint and model access. Failed routine attempts count toward the daily limit.")
 	}
 	if s.sensitive(reply) {
 		return "", errors.New("Sensitive response withheld.")

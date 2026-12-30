@@ -18,3 +18,16 @@ func TestScrapeOrderAndValues(t *testing.T) {
 		t.Fatalf("unexpected scrape %q", w.Body.String())
 	}
 }
+
+func TestProviderCounters(t *testing.T) {
+	counters = make(map[string]uint64)
+	Inc("aegis_model_requests_total")
+	Inc("aegis_model_errors_total")
+	w := httptest.NewRecorder()
+	Handler().ServeHTTP(w, httptest.NewRequest("GET", "/metrics", nil))
+	for _, key := range []string{"model_requests", "model_errors", "nim_requests", "nim_errors"} {
+		if !strings.Contains(w.Body.String(), "aegis_"+key+"_total 1\n") {
+			t.Error("missing counter", key)
+		}
+	}
+}

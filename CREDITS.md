@@ -27,4 +27,4 @@ These references describe design influences. They are independent of AEGIS and a
 
 ## Model protocols
 
-The adapters target [OpenAI Chat Completions](https://platform.openai.com/docs/api-reference/chat), including [NVIDIA NIM](https://docs.nvidia.com/nim/), and [Anthropic Messages](https://docs.anthropic.com/en/api/messages). No model weights or service credentials are included. Check the provider's service terms and the selected model's license before sending data.
+The adapters use [Chat Completions](https://platform.openai.com/docs/api-reference/chat), [Responses](https://platform.openai.com/docs/api-reference/responses), [Azure OpenAI](https://learn.microsoft.com/azure/ai-foundry/openai/), [Anthropic Messages](https://docs.anthropic.com/en/api/messages), [Gemini generateContent](https://ai.google.dev/api/generate-content) and [Ollama chat](https://docs.ollama.com/api/chat). No model weights or service credentials are included. Check the provider's service terms and the selected model's license before sending data.

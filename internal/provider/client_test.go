@@ -95,3 +95,59 @@ func TestRejectOversizedResponse(t *testing.T) {
 		t.Fatal("accepted oversized body")
 	}
 }
+
+func TestAdditionalProtocols(t *testing.T) {
+	for _, tc := range []struct {
+		protocol, path, auth, reply string
+		fields                      []string
+	}{
+		{"responses", "/responses", "Authorization", `{"output":[{"type":"reasoning","content":[{"type":"output_text","text":"hidden"}]},{"type":"message","role":"assistant","content":[{"type":"output_text","text":"safe"}]}]}`, []string{`"store":false`, `"max_output_tokens":512`, `"input":"review"`, `"instructions":`}},
+		{"gemini", "/models/mock:generateContent", "X-Goog-Api-Key", `{"candidates":[{"content":{"parts":[{"thought":true,"text":"hidden"},{"text":"safe"}]}},{"content":{"parts":[{"text":"ignored"}]}}]}`, []string{`"maxOutputTokens":512`, `"systemInstruction":`, `"text":"review"`}},
+		{"azure", "/chat/completions", "Api-Key", `{"choices":[{"message":{"content":"safe"}}]}`, []string{`"max_tokens":512`, `"role":"system"`, `"content":"review"`}},
+		{"ollama", "/chat", "", `{"message":{"content":"safe","thinking":"hidden"}}`, []string{`"num_predict":512`, `"stream":false`, `"role":"system"`, `"content":"review"`}},
+	} {
+		t.Run(tc.protocol, func(t *testing.T) {
+			const secret = "synthetic-provider-credential"
+			key := secret
+			if tc.auth == "" {
+				key = ""
+			}
+			srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				data, _ := io.ReadAll(r.Body)
+				if !json.Valid(data) || r.Method != "POST" || r.URL.RequestURI() != "/api"+tc.path || strings.Contains(string(data), secret) {
+					t.Error("incorrect request")
+				}
+				for _, f := range tc.fields {
+					if !strings.Contains(string(data), f) {
+						t.Errorf("missing field %s", f)
+					}
+				}
+				for _, header := range []string{"Authorization", "X-Goog-Api-Key", "Api-Key", "X-Api-Key"} {
+					want := ""
+					if header == tc.auth {
+						want = key
+						if header == "Authorization" {
+							want = "Bearer " + key
+						}
+					}
+					if r.Header.Get(header) != want {
+						t.Errorf("incorrect %s", header)
+					}
+				}
+				fmt.Fprint(w, tc.reply)
+			}))
+			defer srv.Close()
+			c := NewClient(tc.protocol, srv.URL+"/api", key, "mock")
+			c.httpClient.Transport = srv.Client().Transport
+			if got, err := c.Investigate(context.Background(), "review"); got != "safe" || err != nil {
+				t.Fatalf("unexpected output %v", err)
+			}
+		})
+	}
+}
+
+func TestRejectErrorEnvelope(t *testing.T) {
+	if _, err := decodeText("ollama", []byte(`{"error":"failure","message":{"content":"not a valid reply"}}`)); err == nil {
+		t.Fatal("accepted provider error")
+	}
+}

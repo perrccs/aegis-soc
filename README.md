@@ -2,7 +2,7 @@
 
 AEGIS brings CrowdSec alerts and SSH sign-ins into one Linux dashboard. Review related events, inspect the evidence and open a restricted Vigil case when an incident needs follow-up.
 
-Scoring, scheduled checks and the review queue run locally in a single Go process. Optional AI assessments and chat work with [OpenAI-compatible providers, Anthropic Messages and local models](#choose-a-model-provider). You can run the dashboard without an AI account.
+Scoring, scheduled checks and the review queue run locally in a single Go process. Optional AI assessments and chat work with [hosted and local model APIs](#choose-a-model-provider). You can run the dashboard without an AI account.
 
 [Run the local demo](#run-locally) · [Connect CrowdSec](#connect-crowdsec) · [Connect Vigil](#send-an-alert-to-vigil) · [Choose a provider](#choose-a-model-provider)
 
@@ -62,7 +62,7 @@ Open a row and select **Ask AEGIS**. The Overview tab shows the local scoring ru
 
 ![Two follow-up questions about a simulated incident](./docs/alert-chat.png)
 
-[Open the chat screenshot](./docs/alert-chat.png) · This earlier example uses NVIDIA. Current versions keep saved reports out of the prompt.
+[Open the chat screenshot](./docs/alert-chat.png) · This example uses a simulated local model. Saved reports stay out of the prompt.
 
 **Six routine questions per UTC day.** Follow-ups on active high-risk alerts and automatic assessments have no AEGIS daily cap. Providers can still charge for every request. The console checks eligibility for the selected alert and displays the applicable limit before sending.
 
@@ -149,8 +149,7 @@ cat > "$lab/config.json" <<EOF
 }
 EOF
 unset AEGIS_VIGIL_URL AEGIS_VIGIL_TOKEN_FILE AEGIS_VIGIL_READER
-unset AEGIS_PROVIDER_DIR
-NIM_API_KEY_FILE='' NIM_API_KEY='' ./scripts/run.sh --config "$lab/config.json"
+AEGIS_PROVIDER_DIR=off ./scripts/run.sh --config "$lab/config.json"
 ```
 
 The lab credentials are in `$lab/events.json.access/`. Use the viewer or operator file for the corresponding browser login. These ports belong to the lab. Normal installations use `8088` and `9001`. If a lab port is occupied, change it in both the temporary configuration and the commands below.
@@ -339,26 +338,25 @@ Set `scan_ssh_journal` to `false` on hosts without a readable systemd journal. T
 
 ## Choose a model provider
 
-Use one provider per process. Choose the protocol supported by the service or gateway you trust.
+Pick one API format for both automatic reviews and dashboard chat. Any service that implements the selected format can work. The sample has no model, endpoint or key. You can run AEGIS with inference disabled indefinitely.
 
-| Provider or server | `protocol` | Example `base-url` | Authentication |
+| API format | `protocol` | Example `base-url` | Authentication |
 | --- | --- | --- | --- |
-| OpenAI Chat Completions | `openai` | `https://api.openai.com/v1` | Bearer token |
+| Chat Completions | `openai` | `https://api.openai.com/v1` | Bearer token |
 | OpenRouter | `openai` | `https://openrouter.ai/api/v1` | Bearer token |
-| Gemini compatibility API | `openai` | `https://generativelanguage.googleapis.com/v1beta/openai` | Bearer token |
+| Groq | `openai` | `https://api.groq.com/openai/v1` | Bearer token |
+| Responses | `responses` | `https://api.openai.com/v1` | Bearer token |
+| Azure OpenAI v1 Chat Completions | `azure` | `https://RESOURCE.openai.azure.com/openai/v1` | `api-key` |
 | Anthropic Messages | `anthropic` | `https://api.anthropic.com/v1` | `x-api-key` |
-| Local Ollama compatibility API | `local` | `http://127.0.0.1:11434/v1` | None |
+| Gemini generateContent | `gemini` | `https://generativelanguage.googleapis.com/v1beta` | `x-goog-api-key` |
+| Local Chat Completions | `local` | `http://127.0.0.1:1234/v1` | None |
+| Native Ollama | `ollama` | `http://127.0.0.1:11434/api` | None |
 
-These are configuration examples. Check the service documentation for current endpoint and model availability. AEGIS appends `/messages` for Anthropic and `/chat/completions` otherwise. Use a model that accepts system instructions, non-streaming text and `max_tokens`. Other API formats, including Responses-only models, need a compatible gateway you trust. AEGIS never automatically tries a second provider.
+Use a base URL without the operation suffix. AEGIS adds `/chat/completions`, `/responses`, `/messages`, `/models/{model}:generateContent` or `/chat` as appropriate. For Gemini use the bare model ID without `models/`. For Azure use the deployment name and your own resource hostname.
 
-### Existing NVIDIA NIM installations
+Check that your model accepts system instructions, non-streaming text and the protocol's output limit. Chat Completions uses `max_tokens`. Models with a different request format, signed authentication or a mandatory URL query need a trusted gateway that exposes a supported API. AEGIS never automatically falls back to another provider.
 
-Keep using the [private NIM key file](SECURITY.md#keep-nvidia-credentials-outside-the-checkout). This configuration pins requests to the official NVIDIA endpoint. Set `NIM_MODEL` if your account needs a different model.
-
-```bash
-unset AEGIS_PROVIDER_DIR
-NIM_API_KEY_FILE="$HOME/.config/aegis/nim-key" ./scripts/run.sh
-```
+[Credential safety](SECURITY.md#model-credentials) · [Migrating existing installations](docs/provider-migration.md)
 
 ### Create a remote profile
 
@@ -369,7 +367,6 @@ First run the [local lab](#run-locally). Before connecting a provider, review pe
   set -euo pipefail
   set +x
   umask 077
-  unset NIM_API_KEY NIM_API_KEY_FILE NIM_MODEL NIM_BASE_URL
   root="$HOME/.config/aegis/providers"
   mkdir -p "$root"
   dir="$root/openai"
@@ -386,11 +383,11 @@ First run the [local lab](#run-locally). Before connecting a provider, review pe
 )
 ```
 
-For Anthropic, change the directory name, protocol and base URL together. The directory must be absolute and owned by the service user. Use mode `0700` for the directory and `0600` for each file. Keep all four files outside the checkout. The key goes to the configured server. HTTPS verifies the connection to that hostname. You still need to trust the operator of that server.
+For other services, change the directory name, protocol and base URL together. The directory must be absolute and owned by the service user. Use mode `0700` for the directory and `0600` for each file. Keep all four files outside the checkout. The key goes to the configured server. HTTPS verifies the connection to that hostname. You still need to trust the operator of that server.
 
 ### Use a local model
 
-Start an OpenAI-compatible server on the same host and make sure the model is installed. For example, with Ollama listening on its default port, create a profile once with the following commands.
+Start a supported local server on this host and install the model. For example, with Ollama listening on its default port, create a profile once with the following commands.
 
 ```bash
 (
@@ -399,25 +396,24 @@ Start an OpenAI-compatible server on the same host and make sure the model is in
   dir="$HOME/.config/aegis/providers/ollama"
   mkdir -p "$(dirname "$dir")"
   mkdir "$dir"
-  printf '%s\n' local > "$dir/protocol"
-  printf '%s\n' http://127.0.0.1:11434/v1 > "$dir/base-url"
+  printf '%s\n' ollama > "$dir/protocol"
+  printf '%s\n' http://127.0.0.1:11434/api > "$dir/base-url"
   read -rp 'Installed model ID: ' model
   printf '%s\n' "$model" > "$dir/model"
 )
 ```
 
-A local profile requires a numeric loopback address and rejects a `key` file. Check whether your local server forwards requests elsewhere. AEGIS cannot enforce that server's privacy settings.
+Each keyless profile requires a numeric loopback address and rejects a `key` file. Check whether your local server forwards requests elsewhere. AEGIS cannot enforce that server's privacy settings.
 
 ### Restart or switch
 
 ```bash
-unset NIM_API_KEY NIM_API_KEY_FILE NIM_MODEL NIM_BASE_URL
 AEGIS_PROVIDER_DIR="$HOME/.config/aegis/providers/ollama" ./scripts/run.sh
 ```
 
 Replace `ollama` with the desired profile name. In a service manager, set the same variable to the full absolute directory path. Reload the dashboard after restart, open **Ask AEGIS** and check the displayed host and model. A stale tab cannot submit a conversation after restart. Stored reports remain available for review and are excluded from chat prompts. Switching providers keeps the queue's routine request count and previous reservations.
 
-To stop inference, unset `AEGIS_PROVIDER_DIR` and both NVIDIA key variables before restarting. Local scans continue. To pause requests while keeping credentials configured, select `offline` resource mode.
+To stop inference, restart with `AEGIS_PROVIDER_DIR=off`. Local scans continue. To pause requests while keeping credentials configured, select `offline` resource mode.
 
 ## When the model gets a request
 
@@ -427,7 +423,7 @@ Automatic assessments run as part of the scheduled check. Explicit chat requests
 
 | Goal | Configuration | Result |
 | --- | --- | --- |
-| Run locally | No `AEGIS_PROVIDER_DIR`, `NIM_API_KEY` or `NIM_API_KEY_FILE` set | Local scores, flags and scheduled checks |
+| Run locally | `AEGIS_PROVIDER_DIR=off` | Local scores, flags and scheduled checks |
 | Estimate demand | `ai_activation.shadow_mode` set to `true` | Simulated reservations and `would_activate` decisions |
 | Request assessments | Provider configured, activation enabled, shadow off and `normal` or `economy` resource mode | Eligible pending events can reach the configured endpoint |
 | Pause model traffic | `resource_mode` set to `offline` or `critical` | Keep local collection and scans running |
@@ -494,7 +490,7 @@ test -e configs/aegis.local.json || cp configs/aegis.json configs/aegis.local.js
 chmod 600 configs/aegis.local.json
 ```
 
-The runner prefers `configs/aegis.local.json` over [the sample](configs/aegis.json). An explicit `--config` wins. Each file loads over Go's built-in defaults. The runner does not merge both JSON files. Set `NIM_MODEL` to override the configured model. Store the credential separately. The JSON fields `nim_model` and `nim_base_url` apply only to NVIDIA. A selected provider directory supplies its own settings.
+The runner prefers `configs/aegis.local.json` over [the sample](configs/aegis.json). An explicit `--config` wins. Each file loads over Go's built-in defaults. The runner does not merge both JSON files. Model selection and credentials live in the separate provider profile.
 
 | Setting | Sample value | What to verify |
 | --- | --- | --- |
@@ -586,9 +582,9 @@ Counters appear on first use and reset when the process restarts. Compare change
 | `aegis_journal_incomplete_total` | Reads with unreadable entries or at the 5,000-entry limit |
 | `aegis_journal_errors_total` | Journal collection or storage errors |
 | `aegis_automatic_deferred_total` | Times the worker paused for request spacing. One event may cause multiple pauses. |
-| `aegis_nim_requests_total` | Automatic and manual attempts across providers (legacy metric name) |
+| `aegis_model_requests_total` | Automatic and manual attempts across providers |
 | `aegis_chat_requests_total` | Manual attempts included in the model total |
-| `aegis_nim_errors_total` | Failed assessment calls |
+| `aegis_model_errors_total` | Failed assessment calls |
 
 **A useful weekly question** — How many requests did we make, and how many reports changed a reviewer's decision? The first number comes from metrics. The second requires reading a sample of the cases. A high escalation count alone says very little about model spending.
 

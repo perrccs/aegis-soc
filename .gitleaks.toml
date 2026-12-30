@@ -5,9 +5,9 @@ useDefault = true
 
 [[rules]]
 id = "aegis-provider-token"
-description = "NVIDIA or Vigil service credential"
-regex = '''\b(?:nvapi-|vgl_api_)[A-Za-z0-9._=-]{24,}'''
-keywords = ["nvapi-", "vgl_api_"]
+description = "Model provider or Vigil credential"
+regex = '''\b(?:nvapi-|vgl_api_|gsk_|hf_|AIza)[A-Za-z0-9._=-]{24,}'''
+keywords = ["nvapi-", "vgl_api_", "gsk_", "hf_", "AIza"]
 
 [[rules]]
 id = "aegis-operator-credential"

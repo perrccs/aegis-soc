@@ -29,10 +29,7 @@ RestrictSUIDSGID=yes
 LockPersonality=yes
 MemoryDenyWriteExecute=yes
 LimitCORE=0
-# Optional, enable together for live inference.
-# LoadCredential=nim-key:/etc/aegis-soc/nim-key
-# Environment=NIM_API_KEY_FILE=%d/nim-key
-# Alternative provider profile. Omit the key line for a local server.
+# Optional model profile. Omit the key for local and ollama.
 # LoadCredential=protocol:/etc/aegis-soc/provider/protocol
 # LoadCredential=base-url:/etc/aegis-soc/provider/base-url
 # LoadCredential=model:/etc/aegis-soc/provider/model
