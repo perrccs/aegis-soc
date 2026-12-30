@@ -8,6 +8,12 @@ Keep security reports private. Use **Security → Report a vulnerability** if Gi
 
 Include the affected version, expected behavior, observed impact and a minimal example using synthetic alerts. Remove keys, email addresses, hostnames, real IPs and account names. Never attach a production queue, access directory or audit log. If a credential was exposed, revoke it immediately and review its usage before sharing a report.
 
+## Change review
+
+Push changes to a topic branch and open a pull request targeting `main` or `improve-ingestion`. Wait for the owner to review the diff and the security checks before merging. The [CODEOWNERS file](.github/CODEOWNERS) identifies the owner for every path, including workflows and the ownership file itself.
+
+Keep write access limited to the owner until GitHub can enforce pull requests. On a plan that supports private repository rulesets, require pull requests, code owner approval and dismissal of stale approvals for both branches. Block force pushes and deletion. A sole owner cannot approve their own pull request. If needed, allow only the repository administrator to bypass reviews through a pull request.
+
 ## Source and dependency checks
 
 Run `./scripts/check.sh` for formatting, vet, race tests and a build. Use `govulncheck ./...` to check known vulnerabilities. The weekly Dependabot configuration covers Go modules and GitHub Actions. Repository administrators manage security alerts, push protection and branch rules separately.
@@ -21,7 +27,7 @@ for name in pre-commit pre-push; do
 done
 ```
 
-The commit hook requires GitHub noreply addresses and scans the staged diff. The push hook scans outgoing history and rejects deletion or non-fast-forward updates to `main` and `improve-ingestion`. These local hooks only run in clones where installed and can be bypassed. GitHub branch rules provide server-side enforcement. Review the diff yourself for infrastructure details and secrets that pattern matching can miss. To scan reachable branch and tag history with redacted output, run the following.
+The commit hook requires GitHub noreply addresses and scans the staged diff. The push hook scans outgoing history on topic branches and rejects all direct pushes, including deletions, to `main` and `improve-ingestion`. These local hooks only run in clones where installed and can be bypassed. GitHub branch rules provide server-side enforcement. Review the diff yourself for infrastructure details and secrets that pattern matching can miss. To scan reachable branch and tag history with redacted output, run the following.
 
 ```bash
 gitleaks git --redact=100 --config .gitleaks.toml --log-opts='HEAD --branches --tags --remotes=origin' .
