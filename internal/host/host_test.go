@@ -179,3 +179,17 @@ func TestContainerReports(t *testing.T) {
 		t.Fatal(batch, err)
 	}
 }
+
+func TestJournalIgnoresCallerPath(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "journalctl"), []byte("#!/bin/sh\nexit 1\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir)
+	cmd := JournalCommand(t.Context(), "--version")
+	switch cmd.Path {
+	case "/usr/bin/journalctl", "/bin/journalctl", "/usr/local/bin/journalctl":
+	default:
+		t.Fatal("unexpected journal path", cmd.Path)
+	}
+}

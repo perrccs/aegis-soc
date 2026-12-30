@@ -129,6 +129,8 @@ since v0.8.0 a partial set stops startup. if **everything** disappears, the firs
 
 a complete older backup can still pass verification. check the timestamps against another source. an old snapshot can also roll back request counts and reservations
 
+if a queue save fails after rename, the new file can already be visible. AEGIS marks readiness unhealthy and refuses more writes. check the filesystem and reconcile recent reservations before restarting. don't resend a Vigil case until you check whether it already exists
+
 one upgrade edge case. some older installs never wrote a queue if they never got an alert. only if you can independently confirm that installation was empty, stop it and have the service account create a new owner-only file containing `[]` at the missing queue path. never overwrite an existing snapshot. missing data alone is no proof the queue was empty
 
 ## host monitoring
@@ -212,6 +214,8 @@ for a sender that supports signing, these details have to match exactly
 | `X-Aegis-Signature` | lowercase hex HMAC-SHA256 of that input |
 
 even changing whitespace in JSON after signing changes the bytes. keep clocks synchronized. the receiver allows five minutes of skew and rejects repeated signatures while they’re cached. restarting clears the in-memory replay cache
+
+at 10,000 live signatures a fresh valid signed request gets `503` until a slot expires. repeats and bad signatures still get `401`. expiry is checked on incoming valid signatures. let the cache drain and check sender volume before retrying. restarting just to clear it drops replay protection for previously accepted requests
 
 ## runtime storage checks
 

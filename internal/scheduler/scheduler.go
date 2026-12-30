@@ -106,7 +106,7 @@ func (s *Scheduler) evaluate(e *queue.Event, history []queue.Event) {
 			correlated = true
 		}
 		// A new critical signal can break through an earlier noncritical cooldown.
-		if !s.ManualOnly(*prev) && age < a.CooldownDuration && (prev.Decision == "would_activate" || prev.Decision == "flagged") && (e.Severity != "critical" || prev.Severity == "critical") {
+		if !s.ManualOnly(*prev) && age < a.CooldownDuration && (prev.Decision == "would_activate" || prev.Decision == "flagged") && !e.BreaksCooldown(*prev) {
 			duplicate = true
 		}
 	}

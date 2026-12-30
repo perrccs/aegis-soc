@@ -38,20 +38,28 @@ type Event struct {
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
+// BreaksCooldown allows a severity upgrade through both flagging and
+// reservation. It never waives the global request interval.
+func (e Event) BreaksCooldown(previous Event) bool {
+	return e.Severity == "critical" && previous.Severity != "critical"
+}
+
 // Queue is the persistent event store backed by a JSON file.
 type Queue struct {
-	path        string
-	mu          sync.Mutex
-	events      []Event
-	nextID      uint
-	snapshot    os.FileInfo
-	writeFailed bool
+	path          string
+	mu            sync.Mutex
+	events        []Event
+	nextID        uint
+	snapshot      os.FileInfo
+	writeFailed   bool
+	syncDir       func(*os.File) error
+	durabilityErr error
 }
 
 // Open loads an existing snapshot or initializes an empty queue for a new path.
 // Never follow an indirect path to another file or block on a named pipe.
 func Open(path string) (*Queue, error) {
-	q := &Queue{path: path}
+	q := &Queue{path: path, syncDir: (*os.File).Sync}
 	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if os.IsNotExist(err) {
 		return q, nil
@@ -108,8 +116,20 @@ func (q *Queue) Healthy() bool {
 	return !q.writeFailed && q.unchanged()
 }
 
-func (q *Queue) save() (err error) {
-	defer func() { q.writeFailed = err != nil }()
+// Before rename we can undo the change. After rename a failed directory
+// sync leaves durability uncertain. Keep the visible state and stop writes
+// until an operator checks the filesystem and reopens the queue.
+func (q *Queue) save(undo func()) (err error) {
+	installed := false
+	defer func() {
+		q.writeFailed = err != nil
+		if err != nil && !installed && undo != nil {
+			undo()
+		}
+	}()
+	if q.durabilityErr != nil {
+		return q.durabilityErr
+	}
 	if !q.unchanged() {
 		return fmt.Errorf("queue snapshot changed externally, stop and inspect the queue")
 	}
@@ -118,6 +138,11 @@ func (q *Queue) save() (err error) {
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return err
 	}
+	parent, err := os.Open(dir)
+	if err != nil {
+		return err
+	}
+	defer parent.Close()
 	// Replace the previous snapshot only after the new one is complete.
 	f, err := os.CreateTemp(dir, ".events-*")
 	if err != nil {
@@ -145,7 +170,12 @@ func (q *Queue) save() (err error) {
 	if err := os.Rename(f.Name(), q.path); err != nil {
 		return err
 	}
+	installed = true
 	q.snapshot = info
+	if err := q.syncDir(parent); err != nil {
+		q.durabilityErr = fmt.Errorf("queue replaced but directory sync failed, inspect storage before restarting: %w", err)
+		return q.durabilityErr
+	}
 	return nil
 }
 
@@ -155,10 +185,10 @@ func (q *Queue) Initialize() error {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	if q.snapshot != nil {
-		return nil
+		return q.durabilityErr
 	}
 	q.events = []Event{}
-	return q.save()
+	return q.save(nil)
 }
 
 // Enqueue returns the persisted event including its assigned ID.
@@ -178,13 +208,15 @@ func (q *Queue) EnqueueWith(e Event, evaluate func(*Event, []Event)) (Event, err
 		evaluate(&e, q.events)
 	}
 	q.events = append(q.events, e)
-	if err := q.save(); err != nil {
+	q.nextID++
+	if err := q.save(func() {
+		q.nextID--
 		i := len(q.events) - 1
 		q.events[i] = Event{}
 		q.events = q.events[:i]
+	}); err != nil {
 		return Event{}, err
 	}
-	q.nextID++
 	return e, nil
 }
 
@@ -222,8 +254,7 @@ func (q *Queue) UpdateStatus(id uint, status string) error {
 			old := q.events[i]
 			q.events[i].Status = status
 			q.events[i].UpdatedAt = time.Now()
-			if err := q.save(); err != nil {
-				q.events[i] = old
+			if err := q.save(func() { q.events[i] = old }); err != nil {
 				return err
 			}
 			return nil

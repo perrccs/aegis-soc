@@ -552,7 +552,9 @@ take two different scenarios from the same IP inside the correlation window. if 
 
 yeah. the default threshold is 80. a critical alert can get a fresh local flag even if a high alert just got one
 
-did AEGIS already reserve a model call for that IP? then the live cooldown still applies. getting a new flag and spending more tokens are two separate decisions
+say a high alert got a model call at 09:00. two seconds later the same IP goes critical. does it really have to wait an hour?
+
+nope. that first critical escalation can get its own assessment. the worker still waits for the global request interval (10 seconds by default) and checks eligibility again. another critical alert from that IP stays on cooldown. a failed attempt still counts
 
 ### it showed up in the scan so why didnt the model run
 

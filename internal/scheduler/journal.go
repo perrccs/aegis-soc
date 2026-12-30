@@ -7,11 +7,11 @@ import (
 	"fmt"
 	"io"
 	"net/netip"
-	"os/exec"
 	"regexp"
 	"strconv"
 	"time"
 
+	"aegis-soc/internal/host"
 	"aegis-soc/internal/policy"
 	"aegis-soc/internal/queue"
 	"aegis-soc/pkg/metrics"
@@ -46,8 +46,8 @@ func (s *Scheduler) readJournal(ctx context.Context, now time.Time) (journalBatc
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	since := now.Add(-max(2*s.cfg.ScanDuration, 30*time.Minute))
-	cmd := exec.CommandContext(ctx, "/usr/bin/journalctl", "--quiet", "--no-pager", "--output=json", "--output-fields=MESSAGE", "--lines="+strconv.Itoa(journalLimit), "--since=@"+strconv.FormatInt(since.Unix(), 10), "_COMM=sshd", "_COMM=sshd-session", "_COMM=sshd-auth")
-	cmd.Env = []string{"LANG=C", "PATH=/usr/bin:/bin"}
+	cmd := host.JournalCommand(ctx, "--quiet", "--no-pager", "--output=json", "--output-fields=MESSAGE", "--lines="+strconv.Itoa(journalLimit), "--since=@"+strconv.FormatInt(since.Unix(), 10), "_COMM=sshd", "_COMM=sshd-session", "_COMM=sshd-auth")
+
 	pipe, err := cmd.StdoutPipe()
 	if err != nil {
 		return journalBatch{}, err

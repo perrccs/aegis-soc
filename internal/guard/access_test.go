@@ -62,6 +62,19 @@ func TestAccessAndAudit(t *testing.T) {
 	if post(a.webhook, "", "", "") != 401 || post("", "1", sign("1"), "{}") != 401 || post("", ts, sign(ts), "[]") != 401 || post("", ts, sign(ts), "{}") != 204 || post("", ts, sign(ts), "{}") != 401 {
 		t.Fatal("signature validation")
 	}
+	// Keep live signatures even when full. Only fresh authenticated
+	// requests should see a transient overload response.
+	for i := 1; i < maxSignatures; i++ {
+		a.seen[strconv.Itoa(i)] = time.Now().Add(time.Minute)
+	}
+	nextTS := strconv.FormatInt(time.Now().Unix()+1, 10)
+	if post("", ts, sign(ts), "{}") != 401 || post("", nextTS, "invalid", "{}") != 401 || post("", nextTS, sign(nextTS), "{}") != 503 {
+		t.Fatal("signature capacity handling")
+	}
+	a.seen["1"] = time.Now().Add(-time.Second)
+	if post("", nextTS, sign(nextTS), "{}") != 204 || post("", ts, sign(ts), "{}") != 401 {
+		t.Fatal("expiry did not recover safely")
+	}
 	a.Close()
 	log, err := os.ReadFile(path + ".audit")
 	if err != nil || a.ContainsSecret(string(log)) {

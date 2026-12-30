@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Allow a critical escalation through an earlier noncritical assessment cooldown on the same IP. Preserve repeat suppression and global pacing.
+- Sync the queue directory after atomic replacement and stop writes if durability is uncertain.
+- Return HTTP 503 for new valid signed deliveries when the replay cache is full. Check trusted journalctl locations for both journal readers.
+
 - Add local host findings, file integrity baselines, TCP pressure counters, selected journal alerts and agent coverage summaries. All three default on for existing configurations too. Explicit false values are respected.
 - Add a Docker helper for pinned Falco and Suricata images, rule validation, offline transfer and journal integration. ClamAV stays separate.
 
