@@ -4,13 +4,13 @@ say i’m checking my server and i see five failed SSH logins
 
 ok
 
-**wait why did the sixth one work?**
+**wait why the hell did the sixth one work?**
 
 that's the part i wanna look into. was it me? did someone else get in? what do i check first?
 
 AEGIS puts CrowdSec alerts and SSH logins in one dashboard. it runs on Linux and keeps the queue, scoring and scheduled checks in one Go process
 
-also why would i waste tokens asking a model about every failed login
+also why would i waste tokens asking a model about every damn failed login
 
 by default it checks locally every 15 minutes. if something scores high enough and passes [the other checks](#when-the-model-gets-a-request), it can ask a model for a second opinion. you can also open an alert and ask your own questions
 
