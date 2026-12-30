@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Local fallback for clones without GitHub branch rules.
+set -euo pipefail
+scanner="$(git rev-parse --git-path aegis-tools/gitleaks)"
+if [[ ! -x "$scanner" ]]; then
+    scanner=gitleaks
+fi
+while read -r local_ref tip remote_ref base; do
+    case "$remote_ref" in
+        refs/heads/main|refs/heads/improve-ingestion)
+            if [[ "$tip" =~ ^0+$ ]]; then
+                echo "Refusing deletion of $remote_ref." >&2
+                exit 1
+            fi
+            if [[ ! "$base" =~ ^0+$ ]] && ! git merge-base --is-ancestor "$base" "$tip"; then
+                echo "Refusing to overwrite $remote_ref. Fetch and reconcile remote changes." >&2
+                exit 1
+            fi
+            ;;
+    esac
+    if [[ "$tip" =~ ^0+$ ]]; then
+        continue
+    fi
+    range="$tip"
+    if [[ ! "$base" =~ ^0+$ ]] && git cat-file -e "$base^{commit}" 2>/dev/null; then
+        range="$base..$tip"
+    fi
+    "$scanner" git --redact=100 --no-banner --config .gitleaks.toml --log-opts="$range" . </dev/null
+done

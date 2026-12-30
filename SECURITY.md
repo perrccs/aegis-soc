@@ -12,14 +12,16 @@ Include the affected version, expected behavior, observed impact and a minimal e
 
 Run `./scripts/check.sh` for formatting, vet, race tests and a build. Use `govulncheck ./...` to check known vulnerabilities. The weekly Dependabot configuration covers Go modules and GitHub Actions. Repository administrators manage security alerts, push protection and branch rules separately.
 
-To scan staged changes in a new clone, install Gitleaks 8.30.1 on your PATH and configure your GitHub noreply address and preferred public author name. From the repository root, run the following if you use the default hooks directory and have no existing pre-commit hook. If you have one, call `scripts/pre-commit` from it instead.
+To scan staged changes and outgoing commits in a new clone, install Gitleaks 8.30.1 on your PATH and configure your GitHub noreply address and preferred public author name. From the repository root, run the following if you use the default hooks directory and have no existing hooks. If a hook is already installed, review it and integrate the corresponding script manually. The pre-push hook reads Git’s ref updates from standard input.
 
 ```bash
-hook=$(git rev-parse --git-path hooks/pre-commit)
-test ! -e "$hook" && install -m 755 scripts/pre-commit "$hook"
+for name in pre-commit pre-push; do
+  hook=$(git rev-parse --git-path "hooks/$name")
+  test ! -e "$hook" && install -m 755 "scripts/$name" "$hook"
+done
 ```
 
-The hook checks author and committer email addresses and scans the staged diff. It only runs in clones where installed. Review the diff yourself for infrastructure details and secrets that pattern matching can miss. To scan reachable branch and tag history with redacted output, run the following.
+The commit hook requires GitHub noreply addresses and scans the staged diff. The push hook scans outgoing history and rejects deletion or non-fast-forward updates to `main` and `improve-ingestion`. These local hooks only run in clones where installed and can be bypassed. GitHub branch rules provide server-side enforcement. Review the diff yourself for infrastructure details and secrets that pattern matching can miss. To scan reachable branch and tag history with redacted output, run the following.
 
 ```bash
 gitleaks git --redact=100 --config .gitleaks.toml --log-opts='HEAD --branches --tags --remotes=origin' .
