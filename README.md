@@ -108,7 +108,25 @@ the Go binary includes the whole UI. no separate dashboard service, JS build ste
 
 ## can i just ask it what happened
 
-yeah. open the alert and hit **Ask AEGIS**
+yeah. sign in as an operator and hit **Ask AEGIS** beside refresh. you don't even need an alert yet
+
+> check whats happening
+
+that runs a local check. zero tokens. you get the last hour of pending level 1 alerts, which one scored highest, when the SSH reader last ran and whether systemd sees CrowdSec and ClamAV running. service results can be up to 15 seconds old
+
+**unknown** means AEGIS couldn't verify it. and if CrowdSec says active, cool. still check your bouncer before assuming anything got blocked
+
+![Main chat with a local check and a separate side question](docs/operator-chat.png)
+
+- **side question** keeps a separate draft and transcript. switch back to main and your half-written question is still there
+- **security updates** reads the last maintenance snapshot. AEGIS checks the existing Ubuntu update notice, reboot marker and ClamAV daily file timestamp at startup and every six hours. other distros may show unknown. it doesn't install patches or scan files
+- **threat news** shows up to three dated Microsoft Threat Intelligence headlines. set `"threat_feed": true` in your config and restart to opt in. someone writing about malware doesn't mean it's on your server
+
+want a second opinion? tick **Ask model to explain this snapshot** for that question. it sends your question and a fresh summary. previous messages stay out of it. this always uses the routine allowance when sent, even if there's a critical alert. with an empty queue there's nowhere to save the reservation yet so you still get the local results
+
+**what if i'm looking at one specific alert?**
+
+open the alert and hit **Ask AEGIS** there. you can jump back to that conversation from main chat. “check what's happening” still runs the local host check
 
 i'd start with “what made this score 80?” then “what do i still need to check myself?”
 
@@ -132,7 +150,7 @@ automatic assessments and follow-ups on [active high-risk alerts](#routine-and-h
 
 **uncapped can still get expensive.** set a spending limit with your provider if they offer one
 
-chat sends your question, parts of up to two previous exchanges and a summary of the alert. AEGIS leaves out the raw payload and source IP
+alert chat sends your question, parts of up to two previous model exchanges and a summary of the alert. AEGIS leaves out the raw payload and source IP
 
 if you paste your IP or a key into the question yourself, that's a different story. **DON’T PASTE SECRETS INTO CHAT**
 
@@ -736,6 +754,8 @@ that pause lives in memory. reservations live in the queue and survive a restart
 ## what leaves the machine
 
 with Vigil settings and model credentials unset and no profile selected, AEGIS processes alerts locally. CrowdSec handles its own upstream connections
+
+the optional threat feed makes an HTTPS request to Microsoft at startup and every six hours in normal or economy mode. Microsoft sees the connection IP. the feed respects `HTTPS_PROXY` and `NO_PROXY`. no alerts or chat go with it. it’s off by default
 
 turning off inference **doesn't disable Vigil**. an operator can still send a [restricted case](#send-an-alert-to-vigil) if it's configured
 

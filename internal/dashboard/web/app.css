@@ -988,3 +988,52 @@ progress {
     margin-left: 0;
   }
 }
+dialog.workspace {
+  width: min(960px, 100%);
+}
+.sessions {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+  gap: 20px;
+}
+.sessionList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-right: 16px;
+  border-right: 1px solid var(--line);
+}
+.sessionList button {
+  justify-content: flex-start;
+  white-space: nowrap;
+}
+.sessionList button[aria-pressed="true"] {
+  background: var(--active);
+  color: white;
+}
+.checkActions, .explain {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0;
+  font-size: 13px;
+}
+.workspace #messages {
+  min-height: 18dvh;
+}
+@media (max-width: 720px) {
+  .sessions {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .sessionList {
+    flex-direction: row;
+    overflow-x: auto;
+    border: none;
+  }
+  .workspace #messages {
+    min-height: 0;
+    max-height: 35dvh;
+  }
+}

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add operator chat for local monitoring, separate side questions, optional model explanations and opt-in Microsoft threat headlines.
+
 - Start without a default provider and use one private profile for scheduled reviews and chat. Set `AEGIS_PROVIDER_DIR=off` to disable inference.
 - Support Responses, Azure v1 Chat Completions, Gemini generateContent and native Ollama alongside existing protocols.
 - Add provider-neutral counters. See [migration notes](docs/provider-migration.md) for existing credentials and dashboards.

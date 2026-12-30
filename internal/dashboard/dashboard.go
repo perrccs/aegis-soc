@@ -85,6 +85,7 @@ func Mount(mux *http.ServeMux, addr net.Addr, q *queue.Queue, sched *scheduler.S
 		w.Header().Set("Content-Type", "application/json")
 		p := sched.Activity()
 		p.ChatSession = chatSession
+		p.CanCheck = r.Header.Get("X-Aegis-Role") == "operator"
 		if r.Header.Get("X-Aegis-Role") == "viewer" {
 			p.Disabled = "Viewer access. Operator sign-in required for chat."
 		}
@@ -98,13 +99,24 @@ func Mount(mux *http.ServeMux, addr net.Addr, q *queue.Queue, sched *scheduler.S
 		}
 		json.NewEncoder(w).Encode(p)
 	})
-	ui.HandleFunc("POST /api/events/{id}/chat", func(w http.ResponseWriter, r *http.Request) {
+	chat := func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Origin") != "http://"+r.Host || r.Header.Get("Content-Type") != "application/json" || r.Header.Get("X-Aegis-Chat") != "1" {
 			http.Error(w, "Same-origin JSON required.", 403)
 			return
 		}
-		id, err := strconv.ParseUint(r.PathValue("id"), 10, strconv.IntSize)
+		host := r.PathValue("id") == ""
+		var id uint64
+		var err error
+		if host {
+			if r.Header.Get("X-Aegis-Role") != "operator" {
+				http.Error(w, "Operator required.", 403)
+				return
+			}
+		} else {
+			id, err = strconv.ParseUint(r.PathValue("id"), 10, strconv.IntSize)
+		}
 		var body struct {
+			Explain  bool             `json:"explain"`
 			Question string           `json:"question"`
 			History  []scheduler.Turn `json:"history"`
 		}
@@ -117,14 +129,21 @@ func Mount(mux *http.ServeMux, addr net.Addr, q *queue.Queue, sched *scheduler.S
 			http.Error(w, "Service restarted. Reload before chatting.", http.StatusConflict)
 			return
 		}
-		answer, err := sched.Chat(r.Context(), uint(id), body.Question, body.History)
+		var answer string
+		if host {
+			answer, err = sched.Assist(r.Context(), body.Question, body.Explain)
+		} else {
+			answer, err = sched.Chat(r.Context(), uint(id), body.Question, body.History)
+		}
 		if err != nil {
 			http.Error(w, err.Error(), 400)
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(map[string]string{"answer": answer})
-	})
+	}
+	ui.HandleFunc("POST /api/events/{id}/chat", chat)
+	ui.HandleFunc("POST /api/assistant", chat)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		host, port, err := net.SplitHostPort(r.Host)
 		ip, _ := netip.ParseAddr(host)

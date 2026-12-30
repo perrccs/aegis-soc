@@ -16,7 +16,11 @@ CrowdSec and Vigil run separately. This repository contains the AEGIS side of th
 
 The alert explorer draws on [CrowdSec Console](https://docs.crowdsec.net/) for grouping and filtering, and [Vigil](https://github.com/Vigil-SOC/vigil) for incident review. The screenshots show the AEGIS dashboard with synthetic data. The adapters use public API formats and communicate with separately configured services.
 
+The optional headline reader uses the [Microsoft Threat Intelligence feed](https://www.microsoft.com/en-us/security/blog/topic/threat-intelligence/feed/). Headlines remain attributed to Microsoft.
+
 ## Design references
+
+- [BaaRai/ARTEX](https://github.com/BaaRai/ARTEX) inspired the conversation switcher and side question layout. AEGIS implements its own read-only checks and chat interface.
 
 - [krugis/nazar](https://github.com/krugis/nazar) informed the review of priority and rate limits during alert bursts.
 - [Eduzin1504/ai-waf-soc](https://github.com/Eduzin1504/ai-waf-soc) provided examples of selective model triage and credential filtering.

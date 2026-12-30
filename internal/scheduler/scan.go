@@ -52,6 +52,12 @@ func findings(events []queue.Event) map[string]uint {
 // RunScans collects local evidence before gated model requests. Repeat findings are quiet until
 // another event arrives for that source or the service restarts.
 func (s *Scheduler) RunScans(ctx context.Context) {
+	monitorDone := make(chan struct{})
+	go func() {
+		defer close(monitorDone)
+		s.monitor.run(ctx, s.cfg.ThreatFeed && (s.cfg.ResourceMode == "normal" || s.cfg.ResourceMode == "economy"))
+	}()
+	defer func() { <-monitorDone }()
 	wake := make(chan struct{}, 1)
 	done := make(chan struct{})
 	go func() { defer close(done); s.runAssessments(ctx, wake) }()

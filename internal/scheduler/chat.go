@@ -12,6 +12,7 @@ import (
 )
 
 type Progress struct {
+	CanCheck       bool      `json:"can_check"`
 	ChatSession    string    `json:"chat_session"`
 	Health         Health    `json:"health"`
 	ManualOnly     bool      `json:"manual_only"`
@@ -76,6 +77,9 @@ type Turn struct {
 }
 
 func (s *Scheduler) Chat(ctx context.Context, id uint, question string, history []Turn) (string, error) {
+	return s.chat(ctx, id, question, history, "")
+}
+func (s *Scheduler) chat(ctx context.Context, id uint, question string, history []Turn, facts string) (string, error) {
 	question = strings.TrimSpace(question)
 	if question == "" || len(question) > 1000 || len(history) > 2 {
 		return "", errors.New("Use a question of up to 1,000 bytes and at most two prior exchanges.")
@@ -115,6 +119,11 @@ func (s *Scheduler) Chat(ctx context.Context, id uint, question string, history 
 		}
 	}
 	prompt := fmt.Sprintf("Assist a defensive security analyst. Explain evidence, uncertainty and safe checks in plain text. No commands, private reasoning or actions. Use only these alert facts: %s, severity %s, risk %d, decision %s, review status %s. ", kind, e.Severity, e.Risk, e.Decision, e.Status)
+	action := "operator.chat.requested"
+	if facts != "" {
+		action = "operator.host.explain"
+		prompt = "Explain this defensive monitoring snapshot and its limitations. No commands or actions. Use only these facts: " + facts
+	}
 	for _, turn := range history {
 		prompt += "\nOperator: " + excerpt(turn.Question) + "\nAssistant: " + excerpt(turn.Answer)
 	}
@@ -123,10 +132,10 @@ func (s *Scheduler) Chat(ctx context.Context, id uint, question string, history 
 		return "", ctx.Err()
 	}
 	now := time.Now()
-	if err := s.record("operator.chat.requested", id); err != nil {
+	if err := s.record(action, id); err != nil {
 		return "", errors.New("Audit unavailable. No request sent.")
 	}
-	if !s.HighRisk(e, now) {
+	if facts != "" || !s.HighRisk(e, now) {
 		ok, err := s.q.ReserveChat(id, now, p.Limit)
 		if err != nil {
 			return "", errors.New("Could not save request count. No request sent.")

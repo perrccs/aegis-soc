@@ -18,6 +18,7 @@ import (
 type Scheduler struct {
 	access     *guard.Access
 	modelMu    sync.Mutex
+	monitor    hostMonitor
 	progressMu sync.RWMutex
 	progress   Progress
 	client     *provider.Client

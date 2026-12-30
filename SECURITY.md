@@ -131,6 +131,16 @@ a complete older backup can still pass verification. check the timestamps agains
 
 one upgrade edge case. some older installs never wrote a queue if they never got an alert. only if you can independently confirm that installation was empty, stop it and have the service account create a new owner-only file containing `[]` at the missing queue path. never overwrite an existing snapshot. missing data alone is no proof the queue was empty
 
+## what can chat actually run
+
+only the operator can post to `/api/assistant`. same origin, JSON and the same session headers as alert chat. each check writes a fixed audit label. keep the console on loopback
+
+there's no interactive shell. AEGIS runs `/usr/bin/systemctl is-active --quiet` for two fixed units, `crowdsec.service` and `clamav-daemon.service`. one second each, minimal environment, exit status only. messages and model replies never supply command arguments. don't give the service sudo
+
+host explanations are opt-in per question. the provider gets your question, aggregate alert counts, monitoring warnings, service status and maintenance timestamps and counts. the latest queue entry stores the routine reservation. raw logs, alert IDs, headlines and earlier chats stay out of this prompt. keep secrets out of your question too
+
+`threat_feed` defaults to false. when enabled in normal or economy mode the service reads [Microsoft Threat Intelligence](https://www.microsoft.com/en-us/security/blog/topic/threat-intelligence/feed/) over HTTPS every six hours and at startup. the feed client respects HTTPS_PROXY and NO_PROXY. use a trusted proxy if you configure one. no redirects or article downloads. the reader limits responses to 2 MiB and the dashboard escapes headlines. treat them as external text. a stale signature file or missing update notice needs follow-up
+
 ## model credentials
 
 **what am i actually trusting when i pick a model?**
