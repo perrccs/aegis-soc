@@ -92,20 +92,6 @@ func (s *Scheduler) chat(ctx context.Context, id uint, question string, history 
 	if s.sensitive(question) {
 		return "", errors.New("Remove credentials before sending.")
 	}
-	if !s.modelMu.TryLock() {
-		return "", errors.New("Another model request is active. Try again shortly.")
-	}
-	defer s.modelMu.Unlock()
-	p := s.Activity()
-	if !s.q.Healthy() {
-		return "", errors.New("Queue unavailable. No request sent.")
-	}
-	if p.Disabled != "" {
-		return "", errors.New(p.Disabled)
-	}
-	if !s.client.Ready() {
-		return "", errors.New("Model requests are paused after repeated errors.")
-	}
 	e, err := s.q.Lookup(id)
 	if err != nil {
 		return "", errors.New("Alert not found.")
@@ -128,6 +114,34 @@ func (s *Scheduler) chat(ctx context.Context, id uint, question string, history 
 		prompt += "\nOperator: " + excerpt(turn.Question) + "\nAssistant: " + excerpt(turn.Answer)
 	}
 	prompt += "\nOperator: " + question
+	return s.modelTurn(ctx, id, prompt, action, facts == "")
+}
+
+// Each agent round competes for the model independently. Release the lock
+// between calls so background assessments can run while tools collect data.
+func (s *Scheduler) modelTurn(ctx context.Context, id uint, prompt, action string, alert bool) (string, error) {
+	if !s.modelMu.TryLock() {
+		return "", errors.New("Another model request is active. Try again shortly.")
+	}
+	defer s.modelMu.Unlock()
+	p := s.Activity()
+	if !s.q.Healthy() {
+		return "", errors.New("Queue unavailable. No request sent.")
+	}
+	if p.Disabled != "" {
+		return "", errors.New(p.Disabled)
+	}
+	if !s.client.Ready() {
+		return "", errors.New("Model requests are paused after repeated errors.")
+	}
+	exempt := false
+	if alert {
+		e, err := s.q.Lookup(id)
+		if err != nil {
+			return "", errors.New("Alert not found.")
+		}
+		exempt = s.HighRisk(e, time.Now())
+	}
 	if ctx.Err() != nil {
 		return "", ctx.Err()
 	}
@@ -135,7 +149,7 @@ func (s *Scheduler) chat(ctx context.Context, id uint, question string, history 
 	if err := s.record(action, id); err != nil {
 		return "", errors.New("Audit unavailable. No request sent.")
 	}
-	if facts != "" || !s.HighRisk(e, now) {
+	if !exempt {
 		ok, err := s.q.ReserveChat(id, now, p.Limit)
 		if err != nil {
 			return "", errors.New("Could not save request count. No request sent.")

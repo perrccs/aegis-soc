@@ -129,6 +129,24 @@ see how it picked #251? that was the highest scoring pending alert in the last h
 
 want a second opinion? tick **Ask model to explain this snapshot** for that question. it sends your question and a fresh summary. previous messages stay out of it. this always uses the routine allowance when sent, even if there's a critical alert. with an empty queue there's nowhere to save the reservation yet so you still get the local results
 
+### can it decide what to check?
+
+yeah. type a question in **main chat** or **side question** and click **Investigate with agent**. pressing Enter still uses **Send**, so you can check things locally without spending tokens
+
+> check what's happening and compare it to the previous hour
+
+in this example the model asked for recent alerts and monitoring status. after reading those results it asked for the previous hour too. look at the local observations above the reply. the SSH reader was off. even a perfect count of the queue can’t tell you what happened in a journal AEGIS never read
+
+![Agent review with three local observations and a separate model answer](./docs/agent-review.png)
+
+[Open the agent screenshot](./docs/agent-review.png) · simulated provider and synthetic alerts
+
+the model chooses from five read-only checks. it can look at pending alerts, compare two hours of pending counts, check monitoring and SSH collection, read service status or check cached maintenance notices. the counts exclude reviewed alerts. it can’t type commands into a shell, create VMs, probe for vulnerabilities, scan files or change firewall rules
+
+you can ask a follow-up. the provider gets this question, the selected results and excerpts from up to two earlier successful agent exchanges in the same thread. **side question** keeps its own context. reload to clear both
+
+a completed review takes **two or three routine requests**. you need a saved alert, a configured model that follows JSON instructions and at least two routine requests left. if the model asks for an unknown check or repeats one, AEGIS stops. you can also hit **Stop review**. requests already reserved still count
+
 **what if i'm looking at one specific alert?**
 
 open the alert and hit **Ask AEGIS** there. you can jump back to that conversation from main chat. “check what's happening” still runs the local host check
@@ -149,7 +167,7 @@ watching that update costs zero tokens
 
 **wait six requests a day for everyone?**
 
-by default you get six routine questions per UTC day. shared across the queue. if you use five and someone else uses one, welp
+by default you get six routine model requests per UTC day. shared across the queue. if you use five and someone else uses one, welp
 
 automatic assessments and follow-ups on [active high-risk alerts](#routine-and-high-risk-requests) have no daily cap in AEGIS. the console tells you which limit applies before you send
 
@@ -735,6 +753,7 @@ you still see the evidence and you can still ask about it. it can also help anot
 | Request | AEGIS daily limit |
 | --- | --- |
 | Routine chat across the entire queue | Six attempts, reset at midnight UTC |
+| Investigate with agent | Two or three routine attempts per completed review, even during a high-risk incident |
 | Chat about a qualifying high-risk event | Uncapped while eligible |
 | Automatic high-risk assessments | Uncapped across incidents, one attempt per event with a per-IP cooldown |
 

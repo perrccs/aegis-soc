@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Let operators run a bounded review with model-selected read-only checks, live observations, follow-up questions and cancellation. Each model call counts toward the routine allowance.
+
 - Add operator chat for local monitoring, separate side questions, optional model explanations and opt-in Microsoft threat headlines.
 
 - Start without a default provider and use one private profile for scheduled reviews and chat. Set `AEGIS_PROVIDER_DIR=off` to disable inference.

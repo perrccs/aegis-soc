@@ -116,6 +116,7 @@ func Mount(mux *http.ServeMux, addr net.Addr, q *queue.Queue, sched *scheduler.S
 			id, err = strconv.ParseUint(r.PathValue("id"), 10, strconv.IntSize)
 		}
 		var body struct {
+			Agent    bool             `json:"agent"`
 			Explain  bool             `json:"explain"`
 			Question string           `json:"question"`
 			History  []scheduler.Turn `json:"history"`
@@ -127,6 +128,24 @@ func Mount(mux *http.ServeMux, addr net.Addr, q *queue.Queue, sched *scheduler.S
 		}
 		if r.Header.Get("X-Aegis-Session") != chatSession {
 			http.Error(w, "Service restarted. Reload before chatting.", http.StatusConflict)
+			return
+		}
+		if body.Agent {
+			if !host || body.Explain {
+				http.Error(w, "Choose agent mode in main chat or a side question.", 400)
+				return
+			}
+			w.Header().Set("Content-Type", "application/x-ndjson")
+			encoder := json.NewEncoder(w)
+			emit := func(step scheduler.AgentStep) error {
+				if err := encoder.Encode(step); err != nil {
+					return err
+				}
+				return http.NewResponseController(w).Flush()
+			}
+			if err := sched.RunAgent(r.Context(), body.Question, body.History, emit); err != nil {
+				_ = emit(scheduler.AgentStep{Stage: "error", Text: err.Error()})
+			}
 			return
 		}
 		var answer string
