@@ -1,24 +1,236 @@
-# AEGIS security and migration
+# AEGIS security
 
-These settings apply to the current Linux build. CrowdSec and Vigil stay separate. Do not share your model key with either service.
+**i accidentally pasted a key. i deleted the message tho. am i good?**
 
-## Report a vulnerability
+i'd rotate it now. you can figure out who saw it after the old one stops working
 
-Keep security reports private. Use **Security → Report a vulnerability** if GitHub offers that option. Otherwise contact the repository owner through an existing private channel. If you have no private contact, request a reporting channel without describing the issue publicly.
+[which key did i leak](#which-key-did-i-leak) · [report a vulnerability](#report-a-vulnerability) · [first install or upgrade](#first-start-and-upgrades) · [model credentials](#model-credentials) · [missing files](#the-dashboard-is-empty-after-a-restart)
 
-Include the affected version, expected behavior, observed impact and a minimal example using synthetic alerts. Remove keys, email addresses, hostnames, real IPs and account names. Never attach a production queue, access directory or audit log. If a credential was exposed, revoke it immediately and review its usage before sharing a report.
+if you're here because the dashboard looks quiet, check [when the last scan finished](README.md#service-health) and whether AEGIS could read the journal. those are two different questions
 
-## Change review
+## which key did i leak
 
-Push changes to a topic branch and open a pull request targeting `main` or `improve-ingestion`. Wait for the owner to review the diff and the security checks before merging. The [CODEOWNERS file](.github/CODEOWNERS) identifies the owner for every path, including workflows and the ownership file itself.
+first figure out what the key could actually do. the file name matters here
 
-Keep write access limited to the owner until GitHub can enforce pull requests. On a plan that supports private repository rulesets, require pull requests, code owner approval and dismissal of stale approvals for both branches. Block force pushes and deletion. A sole owner cannot approve their own pull request. If needed, allow only the repository administrator to bypass reviews through a pull request.
+| what got out | what it gives someone | what i'd do first |
+| --- | --- | --- |
+| `viewer` | read alerts, evidence, reports and metrics | replace the password and check which records were accessible |
+| `operator` | viewer access plus chat and configured Vigil submissions | replace the password, check provider usage and look for unexpected cases |
+| `webhook` | send alerts to the receiver if they can reach it | pause delivery, replace the token on both ends and check for alerts you didn't send |
+| profile `key` | whatever the model provider granted that key | revoke it at the provider and check usage, charges and scope |
+| Vigil token | the permissions granted by Vigil | revoke it in Vigil and check recent case activity and reader lists |
+| `audit-key` | the ability to forge audit entries with access to the file | preserve the original files, isolate the affected system and compare against independent records |
 
-## Source and dependency checks
+**wait the webhook can cost me money?**
 
-Run `./scripts/check.sh` for formatting, vet, race tests and a build. Use `govulncheck ./...` to check known vulnerabilities. The weekly Dependabot configuration covers Go modules and GitHub Actions. Repository administrators manage security alerts, push protection and branch rules separately.
+yeah. it can't sign in to the dashboard. it can submit alerts. if those alerts qualify for live review, AEGIS can spend money on them
 
-To scan staged changes and outgoing commits in a new clone, install Gitleaks 8.30.1 on your PATH and configure your GitHub noreply address and preferred public author name. From the repository root, run the following if you use the default hooks directory and have no existing hooks. If a hook is already installed, review it and integrate the corresponding script manually. The pre-push hook reads Git’s ref updates from standard input.
+if you need to pause inference, restart with `AEGIS_PROVIDER_DIR=off`. check that setting in the environment of the service that actually runs AEGIS. changing it in a random terminal won't change an already running process
+
+revoking a provider key still matters. somebody with a copy can use it outside AEGIS
+
+### how do i replace a local password
+
+1. stop AEGIS. if you're changing the webhook token, pause the sender too
+2. as the service account, replace **only** the affected `viewer`, `operator` or `webhook` file. use 32 fresh random bytes encoded as 64 hex characters. keep the file owner-only, mode `0600`. each credential needs its own value
+3. update the affected client. think browser logins, a Prometheus password file or the protected CrowdSec notification config
+4. restart AEGIS. check that the new credential works and the old one fails. resume delivery and confirm a synthetic alert arrives once
+
+**DON'T DELETE THE ACCESS DIRECTORY.** the audit key in there belongs to the existing audit history. swapping it out breaks verification. if the whole directory leaked, treat every credential in it as exposed
+
+if the host itself was compromised, someone with the same access could read the replacement keys too. contain that first and use a trusted device for account recovery
+
+## report a vulnerability
+
+found something that lets a viewer send a chat request? or a case another user can read when they shouldn't?
+
+please keep the details private
+
+use **Security → Report a vulnerability** if GitHub offers it. otherwise contact the owner through a private channel you already have. if you need a way to reach the owner, ask for a private reporting channel without posting the details
+
+here's enough to start a useful report
+
+```text
+i'm on version ___ on Linux
+i signed in as ___ and used a synthetic alert
+i expected ___ but got ___
+i can reproduce it with these steps ___
+this matters because ___
+```
+
+get the version with `./aegis-soc --version`. use a role like `viewer`, leave out your actual username. remove emails, real IPs, hostnames and any identifying details from screenshots too
+
+don't attach a real queue, audit log, access directory, raw journal output or provider profile. if a credential got exposed, revoke it and check usage before sending the report
+
+## first start and upgrades
+
+### fresh install?
+
+start with the [local demo](README.md#run-locally). you can test delivery and review without giving anything a model key
+
+for the real service i'd do this in order
+
+1. use Linux with Go 1.26.12 or a newer patched version. run AEGIS under a dedicated unprivileged account on a trusted host
+2. put the queue in a private directory. use numeric loopback addresses for both listeners. keep the config outside the data mount
+3. keep model credentials out of JSON. set `AEGIS_PROVIDER_DIR=off` and leave all three `AEGIS_VIGIL_*` variables unset for the first local run
+4. run `./scripts/build.sh` then `./scripts/run.sh`. both listeners need to bind before scanning starts. unknown config fields, unsupported resource modes and invalid allowlist entries stop startup
+5. open [the dashboard](http://127.0.0.1:8088/). check the first scan, verify journal access if enabled and confirm a synthetic alert makes it through
+6. now set `"require_existing_state": true` in the config the service really uses. restart with the same queue. check that the alert is still there
+
+why wait until step 6? the first run needs to create the files. after that i want it to complain if the disk goes missing
+
+### where’s my login
+
+the first start creates four separate 256-bit credentials. they aren't printed to the terminal
+
+with the default queue, look in `data/events.json.access/`. using a custom path? append `.access` to the complete queue filename
+
+| file | use it for |
+| --- | --- |
+| `viewer` | everyday monitoring and metrics |
+| `operator` | asking the model a question or sending a case to Vigil |
+| `webhook` | authenticating the sender |
+| `audit-key` | local integrity checks only. keep this one private |
+
+the dashboard username is literally `viewer` or `operator`. read the matching file privately, e.g. `cat data/events.json.access/viewer` in a trusted terminal with recording off. keep passwords out of tickets, URLs, command arguments and chat
+
+the console uses HTTP Basic over local HTTP. keep both listeners private. don't sync passwords to a shared browser. give Prometheus a protected password file and the `viewer` login
+
+**does viewer access mean they can't change anything on the box?**
+
+it limits what they can do over HTTP. the CLI uses filesystem permissions. someone who can write to the queue directory can get around dashboard roles. check who can access the files too
+
+### upgrading an existing server?
+
+**stop AEGIS before copying anything.** back up the matching set together and protect it like a password
+
+| default path | why you need it |
+| --- | --- |
+| `data/events.json` | the alerts, review decisions, reservations, chat count and case references |
+| `data/events.json.audit` | the audit history |
+| `data/events.json.access/` | all four files, including the key that verifies that history |
+
+check ownership before changing permissions. the queue should be a regular file owned by the service account, mode `0600`. AEGIS rejects symlinks, duplicate IDs and queue files readable by other users
+
+older releases allowed unauthenticated delivery. an upgrade can't prove where an old alert came from or remove sensitive text that was already saved. check pending entries before enabling inference. the startup scan can assess them immediately
+
+## the dashboard is empty after a restart
+
+**was it empty before you restarted?**
+
+if it wasn't, stop. don't start copying random files between backups
+
+1. confirm the service loaded the right config. check its working directory too. a relative queue path can resolve somewhere else
+2. check that the expected volume is actually mounted. an empty mount point can still be a perfectly valid directory
+3. check for the queue, audit log and all four credential files. keep the current files intact while you investigate
+4. if you need a restore, use a [matching backup taken while stopped](RECOMMENDATIONS.md#protect-the-queue). check the latest event and compare it with CrowdSec. reconcile missing deliveries and any linked Vigil cases before resuming live requests
+
+since v0.8.0 a partial set stops startup. if **everything** disappears, the first-start default of `false` allows initialization. that's why the setting in step 6 lives outside the data mount
+
+a complete older backup can still pass verification. check the timestamps against another source. an old snapshot can also roll back request counts and reservations
+
+one upgrade edge case. some older installs never wrote a queue if they never got an alert. only if you can independently confirm that installation was empty, stop it and have the service account create a new owner-only file containing `[]` at the missing queue path. never overwrite an existing snapshot. missing data alone is no proof the queue was empty
+
+## model credentials
+
+**what am i actually trusting when i pick a model?**
+
+the server at the address you put in `base-url`. if it's a gateway, check who runs it, what it logs and where it forwards requests. HTTPS verifies the hostname. you still have to check that it's the one you meant to use
+
+scheduled assessments and operator chat share one [provider profile](README.md#choose-a-model-provider). fresh installs have no provider selected. upgrading from an older config? check [provider migration](docs/provider-migration.md) before switching
+
+- make a new directory outside Git for each destination. use `0700` for the directory and `0600` for its files. the service account owns them. protect the parent directories and launch environment too
+- put `protocol`, `base-url` and `model` in separate files. a remote profile gets a dedicated, limited `key`. local profiles reject key files
+- never change the host under an existing key. AEGIS rejects symlinked profile files, mixed legacy environment settings and keys in the host JSON. the dashboard displays the host and model, so keep secrets out of both
+- set a provider spending limit where available. [six routine questions](README.md#routine-and-high-risk-requests) doesn't cap live high-risk spending
+
+remote profiles require HTTPS. the client ignores proxy environment variables, refuses redirects and limits response bodies to 256 KiB
+
+**i'm using a local model tho**
+
+check which process owns the loopback port. whoever runs that listener gets the summary and your questions. a local server can still forward them elsewhere
+
+### i switched providers and chat says 409
+
+reload the dashboard. after a restart, AEGIS refuses requests from an old tab so yesterday's chat doesn't accidentally go to today's provider
+
+writing your own client? get `chat_session` from `GET /api/activity` and pass it in `X-Aegis-Session` with each chat request. a stale session returns HTTP 409 before a reservation. you still need operator authentication
+
+restart after rotating credentials. reload open tabs and check the host and model before sending anything
+
+### what if the alert itself contains a key
+
+AEGIS withholds webhook text fields containing recognized credentials, private key headers, common secret assignments or URLs with embedded passwords. chat rejects recognized secrets. redaction can miss unfamiliar formats and encodings
+
+keep raw logs out of chat. [automatic summaries](README.md#what-leaves-the-machine) omit raw messages. your question is text you're choosing to send
+
+a reply is displayed as text. the model has no execution tools. firewall changes and host containment stay with a human using separate administrative tools
+
+## CrowdSec notifications
+
+stock CrowdSec can use a static header. put only the contents of the `webhook` file in the protected notification definition readable by CrowdSec. use `Authorization: "Bearer YOUR_WEBHOOK_TOKEN"`. keep that definition out of Git and turn off debug logging of headers
+
+**i turned on signed delivery and now everything gets a 401**
+
+does your sender actually sign each request? a static header can't do that. setting `"signed_webhook": true` disables bearer fallback
+
+for a sender that supports signing, these details have to match exactly
+
+| field | value |
+| --- | --- |
+| `X-Aegis-Timestamp` | Unix time in seconds, written as ASCII |
+| signed input | those timestamp bytes, a literal period, then the exact POST body bytes |
+| key | text of the webhook file without the trailing newline |
+| `X-Aegis-Signature` | lowercase hex HMAC-SHA256 of that input |
+
+even changing whitespace in JSON after signing changes the bytes. keep clocks synchronized. the receiver allows five minutes of skew and rejects repeated signatures while they’re cached. restarting clears the in-memory replay cache
+
+## runtime storage checks
+
+before replacing the queue or appending to the audit log, AEGIS checks file identity, size, modification time, owner and permissions
+
+leave both files out of automatic log rotation. if a check fails, look for a replaced file, changed permissions or a mount problem before restarting. check disk space separately
+
+changes between checks or edits that preserve metadata can slip through. someone who controls the service account can also change its files. keep independent protected backups
+
+## isolation and audit
+
+using the [systemd unit](deploy/aegis-soc.service)? it runs without Linux capabilities and has its own private state directory
+
+- binary at `/usr/local/bin/aegis-soc`
+- root-owned, service-readable config at `/etc/aegis-soc/config.json`, with secrets kept out
+- relative queue paths resolve under `/var/lib/aegis-soc`
+- the commented credential settings use systemd credentials. journal group membership gives broad access. if that's inappropriate, disable the SSH reader
+
+**the audit says a webhook authenticated. did the alert get saved?**
+
+check the response and queue too. authentication happens before AEGIS validates the alert. a valid sender can send malformed JSON
+
+the owner-only `.audit` file records starts, authenticated deliveries, chat and assessment requests, and CLI review actions. entries include timestamps, fixed action labels and event IDs where applicable
+
+AEGIS verifies a keyed chain when opening the service or reviewing an alert. a failed check stops that operation. preserve the evidence and investigate before restoring a verified backup
+
+the chain can't prove nobody removed the end of the file, restored a complete older copy or forged entries with the key. compare with independent records and monitor free space
+
+## Vigil trust boundary
+
+[setting up cases](README.md#send-an-alert-to-vigil)? the configured Vigil origin gets the Vigil bearer token. verify the hostname and protect the launch environment. keep it separate from the webhook token and model key. restart after rotation
+
+HTTPS uses system certificate validation. plain HTTP is accepted only on numeric loopback on a trusted machine. redirects and environment proxies are disabled
+
+the dashboard can show a viewer the case ID. Vigil decides who can read the case. check it with the intended reader **and** an unrelated account before relying on it
+
+## change review
+
+push a topic branch and open a pull request for `main` or `improve-ingestion`. check the diff and security results with the owner before merging. [CODEOWNERS](.github/CODEOWNERS) covers every path, including the workflows and itself
+
+**can someone just skip the hook?** yes. hooks only run in clones where they're installed. keep write access limited to the owner until GitHub enforces review
+
+where the plan allows it, require pull requests and code owner approval on both branches. dismiss stale approvals and block force pushes and deletion. a sole owner can't approve their own pull request. if needed, limit administrator bypass to changes going through a pull request
+
+## source and dependency checks
+
+install Gitleaks 8.30.1 on your PATH and configure your public author name and GitHub noreply email. from the repo root, use this if you're on the default hooks directory and have no existing hooks
 
 ```bash
 for name in pre-commit pre-push; do
@@ -27,82 +239,24 @@ for name in pre-commit pre-push; do
 done
 ```
 
-The commit hook requires GitHub noreply addresses and scans the staged diff. The push hook scans outgoing history on topic branches and rejects all direct pushes, including deletions, to `main` and `improve-ingestion`. These local hooks only run in clones where installed and can be bypassed. GitHub branch rules provide server-side enforcement. Review the diff yourself for infrastructure details and secrets that pattern matching can miss. To scan reachable branch and tag history with redacted output, run the following.
+already have hooks? review them and integrate the scripts manually. the push hook reads ref updates from standard input
+
+the commit hook checks both email addresses and scans staged changes. the push hook checks outgoing commits and rejects direct pushes to `main` and `improve-ingestion` in that clone. still read your diff. a screenshot of your home network can pass a secret scanner just fine
+
+to check reachable branch and tag history with redacted output
 
 ```bash
 gitleaks git --redact=100 --config .gitleaks.toml --log-opts='HEAD --branches --tags --remotes=origin' .
 ```
 
-## First start and upgrades
+## dependency checks
 
-**Back up the complete state before upgrading.** For the default path, preserve `data/events.json`, `data/events.json.audit` and `data/events.json.access/` together. The directory must contain the operator, viewer, webhook and audit-key files. Stop AEGIS before copying. Protect backups as credentials.
+after an upgrade run `./scripts/check.sh` for formatting, `go vet ./...`, `go test -race` and a build. run `govulncheck ./...` for known Go vulnerabilities. Dependabot checks Go modules and GitHub Actions weekly. repository admins manage security alerts, push protection and branch rules separately
 
-Version 0.8.0 refuses partial state, including a queue copied without its matching audit log and credentials. Older installations that never received an event may have no queue. Only after independently confirming the installation was empty, stop the service and initialize a new owner-only JSON array at the missing path as the service account. Never replace an existing snapshot or assume a missing file was empty. For previously active installations restore the matching backup and reconcile alerts with CrowdSec.
+AEGIS uses the Go standard library. CrowdSec and Vigil run separately and need their own updates. the reference revisions are CrowdSec `c3a73287ec372692d031e4f87176f9ccdb10ed1f` and Vigil `9148923fbed6232ee4f02cf0266e8a356ac3431d`
 
-After first start, set `require_existing_state` to `true` in the local configuration outside the data mount. If all files disappear, the default `false` allows a fresh installation. Neither mode detects a complete rollback to a valid older backup.
+## integration coverage
 
-Before upgrading, check that the queue is a regular file owned by the service account with mode `0600`. Back up the queue and review ownership before changing permissions. AEGIS refuses queue symlinks, duplicate IDs and files readable by other users. Unknown configuration fields, unsupported resource modes and invalid allowlist entries also stop startup. Both loopback listeners must bind before scanning begins.
+a green build can't tell me whether your server is reading the right journal or whether the bouncer actually applied a decision
 
-1. Use Go 1.26.12 or a newer patched version. Run AEGIS under a dedicated unprivileged account on a trusted host.
-2. Remove all model credentials from JSON. Rotate any credential that was committed, logged or shared. Removing a file does not erase its history. For monitoring without external integrations set `AEGIS_PROVIDER_DIR=off` and leave all three `AEGIS_VIGIL_*` variables unset.
-3. Use numeric loopback listeners and a private queue directory. Stop older writers. Back up the old queue privately and inspect old pending records before enabling inference. Earlier versions allowed unauthenticated delivery, and this release does not retroactively authenticate old records or sanitize old files.
-4. Run `./scripts/build.sh` then `./scripts/run.sh`. The first start creates independent random 256-bit credentials. No passwords are printed. The default directory is `data/events.json.access/`. A custom queue uses the same path with `.access` appended.
-5. Open [the local dashboard](http://127.0.0.1:8088/). Use the username `viewer` for ordinary monitoring or `operator` for chat and configured Vigil submissions. Retrieve the matching password privately from the same-named file, for example `cat data/events.json.access/viewer` in a trusted, unrecorded terminal. Avoid pasting passwords into chat, URLs, shell command arguments or tickets.
-
-| Credential file | Access |
-| --- | --- |
-| `viewer` | Dashboard, event evidence, reports and metrics |
-| `operator` | Viewer privileges plus manual model requests and configured Vigil case creation |
-| `webhook` | CrowdSec notification delivery only |
-| `audit-key` | Local integrity checks only. Never distribute this key. |
-
-HTTP Basic credentials travel over local HTTP. Keep both listeners private and avoid browser password syncing on shared systems. The CLI relies on operating system file permissions. A user with access to the queue directory can bypass HTTP roles. Configure existing Prometheus scrapers with Basic username `viewer` and a protected password file.
-
-To rotate an access password, stop AEGIS and replace only that role's file with a new 32-byte random hex value using owner-only permissions. Restart and update the relevant client. Keep the audit key with its original audit history. Do not rotate it by deleting the access directory.
-
-## Model credentials
-
-Both scheduled reviews and operator chat use the same [provider profile](README.md#choose-a-model-provider). No service is selected by default. Set `AEGIS_PROVIDER_DIR=off` to disable inference even when older settings are present. For upgrades, follow the [migration guide](docs/provider-migration.md).
-
-- Use a separate directory outside the checkout for each destination. Protect the parent directories and service environment. Use mode `0700` for the profile and `0600` for each file, owned by the service account.
-- Store `protocol`, `base-url` and `model` in separate files. Add `key` for a remote service. Local profiles reject key files. AEGIS refuses symlinked profile files, mixed legacy environment settings and credentials embedded in JSON.
-- Verify the server before adding a dedicated, limited key. The destination receives that credential. Create a fresh profile when changing hosts. A gateway can log or forward requests. Review its data policy as well as the model provider's policy.
-- Keep credentials out of URLs, model names, shell history and chat. The dashboard displays the host and model. A compromised host or process with equivalent privileges can read the service's secrets.
-
-Remote profiles require HTTPS. The client ignores proxy environment variables, rejects redirects and limits response bodies to 256 KiB. Local profiles use numeric loopback addresses without credentials. Any process controlling the selected listener can receive questions and alert summaries. Check local port ownership before starting AEGIS.
-
-Restart after rotating credentials. Reload open tabs before chatting. Dashboard clients must pass the current `chat_session` from `GET /api/activity` in `X-Aegis-Session` with each chat request. A stale session returns HTTP 409 before a reservation. This value prevents accidental conversation replay across restarts. Operator authentication is still required.
-
-Use a provider-side spending limit where available. Keep credentials, raw logs and identifying data out of questions. Redaction cannot recognize every secret format.
-
-## CrowdSec notifications
-
-Stock CrowdSec can use a static header. Copy only the contents of the `webhook` file into a protected notification definition readable by CrowdSec. Use `Authorization: "Bearer YOUR_WEBHOOK_TOKEN"`. Keep this definition out of Git. Do not log headers at debug level. A working webhook can trigger paid assessments, so protect this token even when deliveries come from localhost.
-
-For senders capable of signing requests, set `"signed_webhook": true` in the AEGIS JSON configuration. This disables the bearer fallback. Send the Unix timestamp in seconds in `X-Aegis-Timestamp` and the lowercase hex HMAC-SHA256 in `X-Aegis-Signature`. The input is the timestamp in ASCII, a literal period, then the exact POST body bytes. Use the webhook file's text without its trailing newline as the HMAC key. Keep clocks synchronized. AEGIS accepts five minutes of skew and rejects repeated signatures in the running process. The replay cache clears on restart. Static CrowdSec headers alone cannot produce dynamic signatures.
-
-## Runtime storage checks
-
-The running service checks file identity, size, modification time, ownership and permissions before queue replacement and audit append. Keep both files outside automatic log rotation. Use [stopped backups and restores](RECOMMENDATIONS.md#protect-the-queue). These metadata checks can miss changes between checks or edits that preserve metadata. They cannot guarantee disk capacity, detect an entirely missing state directory with first-start defaults or protect against a compromised service account.
-
-## Isolation and audit
-
-The optional [systemd unit](deploy/aegis-soc.service) runs without Linux capabilities and uses a private state directory. Install the binary at `/usr/local/bin/aegis-soc` and a root-owned, service-readable configuration without secrets at `/etc/aegis-soc/config.json`. Relative queue paths resolve under `/var/lib/aegis-soc`. The commented credential settings use systemd credentials. Journal group access is optional and broad. Disable the SSH reader when that access is inappropriate.
-
-The owner-only `.audit` file beside the queue records service starts, authenticated deliveries, chat and assessment requests, and CLI review actions. Entries include timestamps, fixed action labels and event IDs where applicable. A keyed chain is verified when opening the service or reviewing an alert. An integrity failure stops that operation. Preserve evidence and investigate before restoring a verified backup. The chain cannot detect removal of a suffix, rollback of the entire file or forgery by someone holding the audit key. Store independent protected backups and monitor disk usage.
-
-AEGIS withholds webhook text fields containing recognized keys, private key headers, common credential assignments or URLs with embedded passwords. Chat rejects recognized keys. These checks cannot identify every secret or encoding. Never intentionally submit secrets. Model context excludes raw alert messages. Model output is displayed as advisory text with no execution tools. No automated firewall or host containment action is enabled. Disruptive changes require a human using separate administrative tools.
-
-## Dependency checks
-
-AEGIS uses the Go standard library. It embeds no upstream source trees. The local upstream reference revisions are CrowdSec `c3a73287ec372692d031e4f87176f9ccdb10ed1f` and Vigil `9148923fbed6232ee4f02cf0266e8a356ac3431d`. Review those projects' own updates before deploying them.
-
-Run `go test -race ./...`, `go vet ./...` and `govulncheck ./...` after each upgrade. A clean scan covers known advisories in the scanned Go code, not the safety of the entire deployment.
-
-## Vigil trust boundary
-
-Follow the [case setup](README.md#send-an-alert-to-vigil). The configured origin receives the Vigil bearer token. Protect the launch environment and verify the hostname. HTTPS uses system certificate validation. Plain HTTP is accepted only for numeric loopback addresses on a trusted machine. Redirects and environment proxies are disabled. Keep the token separate from the model key and the CrowdSec webhook credential. Restart after rotation. The local queue and dashboard expose linked case IDs to viewers. Vigil controls access to the case itself.
-
-## Integration coverage
-
-See [verification and rollout](docs/verification.md) for the tested versions, access checks, known limitations and steps to repeat on a deployment.
+[here's what we tested](docs/verification.md), which accounts could see the case and what to repeat on your own deployment
