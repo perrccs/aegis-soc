@@ -1,6 +1,10 @@
 # AEGIS SOC
 
-AEGIS is a single-host alert monitor for Linux. It receives CrowdSec notifications, reads SSH authentication events and groups related activity for review. The queue, dashboard and scoring engine run in one Go process. Local monitoring works without a model key.
+AEGIS brings CrowdSec alerts and SSH sign-ins into one Linux dashboard. Review related events, inspect the evidence and open a restricted Vigil case when an incident needs follow-up.
+
+Scoring, scheduled checks and the review queue run locally in a single Go process. Optional AI assessments and chat work with [OpenAI-compatible providers, Anthropic Messages and local models](#choose-a-model-provider). You can run the dashboard without an AI account.
+
+[Run the local demo](#run-locally) · [Connect CrowdSec](#connect-crowdsec) · [Connect Vigil](#send-an-alert-to-vigil) · [Choose a provider](#choose-a-model-provider)
 
 | Integration | What triggers it | What it does |
 | --- | --- | --- |
@@ -9,7 +13,7 @@ AEGIS is a single-host alert monitor for Linux. It receives CrowdSec notificatio
 | [Model provider](#choose-a-model-provider) | An eligible high-risk alert or an operator question | Returns an advisory assessment. Routine chat has a shared six-request daily limit. Active high-risk requests have no daily cap. |
 | Vigil | An operator confirms a pending alert | Opens a restricted case and saves its ID. |
 
-[Release notes](CHANGELOG.md) · [First start](SECURITY.md#first-start-and-upgrades) · [Integration checks](docs/verification.md) · [Security and upgrades](SECURITY.md) · [CrowdSec setup](#connect-crowdsec) · [Vigil setup](#send-an-alert-to-vigil) · [Provider setup](#choose-a-model-provider) · [License](LICENSE) · [Credits](CREDITS.md) · [Operations](RECOMMENDATIONS.md)
+[Release notes](CHANGELOG.md) · [Security and upgrades](SECURITY.md) · [Integration checks](docs/verification.md) · [Operations](RECOMMENDATIONS.md) · [License](LICENSE) · [Credits](CREDITS.md)
 
 ## Storage on an existing server
 
@@ -23,12 +27,9 @@ AEGIS connects separate installations of CrowdSec and Vigil. The dashboard, queu
 
 The theme selector is beside the search field. Choose **System** to follow your device, or **Light** or **Dark** to override it. The preference stays in this browser when local storage is available. On small screens, tap the half-filled circle. Run `./aegis-soc --version` to check your build.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/alerts-dark.png">
-  <img alt="AEGIS Alerts Explorer showing synthetic alerts grouped by IP" src="docs/alerts-explorer.png">
-</picture>
+![AEGIS Alerts Explorer in dark mode with synthetic alerts grouped by source](./docs/alerts-dark.png)
 
-[Dark screenshot](docs/alerts-dark.png) · [Light screenshot](docs/alerts-explorer.png)
+[Open the dark screenshot](./docs/alerts-dark.png) · [Open the light screenshot](./docs/alerts-explorer.png)
 
 **Upgrading from v0.5.0 or earlier** — The default console moved from port 8080 to 8088 to avoid the stock CrowdSec local API. Existing local JSON overrides still take precedence. Update your metrics target and check the allowlist.
 
@@ -41,12 +42,13 @@ Start AEGIS with `./scripts/build.sh` and `./scripts/run.sh`, then open [the loc
 
 The console refreshes every 30 seconds while visible with the detail panel closed. A grouped row shows the latest scenario and time, the highest severity and risk, and a pending status if any matching record needs review. Grouping does not imply all events belong to one incident.
 
-<details>
-<summary>See the investigation panel with a simulated assessment</summary>
+### Reviewing an alert
 
-![AEGIS evidence, assessment and timeline panel](docs/investigation.png)
+Select a row to compare the evidence with the timeline. This example uses a simulated assessment.
 
-</details>
+![AEGIS evidence, assessment and timeline panel](./docs/investigation.png)
+
+[Open the investigation screenshot](./docs/investigation.png)
 
 **Local sign-in.** The service creates owner-only passwords at first startup. Sign in as `viewer` to inspect alerts or `operator` to chat and open cases. Read the corresponding file in `data/events.json.access/` privately. Metrics also require authentication. Keep the console off public proxies. See [credential roles and rotation](SECURITY.md).
 
@@ -56,16 +58,11 @@ The Go binary embeds all console assets. No JavaScript build step, remote fonts,
 
 Open a row and select **Ask AEGIS**. The Overview tab shows the local scoring rule and saved assessment. The console checks worker status every four seconds, so quick stages can finish between updates. The status bar shows the last scan, matching source groups and remaining routine requests. Looking at progress consumes no model tokens.
 
-![Simulated two-turn investigation chat](docs/alert-chat.png)
+[Choose a provider](#choose-a-model-provider) before enabling chat. Check the displayed host and model before sending your first question. The first scan runs on startup and can immediately assess eligible pending alerts. Use a separate test queue while trying a provider.
 
-For NVIDIA NIM, [create a private key file](SECURITY.md#keep-nvidia-credentials-outside-the-checkout) outside the repository. This setup pins requests to the official NVIDIA endpoint. Other services use [separate profiles](#choose-a-model-provider).
+![Two follow-up questions about a simulated incident](./docs/alert-chat.png)
 
-```bash
-./scripts/build.sh
-NIM_API_KEY_FILE="$HOME/.config/aegis/nim-key" ./scripts/run.sh
-```
-
-One key is enough for a model your account can access. Set `NIM_MODEL` if the default is unavailable. Do not paste the key into chat. The first scan runs on startup and can immediately assess eligible pending alerts. Use a private queue for testing.
+[Open the chat screenshot](./docs/alert-chat.png) · This earlier example uses NVIDIA. Current versions keep saved reports out of the prompt.
 
 **Six routine questions per UTC day.** Follow-ups on active high-risk alerts and automatic assessments have no AEGIS daily cap. Providers can still charge for every request. The console checks eligibility for the selected alert and displays the applicable limit before sending.
 
@@ -342,7 +339,7 @@ Set `scan_ssh_journal` to `false` on hosts without a readable systemd journal. T
 
 ## Choose a model provider
 
-Use one provider per process. For the existing NVIDIA setup, keep using [the NIM key file](SECURITY.md#keep-nvidia-credentials-outside-the-checkout) and leave `AEGIS_PROVIDER_DIR` unset. For another service, choose the protocol that matches its API.
+Use one provider per process. Choose the protocol supported by the service or gateway you trust.
 
 | Provider or server | `protocol` | Example `base-url` | Authentication |
 | --- | --- | --- | --- |
@@ -353,6 +350,15 @@ Use one provider per process. For the existing NVIDIA setup, keep using [the NIM
 | Local Ollama compatibility API | `local` | `http://127.0.0.1:11434/v1` | None |
 
 These are configuration examples. Check the service documentation for current endpoint and model availability. AEGIS appends `/messages` for Anthropic and `/chat/completions` otherwise. Use a model that accepts system instructions, non-streaming text and `max_tokens`. Other API formats, including Responses-only models, need a compatible gateway you trust. AEGIS never automatically tries a second provider.
+
+### Existing NVIDIA NIM installations
+
+Keep using the [private NIM key file](SECURITY.md#keep-nvidia-credentials-outside-the-checkout). This configuration pins requests to the official NVIDIA endpoint. Set `NIM_MODEL` if your account needs a different model.
+
+```bash
+unset AEGIS_PROVIDER_DIR
+NIM_API_KEY_FILE="$HOME/.config/aegis/nim-key" ./scripts/run.sh
+```
 
 ### Create a remote profile
 

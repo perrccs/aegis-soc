@@ -12,6 +12,10 @@
 
 CrowdSec and Vigil run separately. This repository contains the AEGIS side of those integrations. Their names and licenses remain with their respective projects. See [verification](docs/verification.md) for the versions exercised together.
 
+## Dashboard and protocols
+
+The alert explorer draws on [CrowdSec Console](https://docs.crowdsec.net/) for grouping and filtering, and [Vigil](https://github.com/Vigil-SOC/vigil) for incident review. The screenshots show the AEGIS dashboard with synthetic data. The adapters use public API formats and communicate with separately configured services.
+
 ## Design references
 
 - [krugis/nazar](https://github.com/krugis/nazar) informed the review of priority and rate limits during alert bursts.
