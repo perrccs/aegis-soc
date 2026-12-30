@@ -2,6 +2,29 @@
 
 These settings apply to v0.9.0 on Linux. CrowdSec and Vigil stay separate. Do not share your model key with either service.
 
+## Report a vulnerability
+
+Keep security reports private. Use **Security → Report a vulnerability** if GitHub offers that option. Otherwise contact the repository owner through an existing private channel. If you have no private contact, request a reporting channel without describing the issue publicly.
+
+Include the affected version, expected behavior, observed impact and a minimal example using synthetic alerts. Remove keys, email addresses, hostnames, real IPs and account names. Never attach a production queue, access directory or audit log. If a credential was exposed, revoke it immediately and review its usage before sharing a report.
+
+## Source and dependency checks
+
+Run `./scripts/check.sh` for formatting, vet, race tests and a build. Use `govulncheck ./...` to check known vulnerabilities. The weekly Dependabot configuration covers Go modules and GitHub Actions. Repository administrators manage security alerts, push protection and branch rules separately.
+
+To scan staged changes in a new clone, install Gitleaks 8.30.1 on your PATH and configure your GitHub noreply address and preferred public author name. From the repository root, run the following if you use the default hooks directory and have no existing pre-commit hook. If you have one, call `scripts/pre-commit` from it instead.
+
+```bash
+hook=$(git rev-parse --git-path hooks/pre-commit)
+test ! -e "$hook" && install -m 755 scripts/pre-commit "$hook"
+```
+
+The hook checks author and committer email addresses and scans the staged diff. It only runs in clones where installed. Review the diff yourself for infrastructure details and secrets that pattern matching can miss. To scan reachable branch and tag history with redacted output, run the following.
+
+```bash
+gitleaks git --redact=100 --config .gitleaks.toml --log-opts='HEAD --branches --tags --remotes=origin' .
+```
+
 ## First start and upgrades
 
 **Back up the complete state before upgrading.** For the default path, preserve `data/events.json`, `data/events.json.audit` and `data/events.json.access/` together. The directory must contain the operator, viewer, webhook and audit-key files. Stop AEGIS before copying. Protect backups as credentials.

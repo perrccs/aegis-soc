@@ -1,0 +1,17 @@
+title = "AEGIS credential checks"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "aegis-provider-token"
+description = "NVIDIA or Vigil service credential"
+regex = '''\b(?:nvapi-|vgl_api_)[A-Za-z0-9._=-]{24,}'''
+keywords = ["nvapi-", "vgl_api_"]
+
+[[rules]]
+id = "aegis-operator-credential"
+description = "AEGIS dashboard or webhook credential assignment"
+regex = '''(?i)\b(?:webhook|operator|viewer)[_-]?(?:key|token|password)?["\x27]?\s*[:=]\s*["\x27]?([a-f0-9]{64})\b'''
+secretGroup = 1
+keywords = ["webhook", "operator", "viewer"]
