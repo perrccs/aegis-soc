@@ -1,6 +1,6 @@
 # Credits and third-party software
 
-[AEGIS contributors](https://github.com/perrccs/aegis-soc/graphs/contributors) maintain the connector, alert queue, review dashboard, scoring rules and model adapters. The [MIT License](LICENSE) covers the original AEGIS work.
+[AEGIS contributors](https://github.com/perrccs/aegis-soc/graphs/contributors) maintain the connector, alert queue, review dashboard, scoring rules and model adapters. The [MIT License](LICENSE) covers the original AEGIS work. See [third-party licenses and notices](THIRD-PARTY-LICENSES.md) for local copies and redistribution guidance.
 
 ## Runtime and integrations
 

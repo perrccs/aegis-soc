@@ -29,3 +29,6 @@ data/
 
 # Local sensor image and rules cache
 /sensor-cache/
+
+# Local binary release archives
+/dist/

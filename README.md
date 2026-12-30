@@ -36,7 +36,7 @@ CrowdSec and Vigil stay stock. we're building the connector, the dashboard and t
 | [Model provider](#choose-a-model-provider) | An eligible high-risk alert or an operator question | Returns an advisory assessment. Routine chat has a shared six-request daily limit. Active high-risk requests have no daily cap. |
 | Vigil | An operator confirms a pending alert | Opens a restricted case and saves its ID. |
 
-[Release notes](CHANGELOG.md) · [Security and upgrades](SECURITY.md) · [Integration checks](docs/verification.md) · [Operations](RECOMMENDATIONS.md) · [MIT License](LICENSE) · [Credits](CREDITS.md)
+[Release notes](CHANGELOG.md) · [Security and upgrades](SECURITY.md) · [Integration checks](docs/verification.md) · [Operations](RECOMMENDATIONS.md) · [MIT License](LICENSE) · [Credits](CREDITS.md) · [Third-party notices](THIRD-PARTY-LICENSES.md)
 
 ## putting this on an actual server?
 
@@ -1081,3 +1081,11 @@ to run the checks yourself, use Linux with Go and a C compiler for the race dete
 ```bash
 ./scripts/check.sh
 ```
+
+## can i reuse this
+
+yeah. original AEGIS code is MIT. keep the [copyright and license](LICENSE) with it
+
+shipping a binary? run `./scripts/package.sh` on Linux. the archive in `dist/` includes the Go license and the [third-party notices](THIRD-PARTY-LICENSES.md)
+
+CrowdSec and Vigil run separately. the offline sensor cache has its own rules for redistribution. keep it out of public releases

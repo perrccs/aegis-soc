@@ -75,7 +75,7 @@ tar -cf ../aegis-sensors.tar sensor-cache
 sha256sum ../aegis-sensors.tar
 ```
 
-Transfer just that archive privately. Verify its digest through a separate trusted channel before extracting. The included checksums detect corruption but anyone replacing the archive can replace them too. Keep credentials, live queues and local configs out of transfers. Review [third-party terms](../CREDITS.md) before sharing anything outside your deployment.
+Transfer just that archive privately. Verify its digest through a separate trusted channel before extracting. The included checksums detect corruption but anyone replacing the archive can replace them too. Keep credentials, live queues and local configs out of transfers. Review [sensor redistribution terms](../THIRD-PARTY-LICENSES.md#sensor-images-and-rules) before sharing anything outside your deployment.
 
 On the destination, place the archive one directory above a matching checkout with no existing sensor-cache. As the local Docker administrator run these commands, substituting the chosen interface.
 
