@@ -24,6 +24,18 @@ func (s *Scheduler) Readiness(now time.Time) Health {
 	if s.cfg.Journal && p.Journal == "error" {
 		problems = append(problems, "SSH collection failed. Check journal access and service logs.")
 	}
+	if s.cfg.HostJournal && p.Host.Journal == "error" {
+		problems = append(problems, "Host journal collection failed. Check journal access and storage.")
+	}
+	if s.cfg.FileIntegrity {
+		switch p.Host.Integrity {
+		case "state error", "queue error", "unavailable":
+			problems = append(problems, "File integrity checks failed. Inspect the baseline, permissions and queue storage.")
+		}
+	}
+	if s.cfg.TCPPressure && (p.Host.TCP == "unavailable" || p.Host.TCP == "queue error") {
+		problems = append(problems, "TCP pressure monitoring failed. Check procfs and storage.")
+	}
 	if !s.q.Healthy() {
 		problems = append(problems, "Queue changed or a write failed. Check storage before restarting.")
 	}

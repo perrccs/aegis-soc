@@ -29,6 +29,9 @@ func (s *Scheduler) Scan(now time.Time) map[string]uint {
 func findings(events []queue.Event) map[string]uint {
 	groups := make(map[string]activity)
 	for _, e := range events {
+		if e.Source == "host" {
+			continue
+		}
 		g := groups[e.SrcIP]
 		if g.count == 0 {
 			g.first = e.Type
@@ -86,6 +89,10 @@ func (s *Scheduler) RunScans(ctx context.Context) {
 			s.progress.Journal = state
 			s.progress.JournalEntries = batch.entries
 			s.progressMu.Unlock()
+		}
+		s.scanHost(ctx)
+		if ctx.Err() != nil {
+			return
 		}
 		s.phase("Correlating alerts")
 		events := s.q.RecentPending(time.Now().Add(-max(time.Hour, s.cfg.ScanDuration)))

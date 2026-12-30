@@ -34,7 +34,7 @@ func (s *Scheduler) Assist(ctx context.Context, question string, explain bool) (
 		}
 		return s.monitor.news, nil
 	}
-	if !explain && !has("check", "happening", "going on", "status", "alert", "ssh", "crowdsec", "update", "patch", "malware", "clamav", "virus", "vuln", "scan", "health", "summary") {
+	if !explain && !has("check", "happening", "going on", "status", "alert", "ssh", "crowdsec", "update", "patch", "malware", "clamav", "virus", "vuln", "scan", "health", "summary", "host", "file", "sudo", "network", "process", "firewall", "runtime", "account") {
 		return "Try “check what's happening”, “security updates” or “threat news”. Shell commands are unavailable.", nil
 	}
 	s.monitor.mu.RLock()
@@ -78,6 +78,7 @@ func (s *Scheduler) Assist(ctx context.Context, question string, explain bool) (
 	if !p.Health.Ready {
 		facts += "Monitoring warning: " + strings.Join(p.Health.Problems, " ") + "\n"
 	}
+	facts += s.hostSummary(now) + "\n"
 	facts += s.monitor.serviceStatus(ctx)
 	facts += "\n\n" + updates
 	answer := "Checked " + stamp(now) + "\n" + facts

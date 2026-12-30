@@ -131,19 +131,27 @@ a complete older backup can still pass verification. check the timestamps agains
 
 one upgrade edge case. some older installs never wrote a queue if they never got an alert. only if you can independently confirm that installation was empty, stop it and have the service account create a new owner-only file containing `[]` at the missing queue path. never overwrite an existing snapshot. missing data alone is no proof the queue was empty
 
+## host monitoring
+
+the sample enables three [local checks](docs/host-monitoring.md). grant only the access you intend. leave both journal switches off if broad journal access is inappropriate. don't change sudo policy or file permissions just to clear a warning
+
+the first file sample is a baseline, even if somebody already changed a file. keep a trusted copy elsewhere. protect and back up `<queue_path>.host-state` with the queue. it contains fixed target names and fingerprints. it isn't authenticated by the audit chain. missing state on startup creates a new baseline even with `require_existing_state`. while running, losing the established file raises a readiness error
+
+host events use fixed labels, summaries, counts and a cursor digest for journal deduplication. AEGIS doesn't put raw host journal messages or monitored file contents into these alerts. local process names and messages can be misleading. verify the original evidence before taking action. host findings never qualify for automatic assessments or uncapped chat
+
 ## what can chat actually run
 
 only the operator can post to `/api/assistant`. same origin, JSON and the same session headers as alert chat. each check writes a fixed audit label. keep the console on loopback
 
 there's no interactive shell. AEGIS runs `/usr/bin/systemctl is-active --quiet` for two fixed units, `crowdsec.service` and `clamav-daemon.service`. one second each, minimal environment, exit status only. messages and model replies never supply command arguments. don't give the service sudo
 
-**Investigate with agent** is a separate operator action on the same endpoint. it streams local observations separately from the model answer. the model can select pending counts, an hourly comparison, local monitoring status, service status or cached maintenance notices. there are no model-supplied arguments. the server checks the entire selection before running it. unknown and repeated checks stop the review
+**Investigate with agent** is a separate operator action on the same endpoint. it streams local observations separately from the model answer. the model can select host categories and counts, collection status, pending counts, an hourly comparison, local monitoring status, service status or cached maintenance notices. there are no model-supplied arguments. the server checks the entire selection before running it. unknown and repeated checks stop the review
 
 each review has a 35 second deadline and at most three routine model attempts. each attempt gets its own audit entry and reservation. selecting a tool also writes an audit entry. a cancelled request may already have reached the provider
 
 the provider gets your question, excerpts of up to two earlier successful agent exchanges in that thread and the results of selected checks. AEGIS doesn't automatically attach IPs, raw alerts, journal lines, headlines or other threads. your own text and previous model replies can contain sensitive information. reload to clear the tab. treat model answers as advice and verify them against local observations
 
-host explanations are opt-in per question. the provider gets your question, aggregate alert counts, monitoring warnings, service status and maintenance timestamps and counts. the latest queue entry stores the routine reservation. raw logs, alert IDs, headlines and earlier chats stay out of this prompt. keep secrets out of your question too
+host explanations are opt-in per question. the provider gets your question, aggregate alert counts, host finding categories and coverage, monitoring warnings, service status and maintenance timestamps and counts. the latest queue entry stores the routine reservation. raw logs, alert IDs, headlines and earlier chats stay out of this prompt. keep secrets out of your question too
 
 `threat_feed` defaults to false. when enabled in normal or economy mode the service reads [Microsoft Threat Intelligence](https://www.microsoft.com/en-us/security/blog/topic/threat-intelligence/feed/) over HTTPS every six hours and at startup. the feed client respects HTTPS_PROXY and NO_PROXY. use a trusted proxy if you configure one. no redirects or article downloads. the reader limits responses to 2 MiB and the dashboard escapes headlines. treat them as external text. a stale signature file or missing update notice needs follow-up
 
@@ -218,7 +226,7 @@ using the [systemd unit](deploy/aegis-soc.service)? it runs without Linux capabi
 - binary at `/usr/local/bin/aegis-soc`
 - root-owned, service-readable config at `/etc/aegis-soc/config.json`, with secrets kept out
 - relative queue paths resolve under `/var/lib/aegis-soc`
-- the commented credential settings use systemd credentials. journal group membership gives broad access. if that's inappropriate, disable the SSH reader
+- the commented credential settings use systemd credentials. journal group membership gives broad access. if that's inappropriate, disable both journal readers
 
 **the audit says a webhook authenticated. did the alert get saved?**
 

@@ -112,6 +112,7 @@
             <option value="">All sources</option>
             <option value="crowdsec">CrowdSec</option>
             <option value="journal">SSH journal</option>
+            <option value="host">Local host</option>
           </select></label
         >
         <label
@@ -140,12 +141,17 @@
         <div id="health" role="alert" hidden></div>
         <div id="notice" hidden></div>
         <div id="activity" class="activity" role="status">Checking scan status…</div>
+        <details id="coverage">
+          <summary>Host monitoring</summary>
+          <p id="hostReports"></p>
+          <button id="hostOnly">Show host findings</button>
+        </details>
         <div id="charts"></div>
         <div class="sectionhead">
           <h2 id="subtitle">Alert activity</h2>
           <span id="summary"></span>
           <select id="group" aria-label="Group alerts">
-            <option value="ip">Group by IP</option>
+            <option value="ip">Group by origin</option>
             <option value="event">Individual alerts</option>
           </select>
           <select id="sort" aria-label="Sort alerts">
@@ -159,7 +165,7 @@
             <thead>
               <tr>
                 <th>Last seen <span>UTC</span></th>
-                <th>Source IP</th>
+                <th>Origin</th>
                 <th>Scenario</th>
                 <th>Severity</th>
                 <th>Risk</th>

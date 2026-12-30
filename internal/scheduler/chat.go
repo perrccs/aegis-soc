@@ -8,10 +8,12 @@ import (
 	"strings"
 	"time"
 
+	"aegis-soc/internal/host"
 	"aegis-soc/pkg/metrics"
 )
 
 type Progress struct {
+	Host           Coverage  `json:"host"`
 	CanCheck       bool      `json:"can_check"`
 	ChatSession    string    `json:"chat_session"`
 	Health         Health    `json:"health"`
@@ -50,6 +52,24 @@ func (s *Scheduler) Activity() Progress {
 		p.Journal = "disabled"
 	} else if p.Journal == "" {
 		p.Journal = "waiting"
+	}
+	if p.Host.TCP == "" {
+		p.Host.TCP = "waiting"
+	}
+	if !c.TCPPressure {
+		p.Host.TCP = "off"
+	}
+	if p.Host.Integrity == "" {
+		p.Host.Integrity = "waiting"
+	}
+	if !c.FileIntegrity {
+		p.Host.Integrity = "off"
+	}
+	if p.Host.Journal == "" {
+		p.Host.Journal = "waiting"
+	}
+	if !c.HostJournal {
+		p.Host.Journal = "off"
 	}
 	p.Interval = c.ScanInterval
 	p.Model = "No model provider"
@@ -98,6 +118,12 @@ func (s *Scheduler) chat(ctx context.Context, id uint, question string, history 
 	}
 	// Never add free-form webhook data or addresses to model context.
 	kind := "CrowdSec notification"
+	if e.Source == "host" {
+		kind = "Local host observation"
+		if rule, ok := host.Lookup(e.Type); ok {
+			kind += ". " + rule.Summary
+		}
+	}
 	if e.Source == "journal" {
 		kind = "SSH authentication failures"
 		if e.Severity == "critical" {

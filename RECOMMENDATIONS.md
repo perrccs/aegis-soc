@@ -35,6 +35,10 @@ The default `scan_interval` is `15m`. The minimum is `1s` for testing. The lookb
 
 Existing local JSON files override the sample. Set `ai_activation.shadow_mode` to false for immediate local flags. Verify with two high alerts from one source using different scenarios. The second should say `flagged` on a fresh queue. Use a fresh queue and no key for this test.
 
+### Host checks
+
+Use the [host monitoring guide](docs/host-monitoring.md) to enable file integrity, host journal reports and TCP pressure checks. Verify the first baseline against a trusted deployment. Monitor critical findings and coverage warnings independently of AI.
+
 ### SSH journal checks
 
 Set `scan_ssh_journal` to false on hosts without systemd. Otherwise the service user needs permission to read the SSH service journal. Check visibility as that user with `journalctl -n 5 _COMM=sshd _COMM=sshd-session _COMM=sshd-auth`. Missing access may look like an empty journal. Avoid running AEGIS as root.
@@ -100,7 +104,7 @@ Poll [service health](README.md#service-health) from a separate local monitor. T
 The service and each review command load the entire snapshot into memory. The list limit only controls output. Marking events reviewed does not reclaim space. There is no automatic expiration or deduplication. Repeated deliveries create separate records. A growing queue increases memory use and the cost of every write.
 
 1. Before maintenance, pause notification delivery and account for alerts the sender may need to replay. Stop AEGIS. Leave CrowdSec enforcement running.
-2. Copy the stopped queue, its audit log and the associated private credentials to protected backup storage. Verify the copy with `cmp` and keep it under the same access controls as the original. Messages can contain sensitive log data.
+2. Copy the stopped queue, its `.host-state` baseline if enabled, its audit log and the associated private credentials to protected backup storage. Verify the copy with `cmp` and keep it under the same access controls as the original. Messages can contain sensitive log data.
 3. To intentionally start a new queue, use a fresh path and provision it once with `require_existing_state` disabled. Re-enable the setting and update sender credentials. Verify a test alert before resuming delivery. Archived pending events remain in the old file and IDs can repeat across files.
 4. To restore a snapshot, stop the service and point `queue_path` back to a verified copy. Preserve newer events separately. AEGIS does not merge snapshots.
 

@@ -30,6 +30,9 @@ type Activation struct {
 
 // Config holds the full AEGIS SOC configuration.
 type Config struct {
+	TCPPressure          bool          `json:"tcp_pressure"`
+	FileIntegrity        bool          `json:"file_integrity"`
+	HostJournal          bool          `json:"scan_host_journal"`
 	Protocol             string        `json:"-"`
 	RequireExistingState bool          `json:"require_existing_state"`
 	SignedWebhook        bool          `json:"signed_webhook"`

@@ -144,18 +144,18 @@ function render(resetPage = true) {
       (exact
         ? e[exact] === $("search").value
         : !query ||
-          e.src_ip.includes(query) ||
+          e.origin.toLowerCase().includes(query) ||
           e.type.toLowerCase().includes(query) ||
           String(e.id) === query.replace(/^#/, "")),
   );
   $("download").disabled = !visible.length;
   $("count").textContent = fmt(visible.length);
   $("charts").innerHTML =
-    chart("Source IP", "src_ip", "globe") + chart("Scenario", "type", "pulse");
+    chart("Origin", "origin", "globe") + chart("Scenario", "type", "pulse");
   const grouped = $("group").value === "ip";
   const map = new Map();
   for (const e of visible) {
-    const key = grouped ? e.src_ip : e.id;
+    const key = grouped ? e.origin : e.id;
     if (!map.has(key)) map.set(key, []);
     map.get(key).push(e);
   }
@@ -182,7 +182,7 @@ function render(resetPage = true) {
   $("subtitle").textContent =
     view === "Investigations" ? "Assessment history" : "Alert activity";
   $("summary").textContent = grouped
-    ? fmt(groups.length) + (groups.length === 1 ? " source IP" : " source IPs")
+    ? fmt(groups.length) + (groups.length === 1 ? " origin" : " origins")
     : "Individual events";
   drawRows();
 }
@@ -200,8 +200,8 @@ function drawRows() {
           ? label(e.investigation.state)
           : e.source === "journal"
             ? "SSH journal"
-            : "CrowdSec";
-      return `<tr data-index="${start + i}"><td><strong>${stamp.slice(11)}</strong><small>${stamp.slice(0, 10)}</small></td><td><button class="link"><span class="clip">${esc(e.src_ip)}</span></button><small>${g.list.length} alert${g.list.length === 1 ? "" : "s"}</small></td><td><div class="clip" title="${esc(e.type)}">${esc(e.type)}</div><small>${sub}${g.types > 1 ? " · +" + (g.types - 1) + (g.types === 2 ? " scenario" : " scenarios") : ""}</small></td><td>${severity(g.severity)}</td><td><div class="risk">${g.risk ? `<meter min="0" max="100" value="${g.risk}"></meter>${g.risk}` : "—"}</div></td><td><span class="state ${status === "pending" || status === "reviewed" ? status : ""}">${esc(status)}</span></td><td>${icon("right")}</td></tr>`;
+            : e.source === "host" ? "Local host" : "CrowdSec";
+      return `<tr data-index="${start + i}"><td><strong>${stamp.slice(11)}</strong><small>${stamp.slice(0, 10)}</small></td><td><button class="link"><span class="clip">${esc(e.origin)}</span></button><small>${g.list.length} alert${g.list.length === 1 ? "" : "s"}</small></td><td><div class="clip" title="${esc(e.type)}">${esc(e.type)}</div><small>${sub}${g.types > 1 ? " · +" + (g.types - 1) + (g.types === 2 ? " scenario" : " scenarios") : ""}</small></td><td>${severity(g.severity)}</td><td><div class="risk">${g.risk ? `<meter min="0" max="100" value="${g.risk}"></meter>${g.risk}` : "—"}</div></td><td><span class="state ${status === "pending" || status === "reviewed" ? status : ""}">${esc(status)}</span></td><td>${icon("right")}</td></tr>`;
     })
     .join("");
   $("showing").textContent = groups.length
@@ -233,7 +233,7 @@ async function details(list, id) {
     const e = await response.json();
     if (serial !== detailRequest) return;
     $("details").innerHTML =
-      `${severity(e.severity)} <strong>${esc(e.src_ip)}</strong><h3>${esc(e.type)}</h3>
+      `${severity(e.severity)} <strong>${esc(e.source === "host" ? "Local host" : e.src_ip)}</strong><h3>${esc(e.type)}</h3>
  <div class="inspectTabs"><button id="evidenceTab" aria-pressed="true">Overview</button><button id="chatTab" aria-pressed="false">Ask AEGIS</button></div>
  <div id="caseChat" hidden></div><div id="overview">
  <div id="progress"></div>
@@ -292,7 +292,7 @@ async function refresh() {
     if (!response.ok) throw Error();
     const data = await response.json();
     $("version").textContent = data.version;
-    events = data.events.map((e) => ({ ...e, time: Date.parse(e.created_at) }));
+    events = data.events.map((e) => ({ ...e, origin: e.source === "host" ? "Host · " + e.type : e.src_ip, time: Date.parse(e.created_at) }));
     now = Date.parse(data.now);
     loaded = true;
     $("sync").className = "ok";
@@ -324,6 +324,7 @@ function navigate(name) {
   render();
 }
 for (const d of [
+  "local_review",
   "flagged",
   "below_threshold",
   "cooldown",
@@ -376,7 +377,7 @@ $("rows").onclick = (e) => {
   if (tr) {
     const g = groups[tr.dataset.index];
     details(
-      visible.filter((item) => item.src_ip === g.latest.src_ip),
+      visible.filter((item) => item.origin === g.latest.origin),
       g.latest.id,
     );
   }
@@ -431,6 +432,7 @@ const threads = new Map();
 let activity;
 let activeCase;
 const decisions = {
+  local_review: "Host finding for local review. No automatic model request or IP ban.",
   flagged:
     "Risk reached the flag threshold. Eligible high-risk assessments have no daily cap.",
   below_threshold: "Risk fell below the configured activation threshold.",
@@ -515,8 +517,8 @@ function openAssistant(key = hostThreads[0]) {
     button.textContent = "Alert #" + id;
     button.onclick = async () => {
       const pending = detailRequest + 1;
-      const source = events.find(item => item.id === id)?.src_ip;
-      await details(events.filter(item => item.src_ip === source), id);
+      const source = events.find(item => item.id === id)?.origin;
+      await details(events.filter(item => item.origin === source), id);
       if (pending === detailRequest) $("chatTab")?.click();
     };
     list.append(button);
@@ -764,7 +766,19 @@ function bindCase(e, serial, key = e.id) {
 }
 let chatSession;
 let polling = false;
+$("hostOnly").onclick = () => {
+  range = "All time";
+  navigate("Alerts Explorer");
+  $("source").value = "host";
+  $("group").value = "event";
+  render();
+};
 function renderActivity(a) {
+  const h = a.host;
+  const summary = $("coverage").querySelector("summary");
+  summary.textContent = `Host monitoring · Files ${h.integrity} · TCP ${h.tcp} · Journal ${h.journal} (${h.entries})`;
+  summary.classList.toggle("coverageWarning", /unreadable|unavailable|error|empty|limit|partial/.test(summary.textContent));
+  $("hostReports").textContent = h.journal === "off" ? "Host journal collection is off. External reports are not being read." : `Matching ClamAV, Falco or Suricata reports in the scan window: ${h.reports || "none observed"}. Missing reports can mean a quiet system, missing software or restricted journal access. Host findings require local review.`;
   const health = $("health");
   health.hidden = a.health.ready;
   health.textContent = a.health.problems.join(" ");
@@ -844,6 +858,8 @@ async function pollActivity() {
       }
     }
   } catch {
+    $("coverage").querySelector("summary").textContent = "Host monitoring · status unknown";
+    $("hostReports").textContent = "";
     activity = null;
     $("health").hidden = false;
     $("health").textContent =

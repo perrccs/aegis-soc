@@ -1060,3 +1060,11 @@ dialog.workspace {
 .agentEvidence p {
   margin: 6px 0;
 }
+#coverage {
+  margin: 10px 0 16px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+#coverage summary {
+  cursor: pointer;
+}

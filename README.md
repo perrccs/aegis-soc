@@ -8,7 +8,7 @@ ok
 
 that's the part i wanna look into. was it me? did someone else get in? what do i check first?
 
-AEGIS puts CrowdSec alerts and SSH logins in one dashboard. it runs on Linux and keeps the queue, scoring and scheduled checks in one Go process
+AEGIS puts CrowdSec alerts, SSH activity and [host findings](#what-else-does-it-watch) in one dashboard. it runs on Linux and keeps the queue, scoring and scheduled checks in one Go process
 
 also why would i waste tokens asking a model about every failed login
 
@@ -31,6 +31,7 @@ CrowdSec and Vigil stay stock. we're building the connector, the dashboard and t
 | Integration | What triggers it | What it does |
 | --- | --- | --- |
 | CrowdSec | A matching notification profile | Delivers alerts to the local webhook. CrowdSec and its bouncer retain control of blocking. |
+| [Host monitoring](docs/host-monitoring.md) | Startup and each scheduled scan when enabled | Compares configuration and TCP counters and reads selected security reports. Findings stay in local review. |
 | SSH journal | Startup and every 15 minutes by default | Checks recent authentication activity and records findings locally. |
 | [Model provider](#choose-a-model-provider) | An eligible high-risk alert or an operator question | Returns an advisory assessment. Routine chat has a shared six-request daily limit. Active high-risk requests have no daily cap. |
 | Vigil | An operator confirms a pending alert | Opens a restricted case and saves its ID. |
@@ -53,6 +54,23 @@ idk yet. seeing the alert here tells you AEGIS got it
 
 check the decision in CrowdSec. then check that your bouncer actually applied it. [here’s how to test delivery and access](docs/verification.md)
 
+## what else does it watch
+
+say someone adds a cron job and changes the SSH config. there might be zero failed logins. open **Host monitoring → Show host findings** and look for `scheduled-tasks` and `ssh-config`
+
+![Host monitoring showing four simulated configuration changes](./docs/host-monitoring.png)
+
+[Open the host screenshot](./docs/host-monitoring.png) · [setup, exact coverage and verification](docs/host-monitoring.md)
+
+- **files** compares selected account, sudo, SSH, cron, systemd, loader and hosts settings with the last readable snapshot. the first scan sets the baseline. verify that starting point yourself
+- **journal** looks for account changes, privilege activity, access denials, firewall bursts, process crashes and kernel resource warnings
+- **TCP** checks for rising listen drops or SYN cookies. a busy service can do that too
+- **external reports** can come from ClamAV for malware, Falco for processes and containers, and Suricata for network alerts. you need those sensors running and sending [compatible journal messages](docs/host-monitoring.md#journal-and-external-tools). installing AEGIS alone doesn't give you those detections
+
+**already running an older config?** the sample enables `file_integrity`, `scan_host_journal` and `tcp_pressure`. add those three as `true` in your active config and restart the updated service. omitted switches stay off. if a check is empty or unreadable, verify it before trusting it
+
+host alerts show up as **local review**. they don't trigger an IP ban or spend tokens on their own. ask “check host” for a free local summary. for actual blocking, verify the CrowdSec decision and the bouncer independently
+
 ## security console
 
 **yes theres dark mode**
@@ -72,7 +90,7 @@ run `./scripts/build.sh` then `./scripts/run.sh` and open [the dashboard on 8088
 btw the screenshots use fake alerts. a fresh queue is supposed to be empty
 
 - **Ask AEGIS** beside refresh opens [main chat](#can-i-just-ask-it-what-happened). sign in as an operator to see it
-- **Alerts Explorer** groups the latest 5,000 entries by IP. hit `/` to search. click an IP or scenario in the legend for an exact match. try the last hour, day, week or everything loaded
+- **Alerts Explorer** groups the latest 5,000 entries by IP or host category. hit `/` to search. click an IP or scenario in the legend for an exact match. try the last hour, day, week or everything loaded
 - **Investigations** shows attempts, including failed ones. click a row for the evidence, report and timeline. your current filters still apply
 - **SSH Journal** shows what the reader found. the chart icon opens Prometheus metrics
 - **Export** gives you filtered JSON summaries. local messages, journal cursors and report text stay out. **source IPs are still in the export**
@@ -141,7 +159,7 @@ in this example the model asked for recent alerts and monitoring status. after r
 
 [Open the agent screenshot](./docs/agent-review.png) · simulated provider and synthetic alerts
 
-the model chooses from five read-only checks. it can look at pending alerts, compare two hours of pending counts, check monitoring and SSH collection, read service status or check cached maintenance notices. the counts exclude reviewed alerts. it can’t type commands into a shell, create VMs, probe for vulnerabilities, scan files or change firewall rules
+the model chooses from six read-only checks. it can summarize host findings and coverage, look at pending alerts, compare two hours of pending counts, check monitoring and SSH collection, read service status or check cached maintenance notices. the counts exclude reviewed alerts. it can’t type commands into a shell, create VMs, probe for vulnerabilities, scan files or change firewall rules
 
 you can ask a follow-up. the provider gets this question, the selected results and excerpts from up to two earlier successful agent exchanges in the same thread. **side question** keeps its own context. reload to clear both
 
@@ -188,6 +206,7 @@ flowchart TD
     C[CrowdSec Security Engine] --> H[HTTP notification]
     C --> B[CrowdSec decisions and bouncer]
     H --> V[AEGIS webhook validation]
+    D[Host files, journal and TCP counters] -->|Local review| Q
     J[Local SSH journal] --> S[Scheduled SSH check]
     V --> P[Allowlist and local scoring]
     S --> P
@@ -497,7 +516,7 @@ the sample only allowlists `127.0.0.1`. check your own overrides. AEGIS compares
 | Default | Question | Behavior |
 | --- | --- | --- |
 | 10 minutes | Are these alerts related? | Compare different scenario labels from the same IP when a new event arrives. |
-| 15 minutes | What deserves another look? | Read the SSH journal, group pending events, then consider eligible events for assessment. The first check runs at startup. |
+| 15 minutes | What deserves another look? | Run enabled host and SSH checks, group pending IP events, then consider eligible events for assessment. The first check runs at startup. |
 | 1 hour | Have we already acted on this source? | Suppress repeat flags and independently limit live investigations for the same IP. |
 
 medium starts at **40**, high at **60** and critical at **90**
@@ -514,7 +533,7 @@ did AEGIS already reserve a model call for that IP? then the live cooldown still
 
 ### it showed up in the scan so why didnt the model run
 
-the scanner groups pending events by IP. it looks back one hour or one scan interval, whichever is longer. any one of these is enough for a finding
+the scanner groups pending network and SSH events by IP. host events stay separate. it looks back one hour or one scan interval, whichever is longer. any one of these is enough for a finding
 
 - At least one critical alert.
 - A high alert and at least two distinct scenarios.
@@ -821,9 +840,12 @@ it loads one file over the built-in defaults. it doesn't merge the two JSON file
 | --- | --- | --- |
 | `listen_addr` | `127.0.0.1:8088` | Can your local metrics collector reach it? |
 | `crowdsec_webhook_addr` | `127.0.0.1:9001` | Does the notification target use this host and port? |
-| `require_existing_state` | `false` | Set to true after initial setup to require all state files. |
+| `require_existing_state` | `false` | Set to true after initial setup to require the queue, audit log and credentials. |
 | `queue_path` | `data/events.json` | Is the parent directory private, writable and on persistent storage? |
 | `scan_interval` | `15m` | How long can you wait for journal findings? Minimum accepted interval is one second. |
+| `scan_host_journal` | `true` | Check journal access for host and external reports. |
+| `file_integrity` | `true` | Verify the first baseline and protect the queue’s `.host-state` file. |
+| `tcp_pressure` | `true` | Verify access to the intended network namespace and procfs. |
 | `scan_ssh_journal` | `true` | Can this service account see SSH authentication records? |
 | `resource_mode` | `normal` | Should live requests be allowed on this machine? |
 | `ai_activation.minimum_risk_score` | `80` | Which events should receive an immediate flag? |
@@ -921,6 +943,9 @@ counters appear on first use and reset on restart. compare the same time window.
 | `aegis_scan_findings_total` | Findings logged for a new or changed source group |
 | `aegis_journal_findings_total` | SSH findings saved from the journal |
 | `aegis_journal_incomplete_total` | Reads with unreadable entries or at the 5,000-entry limit |
+| `aegis_host_findings_total` | New host findings stored |
+| `aegis_host_critical_total` | Critical host findings stored |
+| `aegis_host_coverage_warnings_total` | Host scans with gaps or no visible journal entries when enabled |
 | `aegis_journal_errors_total` | Journal collection or storage errors |
 | `aegis_automatic_deferred_total` | Times the worker paused for request spacing. One event may cause multiple pauses. |
 | `aegis_model_requests_total` | Automatic and manual attempts across providers |
