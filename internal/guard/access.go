@@ -76,7 +76,7 @@ func (a *Access) Console(next http.Handler) http.Handler {
 				return
 			}
 		}
-		r.Header.Set("X-Aegis-Role", user)
+		r.Header.Set("X-Alya-Role", user)
 		r.Header.Del("Authorization")
 		next.ServeHTTP(w, r)
 	})
@@ -99,7 +99,7 @@ func (a *Access) Webhook(next http.Handler) http.Handler {
 				http.Error(w, "Invalid request", 413)
 				return
 			}
-			if err := a.verify(r.Header.Get("X-Aegis-Timestamp"), r.Header.Get("X-Aegis-Signature"), body, time.Now()); err != nil {
+			if err := a.verify(r.Header.Get("X-Alya-Timestamp"), r.Header.Get("X-Alya-Signature"), body, time.Now()); err != nil {
 				if errors.Is(err, errReplayFull) {
 					http.Error(w, "Signature cache busy", http.StatusServiceUnavailable)
 					return

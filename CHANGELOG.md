@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.15.0
+
+- **Breaking change.** Standardize environment variables, HTTP headers, metrics, sensor containers, fleet inventory and storage keys on ALYA. Follow the [migration guide](docs/sensors.md#upgrading-to-v0150) before upgrading.
+- Stop accepting previous service layouts and local override names automatically. The queue format is unchanged.
+
 ## v0.14.0
 
 - Rename the executable to `alya`, the sample to `configs/alya.json`, the systemd unit to `alya-soc.service` and the fleet module to `alya_status.py`. Use ALYA for exports, offline kit filenames and console labels.
@@ -35,7 +40,7 @@
 
 - Add operator chat for local monitoring, separate side questions, optional model explanations and opt-in Microsoft threat headlines.
 
-- Start without a default provider and use one private profile for scheduled reviews and chat. Set `AEGIS_PROVIDER_DIR=off` to disable inference.
+- Start without a default provider and use one private profile for scheduled reviews and chat. Set `ALYA_PROVIDER_DIR=off` to disable inference.
 - Support Responses, Azure v1 Chat Completions, Gemini generateContent and native Ollama alongside existing protocols.
 - Add provider-neutral counters. See [migration notes](docs/provider-migration.md) for existing credentials and dashboards.
 
@@ -56,7 +61,7 @@
 
 - Added authenticated liveness and readiness endpoints and a dashboard warning for interrupted monitoring.
 - Queue writes now check for unexpected changes before replacing a snapshot. Audit writes refuse a detached or changed log.
-- Added a [recovery guide](RECOMMENDATIONS.md#readiness-failures). Stop AEGIS before restoring or rotating its files.
+- Added a [recovery guide](RECOMMENDATIONS.md#readiness-failures). Stop ALYA before restoring or rotating its files.
 
 ## v0.6.0
 

@@ -31,7 +31,7 @@ var caseID = regexp.MustCompile(`^case-[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9a-f]{8}$`)
 var identifier = regexp.MustCompile(`^[a-zA-Z0-9_:.@-]{1,128}$`)
 
 func VigilFromEnv(record func(string) error) (*Vigil, error) {
-	origin, path, reader := os.Getenv("AEGIS_VIGIL_URL"), os.Getenv("AEGIS_VIGIL_TOKEN_FILE"), os.Getenv("AEGIS_VIGIL_READER")
+	origin, path, reader := os.Getenv("ALYA_VIGIL_URL"), os.Getenv("ALYA_VIGIL_TOKEN_FILE"), os.Getenv("ALYA_VIGIL_READER")
 	if origin == "" && path == "" && reader == "" {
 		return nil, nil
 	}
@@ -45,7 +45,7 @@ func VigilFromEnv(record func(string) error) (*Vigil, error) {
 	}
 	token, err := guard.ReadSecret(path)
 	if err != nil || !strings.HasPrefix(token, "vgl_api_") || len(token) < 16 {
-		return nil, errors.New("set AEGIS_VIGIL_TOKEN_FILE to a private Vigil API token file")
+		return nil, errors.New("set ALYA_VIGIL_TOKEN_FILE to a private Vigil API token file")
 	}
 	client := &http.Client{Timeout: 15 * time.Second, Transport: &http.Transport{}, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	return &Vigil{u.Scheme + "://" + u.Host + "/api/v1/cases", token, reader, client, record}, nil
@@ -95,7 +95,7 @@ func (v *Vigil) create(ctx context.Context, e queue.Event) (id string, rejected 
 
 func (v *Vigil) handoff(q *queue.Queue) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if v == nil || r.Header.Get("X-Aegis-Role") != "operator" || r.Header.Get("Origin") != "http://"+r.Host || r.Header.Get("X-Aegis-Vigil") != "1" || r.Header.Get("Content-Type") != "application/json" {
+		if v == nil || r.Header.Get("X-Alya-Role") != "operator" || r.Header.Get("Origin") != "http://"+r.Host || r.Header.Get("X-Alya-Vigil") != "1" || r.Header.Get("Content-Type") != "application/json" {
 			http.Error(w, "Operator confirmation required.", 403)
 			return
 		}

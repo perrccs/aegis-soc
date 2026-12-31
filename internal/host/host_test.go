@@ -166,9 +166,9 @@ func TestContainerReports(t *testing.T) {
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
 	for name, msg := range map[string]string{
-		"aegis-falco":    `{"priority":"Warning","rule":"PRIVATE"}`,
-		"aegis-suricata": `{"event_type":"alert","alert":{"signature":"PRIVATE"}}`,
-		"unrelated":      `{"priority":"Warning","rule":"PRIVATE"}`,
+		"alya-falco":    `{"priority":"Warning","rule":"PRIVATE"}`,
+		"alya-suricata": `{"event_type":"alert","alert":{"signature":"PRIVATE"}}`,
+		"unrelated":     `{"priority":"Warning","rule":"PRIVATE"}`,
 	} {
 		if err := enc.Encode(map[string]string{"__CURSOR": name, "_COMM": "dockerd", "CONTAINER_NAME": name, "MESSAGE": msg}); err != nil {
 			t.Fatal(err)

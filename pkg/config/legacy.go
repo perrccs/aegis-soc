@@ -32,7 +32,7 @@ func ClearProviderEnv() {
 	for _, name := range legacyVars {
 		os.Unsetenv(name)
 	}
-	os.Unsetenv("AEGIS_PROVIDER_DIR")
+	os.Unsetenv("ALYA_PROVIDER_DIR")
 }
 
 func validDestination(c *Config) bool {

@@ -4,13 +4,13 @@ title = "ALYA credential checks"
 useDefault = true
 
 [[rules]]
-id = "aegis-provider-token"
+id = "alya-provider-token"
 description = "Model provider or Vigil credential"
 regex = '''\b(?:nvapi-|vgl_api_|gsk_|hf_|AIza)[A-Za-z0-9._=-]{24,}'''
 keywords = ["nvapi-", "vgl_api_", "gsk_", "hf_", "AIza"]
 
 [[rules]]
-id = "aegis-operator-credential"
+id = "alya-operator-credential"
 description = "ALYA dashboard or webhook credential assignment"
 regex = '''(?i)\b(?:webhook|operator|viewer)[_-]?(?:key|token|password)?["\x27]?\s*[:=]\s*["\x27]?([a-f0-9]{64})\b'''
 secretGroup = 1

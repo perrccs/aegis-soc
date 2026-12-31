@@ -79,10 +79,10 @@ func (s *Scheduler) RunScans(ctx context.Context) {
 			state := batch.state()
 			if err != nil {
 				state = "error"
-				metrics.Inc("aegis_journal_errors_total")
+				metrics.Inc("alya_journal_errors_total")
 				log.Printf("SSH journal unavailable: %v", err)
 			} else if state == "limit" || state == "partial" {
-				metrics.Inc("aegis_journal_incomplete_total")
+				metrics.Inc("alya_journal_incomplete_total")
 				log.Printf("SSH journal coverage warning: %s (%d entries, %d unreadable)", state, batch.entries, batch.skipped)
 			}
 			s.progressMu.Lock()
@@ -97,12 +97,12 @@ func (s *Scheduler) RunScans(ctx context.Context) {
 		s.phase("Correlating alerts")
 		events := s.q.RecentPending(time.Now().Add(-max(time.Hour, s.cfg.ScanDuration)))
 		current := findings(events)
-		metrics.Inc("aegis_scans_total")
+		metrics.Inc("alya_scans_total")
 		for ip, id := range current {
 			if old, ok := previous[ip]; ok && old == id {
 				continue
 			}
-			metrics.Inc("aegis_scan_findings_total")
+			metrics.Inc("alya_scan_findings_total")
 			log.Printf("local scan: suspicious activity, inspect event %d", id)
 		}
 		previous = current

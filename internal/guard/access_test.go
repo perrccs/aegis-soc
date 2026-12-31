@@ -43,8 +43,8 @@ func TestAccessAndAudit(t *testing.T) {
 	post := func(bearer, ts, sig, body string) int {
 		r := httptest.NewRequest("POST", "/", strings.NewReader(body))
 		r.Header.Set("Authorization", "Bearer "+bearer)
-		r.Header.Set("X-Aegis-Timestamp", ts)
-		r.Header.Set("X-Aegis-Signature", sig)
+		r.Header.Set("X-Alya-Timestamp", ts)
+		r.Header.Set("X-Alya-Signature", sig)
 		w := httptest.NewRecorder()
 		a.Webhook(next).ServeHTTP(w, r)
 		return w.Code

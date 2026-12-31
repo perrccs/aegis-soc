@@ -82,14 +82,14 @@ func (s *receiver) handleCrowdSec(w http.ResponseWriter, r *http.Request) {
 	}
 	event, err = s.sched.Enqueue(event)
 	if err != nil {
-		metrics.Inc("aegis_queue_errors_total")
+		metrics.Inc("alya_queue_errors_total")
 		http.Error(w, "enqueue failed", 500)
 		return
 	}
-	metrics.Inc("aegis_alerts_total")
+	metrics.Inc("alya_alerts_total")
 	if event.Level == 1 {
-		metrics.Inc("aegis_escalations_total")
-		metrics.Inc("aegis_ai_" + event.Decision + "_total")
+		metrics.Inc("alya_escalations_total")
+		metrics.Inc("alya_ai_" + event.Decision + "_total")
 	}
 
 	w.WriteHeader(http.StatusAccepted)

@@ -870,8 +870,8 @@ function bindCase(e, serial, key = e.id) {
           signal: thread.controller?.signal,
           headers: {
             "Content-Type": "application/json",
-            "X-Aegis-Chat": "1",
-            "X-Aegis-Session": chatSession,
+            "X-Alya-Chat": "1",
+            "X-Alya-Session": chatSession,
           },
           body: JSON.stringify({
             question,
@@ -1111,7 +1111,7 @@ function bindVigil(e) {
     try {
       const r = await fetch("/api/events/" + e.id + "/vigil", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "X-Aegis-Vigil": "1" },
+        headers: { "Content-Type": "application/json", "X-Alya-Vigil": "1" },
         body: JSON.stringify({ confirm: true, created_at: e.created_at }),
       });
       if (!r.ok) {

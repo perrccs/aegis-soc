@@ -34,7 +34,7 @@ LimitCORE=0
 # LoadCredential=base-url:/etc/alya-soc/provider/base-url
 # LoadCredential=model:/etc/alya-soc/provider/model
 # LoadCredential=key:/etc/alya-soc/provider/key
-# Environment=AEGIS_PROVIDER_DIR=%d
+# Environment=ALYA_PROVIDER_DIR=%d
 # Optional journal access grants visibility into other services too.
 # SupplementaryGroups=systemd-journal
 

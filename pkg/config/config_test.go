@@ -112,7 +112,7 @@ func TestInvalidDeploymentSettings(t *testing.T) {
 }
 
 func TestHostChecksDefaultOnAndRespectOptOut(t *testing.T) {
-	t.Setenv("AEGIS_PROVIDER_DIR", "off")
+	t.Setenv("ALYA_PROVIDER_DIR", "off")
 	for _, tt := range []struct {
 		data string
 		want bool

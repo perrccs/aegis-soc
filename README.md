@@ -177,7 +177,7 @@ run `uname -m` to check your machine. pick `amd64` for `x86_64` or `arm64` for `
 
 ```bash
 sha256sum --ignore-missing -c SHA256SUMS &&
-unzip alya-soc-v0.14.0-linux-amd64.zip &&
+unzip alya-soc-v0.15.0-linux-amd64.zip &&
 ./alya --version
 ```
 
@@ -185,14 +185,14 @@ unzip alya-soc-v0.14.0-linux-amd64.zip &&
 
 ```bash
 sha256sum --ignore-missing -c SHA256SUMS &&
-tar -xzf alya-soc-v0.14.0-linux-amd64.tar.gz &&
+tar -xzf alya-soc-v0.15.0-linux-amd64.tar.gz &&
 ./alya --version
 ```
 
 check that your archive says `OK`. if your ZIP app stripped Linux permissions, run `chmod +x alya scripts/install scripts/sensors scripts/offline-kit` after verification. for a temporary trial, run the following as a regular user in the extracted directory
 
 ```bash
-AEGIS_PROVIDER_DIR=off ./alya --config configs/alya.json
+ALYA_PROVIDER_DIR=off ./alya --config configs/alya.json
 ```
 
 open [the console](http://127.0.0.1:8088/) on that machine and use the operator password in `data/events.json.access/operator`. the sample enables local checks, so this trial can record real host findings. the lab below disables those readers
@@ -241,8 +241,8 @@ cat > "$lab/config.json" <<EOF
   "scan_ssh_journal": false
 }
 EOF
-unset AEGIS_VIGIL_URL AEGIS_VIGIL_TOKEN_FILE AEGIS_VIGIL_READER
-AEGIS_PROVIDER_DIR=off ./scripts/run.sh --config "$lab/config.json"
+unset ALYA_VIGIL_URL ALYA_VIGIL_TOKEN_FILE ALYA_VIGIL_READER
+ALYA_PROVIDER_DIR=off ./scripts/run.sh --config "$lab/config.json"
 ```
 
 passwords for this run live in `$lab/events.json.access/`. use the file matching your browser login, `viewer` or `operator`
@@ -282,10 +282,10 @@ ID 2 is where the scenario changed. by ID 3 the same IP was already on cooldown.
 
 ```bash
 ./scripts/run.sh --config "$lab/config.json" show 2
-printf 'user = "viewer:%s"\n' "$(<"$lab/events.json.access/viewer")" | curl -K - -fsS http://127.0.0.1:18080/metrics | grep '^aegis_'
+printf 'user = "viewer:%s"\n' "$(<"$lab/events.json.access/viewer")" | curl -K - -fsS http://127.0.0.1:18080/metrics | grep '^alya_'
 ```
 
-look for `aegis_alerts_total 4`, `aegis_escalations_total 4` and `aegis_ai_flagged_total 1`
+look for `alya_alerts_total 4`, `alya_escalations_total 4` and `alya_ai_flagged_total 1`
 
 give it ten seconds for the next scan and run the metrics command again. you should see a scan finding too. the model request counter shouldn't even exist in this fresh process
 
@@ -309,9 +309,7 @@ when you're done, keep the test credentials private and clean up that specific t
 
 ## install on a server
 
-**upgrading from v0.13.0 or earlier?** back up your config, queue and credentials first. the installer updates an existing `aegis-soc.service` in place using its old paths, including `/usr/local/bin/aegis-soc` and `/opt/aegis-sensors`. the commands below use the new names for fresh installs. don't start both services
-
-from a checkout, `scripts/run.sh` prefers `configs/alya.local.json` and still reads `configs/aegis.local.json` if the new override is absent. existing `AEGIS_*` settings, metrics, webhook headers and sensor container names still work
+**upgrading from v0.14.0 or earlier?** [read the migration steps first](docs/sensors.md#upgrading-to-v0150). v0.15.0 uses `ALYA_*` settings, `X-Alya-*` headers and `alya_*` metrics. update senders, dashboards, sensor containers and service overrides together. back up the queue and credentials before switching
 
 start with a verified Linux release from v0.11.0 or later. the installer starts services immediately. stop any temporary trial using the same ports, check the [system requirements and privileges](docs/sensors.md#install-the-stack) and back up existing state before upgrading
 
@@ -407,7 +405,7 @@ this example is for a **same-host, IP-only test profile**. leave `group_threshol
 
 ```yaml
 type: http
-name: aegis_local
+name: alya_local
 log_level: info
 group_threshold: 1
 format: |
@@ -422,7 +420,7 @@ headers:
 ```
 
 1. add this to CrowdSec's HTTP notifications. keep the ones you already have
-2. add `aegis_local` to the profile you want. limit it to alerts with a source IP and scenario
+2. add `alya_local` to the profile you want. limit it to alerts with a source IP and scenario
 3. look at the rendered body. check the new row in `pending` and the webhook counter
 4. decide how real scenarios map to severity before you let them trigger paid requests. **the example sends everything as medium**
 
@@ -552,9 +550,9 @@ you need two things from Vigil
 store the token outside the repo. the ALYA service user should own the file with mode `0600`. stop the old process first. set all three variables where you launch ALYA and replace the example origin and reader
 
 ```bash
-export AEGIS_VIGIL_URL=https://vigil.example.org
-export AEGIS_VIGIL_TOKEN_FILE="$HOME/.config/alya/vigil.token"
-export AEGIS_VIGIL_READER=person-id-from-vigil
+export ALYA_VIGIL_URL=https://vigil.example.org
+export ALYA_VIGIL_TOKEN_FILE="$HOME/.config/alya/vigil.token"
+export ALYA_VIGIL_READER=person-id-from-vigil
 ./scripts/run.sh
 ```
 
@@ -599,7 +597,7 @@ the scheduled check decides what qualifies for automatic review. in main chat, *
 
 | goal | configuration | result |
 | --- | --- | --- |
-| run locally | `AEGIS_PROVIDER_DIR=off` | local scores, flags and scheduled checks |
+| run locally | `ALYA_PROVIDER_DIR=off` | local scores, flags and scheduled checks |
 | estimate demand | `ai_activation.shadow_mode` set to `true` | simulated reservations and `would_activate` decisions |
 | request assessments | provider configured, activation enabled, shadow off and `normal` or `economy` resource mode | eligible pending events can reach the configured endpoint |
 | pause model traffic | `resource_mode` set to `offline` or `critical` | keep local collection and scans running |
@@ -720,7 +718,7 @@ run this in Bash as the service user after building ALYA. use a fresh directory 
   printf '\n'
   printf '%s\n' "$secret" > "$dir/key"
   unset secret
-  AEGIS_PROVIDER_DIR="$dir" ./scripts/run.sh
+  ALYA_PROVIDER_DIR="$dir" ./scripts/run.sh
 )
 ```
 
@@ -751,7 +749,7 @@ keyless profiles need a numeric loopback address. leave the `key` file out entir
 ### restart or switch
 
 ```bash
-AEGIS_PROVIDER_DIR="$HOME/.config/alya/providers/ollama" ./scripts/run.sh
+ALYA_PROVIDER_DIR="$HOME/.config/alya/providers/ollama" ./scripts/run.sh
 ```
 
 replace `ollama` with your profile name. in a service manager use the full absolute directory path
@@ -760,7 +758,7 @@ reload the dashboard after restarting and verify the host and model shown in mai
 
 saved reports stay available locally and out of chat prompts. switching profiles keeps the queue's routine count and previous reservations
 
-restart with `AEGIS_PROVIDER_DIR=off` to turn off the provider. local scans keep running. you can also pause requests with `offline` resource mode while keeping the profile loaded
+restart with `ALYA_PROVIDER_DIR=off` to turn off the provider. local scans keep running. you can also pause requests with `offline` resource mode while keeping the profile loaded
 
 ## service health
 

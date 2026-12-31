@@ -184,13 +184,13 @@ func (s *Scheduler) modelTurn(ctx context.Context, id uint, prompt, action strin
 			return "", errors.New("Routine request limit reached. Resets at midnight UTC.")
 		}
 	} else {
-		metrics.Inc("aegis_high_risk_chats_total")
+		metrics.Inc("alya_high_risk_chats_total")
 	}
-	metrics.Inc("aegis_model_requests_total")
-	metrics.Inc("aegis_chat_requests_total")
+	metrics.Inc("alya_model_requests_total")
+	metrics.Inc("alya_chat_requests_total")
 	reply, err := s.client.Investigate(ctx, prompt)
 	if err != nil {
-		metrics.Inc("aegis_model_errors_total")
+		metrics.Inc("alya_model_errors_total")
 		return "", errors.New("Model request failed. Check the selected profile, endpoint and model access. Failed routine attempts count toward the daily limit.")
 	}
 	if s.sensitive(reply) {

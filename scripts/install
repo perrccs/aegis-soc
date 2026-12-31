@@ -65,25 +65,16 @@ def provision(offline, interface):
     run("systemctl", "enable", "docker.service")
 
 
-def select_layout(root=Path("/")):
-    # DynamicUser ties the service identity to its state directory. Never
-    # silently initialize a new queue over an existing deployment.
-    global BIN, CONFIG, UNIT, JOURNAL, SENSORS
-    old = root / "etc/systemd/system/aegis-soc.service"
-    new = root / "etc/systemd/system/alya-soc.service"
-    previous = (old, root / "etc/aegis-soc", root / "var/lib/aegis-soc")
-    if not any(os.path.lexists(p) for p in previous):
-        return
-    if any(os.path.lexists(p) for p in (new, root / "etc/alya-soc", root / "var/lib/alya-soc")):
-        raise SystemExit("Both ALYA and AEGIS paths exist. Check the active service before upgrading.")
-    if old.is_symlink() or not old.is_file() or not (root / "etc/aegis-soc/config.json").is_file():
-        raise SystemExit("Incomplete AEGIS installation. Restore the unit and config before upgrading.")
-    BIN = root / "usr/local/bin/aegis-soc"
-    UNIT = old
-    CONFIG = root / "etc/aegis-soc/config.json"
-    JOURNAL = old.parent / "aegis-soc.service.d/30-journal.conf"
-    SENSORS = root / "opt/aegis-sensors"
-    print("Upgrading existing aegis-soc.service in place.")
+def check_layout(root=Path("/")):
+    # A second DynamicUser service would silently start with a new queue.
+    for unit in (root / "etc/systemd/system").glob("*-soc.service"):
+        if unit.name == UNIT.name or unit.is_symlink() or not unit.is_file():
+            continue
+        if b"local alert monitor" in unit.read_bytes():
+            raise SystemExit("Previous monitoring unit found. Follow the migration in docs/sensors.md.")
+    for state in (root / "var/lib").glob("*-soc"):
+        if state.name != UNIT.stem and (state / "data/events.json.access").is_dir():
+            raise SystemExit("Previous queue found. Follow the migration in docs/sensors.md.")
 
 
 def install(args):
@@ -116,7 +107,7 @@ def main():
     os.environ.clear()
     os.environ.update(PATH="/usr/sbin:/usr/bin:/sbin:/bin", HOME="/root", LANG="C")
     os.umask(0o022)
-    select_layout()
+    check_layout()
     install(args)
 
 

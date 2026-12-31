@@ -32,30 +32,30 @@ these are the [sample defaults](../configs/alya.json). check [which config is ac
 on a normal install you can get the counters here
 
 ```bash
-curl -u viewer -fsS http://127.0.0.1:8088/metrics | grep '^aegis_'
+curl -u viewer -fsS http://127.0.0.1:8088/metrics | grep '^alya_'
 ```
 
 counters appear on first use and reset on restart. compare the same time window. a missing counter in a fresh process can just mean that thing hasn't happened yet
 
 | counter | what it tells you |
 | --- | --- |
-| `aegis_alerts_total` | webhook events saved successfully |
-| `aegis_escalations_total` | webhook events routed to level 1 |
-| `aegis_ai_flagged_total` | webhook events flagged by the live-mode arrival policy |
-| `aegis_ai_cooldown_total` | webhook escalations suppressed by the local cooldown |
-| `aegis_queue_errors_total` | webhook writes that failed |
-| `aegis_scans_total` | periodic checks that reached the local findings stage |
-| `aegis_scan_findings_total` | findings logged for a new or changed source group |
-| `aegis_journal_findings_total` | SSH findings saved from the journal |
-| `aegis_journal_incomplete_total` | reads with unreadable entries or at the 5,000-entry limit |
-| `aegis_host_findings_total` | new host findings stored |
-| `aegis_host_critical_total` | critical host findings stored |
-| `aegis_host_coverage_warnings_total` | host scans with gaps or no visible journal entries when enabled |
-| `aegis_journal_errors_total` | journal collection or storage errors |
-| `aegis_automatic_deferred_total` | times the worker paused for request spacing. one event may cause multiple pauses. |
-| `aegis_model_requests_total` | automatic and manual attempts across providers |
-| `aegis_chat_requests_total` | manual attempts included in the model total |
-| `aegis_model_errors_total` | failed assessment calls |
+| `alya_alerts_total` | webhook events saved successfully |
+| `alya_escalations_total` | webhook events routed to level 1 |
+| `alya_ai_flagged_total` | webhook events flagged by the live-mode arrival policy |
+| `alya_ai_cooldown_total` | webhook escalations suppressed by the local cooldown |
+| `alya_queue_errors_total` | webhook writes that failed |
+| `alya_scans_total` | periodic checks that reached the local findings stage |
+| `alya_scan_findings_total` | findings logged for a new or changed source group |
+| `alya_journal_findings_total` | SSH findings saved from the journal |
+| `alya_journal_incomplete_total` | reads with unreadable entries or at the 5,000-entry limit |
+| `alya_host_findings_total` | new host findings stored |
+| `alya_host_critical_total` | critical host findings stored |
+| `alya_host_coverage_warnings_total` | host scans with gaps or no visible journal entries when enabled |
+| `alya_journal_errors_total` | journal collection or storage errors |
+| `alya_automatic_deferred_total` | times the worker paused for request spacing. one event may cause multiple pauses. |
+| `alya_model_requests_total` | automatic and manual attempts across providers |
+| `alya_chat_requests_total` | manual attempts included in the model total |
+| `alya_model_errors_total` | failed assessment calls |
 
 compare the request counters with your provider bill for the same week. then read a few reports. check whether they pointed you to anything you would've missed
 
@@ -110,7 +110,7 @@ the next test separates a valid webhook token from a successful delivery. we'll 
 the last thing we did was stop ALYA and review ID 2. in terminal A restart it with the same lab config. if you closed that terminal, set `lab` to the original directory first. keep the Vigil variables unset like in step 2
 
 ```bash
-AEGIS_PROVIDER_DIR=off ./scripts/run.sh --config "$lab/config.json"
+ALYA_PROVIDER_DIR=off ./scripts/run.sh --config "$lab/config.json"
 ```
 
 in terminal B we're gonna send the same fake event three ways. keep shell tracing off so it doesn't print the webhook token

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Local fallback for clones without GitHub branch rules.
 set -euo pipefail
-scanner="$(git rev-parse --git-path aegis-tools/gitleaks)"
+scanner="$(git rev-parse --git-path alya-tools/gitleaks)"
 if [[ ! -x "$scanner" ]]; then
     scanner=gitleaks
 fi

@@ -80,7 +80,7 @@ Check that the expected bouncer is enabled and polling recently. Confirm the mat
 2. Configure [CrowdSec delivery](../README.md#connect-crowdsec) using the webhook credential. For CrowdSec v1.8.3, run the following from an account with access to the notification configuration.
 
    ```bash
-   cscli notifications test aegis_local --alert '{"scenario":"lab/notification","source":{"ip":"192.0.2.96","scope":"Ip","value":"192.0.2.96"}}'
+   cscli notifications test alya_local --alert '{"scenario":"lab/notification","source":{"ip":"192.0.2.96","scope":"Ip","value":"192.0.2.96"}}'
    ```
 
 3. Confirm the alert in the dashboard. The test command can exercise a plugin even when no profile references it. Separately check that an alert matching the intended profile reaches ALYA. Preserve existing remediation profiles.

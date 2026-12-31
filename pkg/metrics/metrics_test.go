@@ -21,12 +21,12 @@ func TestScrapeOrderAndValues(t *testing.T) {
 
 func TestProviderCounters(t *testing.T) {
 	counters = make(map[string]uint64)
-	Inc("aegis_model_requests_total")
-	Inc("aegis_model_errors_total")
+	Inc("alya_model_requests_total")
+	Inc("alya_model_errors_total")
 	w := httptest.NewRecorder()
 	Handler().ServeHTTP(w, httptest.NewRequest("GET", "/metrics", nil))
 	for _, key := range []string{"model_requests", "model_errors", "nim_requests", "nim_errors"} {
-		if !strings.Contains(w.Body.String(), "aegis_"+key+"_total 1\n") {
+		if !strings.Contains(w.Body.String(), "alya_"+key+"_total 1\n") {
 			t.Error("missing counter", key)
 		}
 	}

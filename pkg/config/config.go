@@ -147,7 +147,7 @@ func Load(path string) (*Config, error) {
 			return nil, fmt.Errorf("listeners must use a numeric loopback IP and port")
 		}
 	}
-	switch dir := os.Getenv("AEGIS_PROVIDER_DIR"); dir {
+	switch dir := os.Getenv("ALYA_PROVIDER_DIR"); dir {
 	case "off": // Explicitly disable inference even if a key is inherited.
 	case "":
 		err = legacy.load(cfg)

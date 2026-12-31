@@ -20,7 +20,7 @@ PINS = json.loads((CONFIG / "images.json").read_text())
 CACHE = ROOT / "sensor-cache"
 RULES = CACHE / ("rules-" + PINS["suricata"]["version"])
 ARCHIVE = CACHE / "images.tar"
-LABEL = "org.aegis-soc.sensor"
+LABEL = "org.alya-soc.sensor"
 ARCH = {"aarch64": "arm64", "x86_64": "amd64"}.get(platform.machine())
 FALCO = ["/usr/bin/falco", "-o", "engine.kind=modern_ebpf",
          "-o", "webserver.enabled=false", "-o", "syslog_output.enabled=false",
@@ -213,7 +213,7 @@ def interface(requested):
 
 
 def run_args(name, nic):
-    args = ["run", "-d", *BASE, "--name", "aegis-" + name, "--label", LABEL + "=" + name,
+    args = ["run", "-d", *BASE, "--name", "alya-" + name, "--label", LABEL + "=" + name,
             "--restart=unless-stopped", "--log-driver=journald", "--read-only",
             "--tmpfs", "/tmp:rw,nosuid,nodev,noexec"]
     if name == "falco":
@@ -228,7 +228,7 @@ def run_args(name, nic):
 
 
 def existing(name):
-    container = "aegis-" + name
+    container = "alya-" + name
     ids = docker("ps", "-aq", "--no-trunc", "--filter", "name=^/" + container + "$",
                  capture=True)
     if not ids:

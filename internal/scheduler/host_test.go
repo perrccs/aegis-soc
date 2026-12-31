@@ -12,7 +12,7 @@ import (
 )
 
 func TestHostFindingsLocalOnly(t *testing.T) {
-	t.Setenv("AEGIS_PROVIDER_DIR", "off")
+	t.Setenv("ALYA_PROVIDER_DIR", "off")
 	c, err := config.Load("")
 	if err != nil {
 		t.Fatal(err)

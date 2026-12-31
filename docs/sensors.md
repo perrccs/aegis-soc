@@ -10,7 +10,7 @@
 
 ## Install the stack
 
-The examples use v0.14.0 fresh install paths. On an existing AEGIS systemd installation the installer preserves `aegis-soc.service`, `/etc/aegis-soc`, `/var/lib/aegis-soc`, `/usr/local/bin/aegis-soc` and `/opt/aegis-sensors`. Use those paths when checking the upgraded service. Resolve mixed or incomplete installations before upgrading.
+These examples use v0.15.0. [Check the migration steps](#upgrading-to-v0150) before replacing an existing installation.
 
 Use a trusted Linux release from v0.11.0 onward. If building from source, run `./scripts/build.sh` as a normal user first. Verify the download and keep the extracted directory away from other writers. The installer runs with administrator permissions.
 
@@ -88,11 +88,11 @@ Falco uses modern eBPF with BPF, PERFMON, SYS_RESOURCE and SYS_PTRACE capabiliti
 3. Confirm the ALYA service can read the same entries. Keep `scan_host_journal` enabled. Check **Host monitoring → Show host findings** after the next scheduled scan (15 minutes by default). Compare a known sensor event with its [accepted format](host-monitoring.md#journal-and-external-tools). Startup messages alone won't create findings.
 
 ```bash
-docker logs --tail 30 aegis-falco
-docker logs --tail 30 aegis-suricata
-docker stats --no-stream aegis-falco aegis-suricata
-journalctl --since '30 min ago' CONTAINER_NAME=aegis-falco -o cat -n 10
-journalctl --since '30 min ago' CONTAINER_NAME=aegis-suricata -o cat -n 10
+docker logs --tail 30 alya-falco
+docker logs --tail 30 alya-suricata
+docker stats --no-stream alya-falco alya-suricata
+journalctl --since '30 min ago' CONTAINER_NAME=alya-falco -o cat -n 10
+journalctl --since '30 min ago' CONTAINER_NAME=alya-suricata -o cat -n 10
 ```
 
 For the supplied systemd unit, the optional drop-in below gives ALYA **broad read access to the system journal**, including unrelated services. Use only if that access is acceptable. Otherwise keep journal checks disabled or arrange appropriately restricted access.
@@ -156,3 +156,13 @@ Skip the pair if you manage your own engines. Configure Falco JSON and Suricata 
 ## Add ClamAV separately
 
 Install [ClamAV](https://docs.clamav.net/manual/Installing.html) from a trusted distribution source. Configure freshclam updates and verify database freshness. Choose scheduled scans of selected upload directories or on-access scanning according to your workload. Start with reporting only and review detections before quarantining files. Confirm a detection ending in ` FOUND` reaches the journal from a recognized ClamAV source. ALYA neither starts scans nor updates antivirus databases.
+
+## Upgrading to v0.15.0
+
+This release changes integration names. Plan downtime and keep the previous release available for rollback.
+
+1. Pause deliveries. Use the old sensor helper to stop and remove its managed containers with `down` before replacing it. Stop the old service. Back up its config, unit, overrides, private credentials and entire state directory, including hidden files. Record the original paths and permissions.
+2. If the unit is already `alya-soc.service`, keep its paths. Otherwise disable the old unit and move it and its drop-ins outside the systemd search path. With the service stopped, migrate configuration to `/etc/alya-soc` and state to `/var/lib/alya-soc`. For systemd DynamicUser, preserve the private backing directory under `/var/lib/private` and update the public symlink accordingly. Never merge two queues or start both services. Review any absolute paths and custom permissions before continuing.
+3. Rename the local override to `configs/alya.local.json`. Change provider and Vigil environment prefixes to `ALYA_`, including systemd drop-ins. Start with `ALYA_PROVIDER_DIR=off` and remove inherited model settings. For existing data set `require_existing_state` to true and confirm the queue path before restarting.
+4. Update signed webhook clients to `X-Alya-Timestamp` and `X-Alya-Signature`, update custom console clients to `X-Alya-*`, and reload open tabs. Change metric selectors to `alya_*`. Update both the CrowdSec notification name and its profile reference if using the new `alya_local` example.
+5. Reinstall using the instructions above. Verify readiness, known event IDs, reader access and sensor delivery before resuming notifications or enabling a provider. If verification fails, stop the new service and restore the matching old binaries, units, configuration and state together.
