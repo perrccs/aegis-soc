@@ -94,6 +94,7 @@ func (s *Scheduler) RunScans(ctx context.Context) {
 		if ctx.Err() != nil {
 			return
 		}
+		s.scanIndicators()
 		s.phase("Correlating alerts")
 		events := s.q.RecentPending(time.Now().Add(-max(time.Hour, s.cfg.ScanDuration)))
 		current := findings(events)

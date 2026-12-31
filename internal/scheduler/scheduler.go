@@ -22,6 +22,7 @@ type Scheduler struct {
 	access     *guard.Access
 	modelMu    sync.Mutex
 	monitor    hostMonitor
+	sweep      IndicatorSweep
 	progressMu sync.RWMutex
 	progress   Progress
 	client     *provider.Client

@@ -1,0 +1,47 @@
+package scheduler
+
+import (
+	"alya-soc/internal/queue"
+	"alya-soc/internal/testutil"
+	"alya-soc/pkg/config"
+	"os"
+	"testing"
+)
+
+func TestRetrospective(t *testing.T) {
+	dir := t.TempDir()
+	path := dir + "/list"
+	q := testutil.Queue(t, dir+"/queue")
+	s := New(q, &config.Config{IndicatorFile: path})
+	e, err := q.Enqueue(queue.Event{Status: "reviewed", SrcIP: "192.0.2.7", Source: "journal"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = q.Enqueue(queue.Event{Source: "host", SrcIP: e.SrcIP}); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		data, state string
+		hit         bool
+	}{
+		{"# new\n::ffff:192.0.2.7\n", "checked", true}, {"192.0.2.7\nbad", "unavailable", false}, {"2001:db8::7", "checked", false}, {"", "unavailable", false},
+	} {
+		if err := os.WriteFile(path, []byte(tc.data), 0600); err != nil {
+			t.Fatal(err)
+		}
+		s.scanIndicators()
+		got := s.Indicators()
+		if got.State != tc.state || got.Matches[e.ID] != tc.hit || len(got.Matches) > 1 || got.Count > 1 {
+			t.Fatal(got)
+		}
+	}
+	if err := os.Symlink(path, path+".link"); err != nil {
+		t.Fatal(err)
+	}
+	if checkIndicators(path+".link", nil).State != "unavailable" {
+		t.Fatal("followed symlink")
+	}
+	if got, _ := q.Lookup(e.ID); got.Status != "reviewed" || got.Decision != e.Decision {
+		t.Fatal(got)
+	}
+}
