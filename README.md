@@ -79,21 +79,19 @@ back to that 2am cron job. open **Host monitoring → Show host findings** and l
 
 **just trying it out?** [run AEGIS](#run-locally). you get the local checks without Docker or a model key
 
-**want runtime and network alerts too?** on a supported Linux host with Docker, kernel BTF and journald, run this once as the Docker admin from a checkout you plan to keep
+**putting it on a server?** grab the [Linux download](#just-give-me-the-download). v0.11.0 and newer ship the installer, pinned sensor definitions and configs. on a supported systemd host with Docker, Python 3, journald and kernel BTF, run this from the verified download
 
 ```bash
-./scripts/sensors up
-./scripts/sensors status
+sudo ./scripts/install
 ```
 
-that starts Falco and Suricata. it picks the default network interface if there's just one default IPv4 route. use `./scripts/sensors up --interface eno1` if you need to pick one yourself
+that starts AEGIS, Falco and Suricata and enables them at boot. Falco gets access to host processes, Suricata watches the default network interface and AEGIS gets broad journal read access. [check the requirements](docs/sensors.md#install-the-stack) first. use `--interface eno1` to pick a different device
 
-first run downloads the pinned images and rules. Docker restarts the pair after reboot unless you stopped them. keep `sensor-cache/` around so you don't have to fetch the rules again. the repo includes the setup and config. the actual engines stay in Docker
+**do i have to download everything every time?** nope. first setup fetches the pinned Docker images and rules. the host keeps them across restarts and upgrades with the same pins. [make one offline kit](docs/sensors.md#one-download-for-several-servers) and reuse it on machines with the same architecture. the big third-party images stay out of Git
 
-**wait it says running so we're good?** check [what actually reached the journal](docs/sensors.md#verify-delivery) and make sure AEGIS can read it. start AEGIS separately. please don't give the dashboard Docker access
-
-- [already have the sensors](docs/sensors.md#use-existing-services) · [install ClamAV separately](docs/sensors.md#add-clamav-separately)
-- [download once for offline machines](docs/sensors.md#prepare-an-offline-copy) · [update rules or remove the pair](docs/sensors.md#updates-and-removal)
+- **just AEGIS or already have sensors?** use `sudo ./scripts/install --core-only`. [check your journal settings](docs/sensors.md#use-existing-services)
+- **want malware scanning?** [install ClamAV separately](docs/sensors.md#add-clamav-separately)
+- **already running?** [verify actual alerts](docs/sensors.md#verify-delivery) · [update rules](docs/sensors.md#updates-and-removal) · [manage multiple servers](docs/fleet.md)
 
 host alerts show up as **local review**. they don't trigger an IP ban or spend tokens on their own. ask “check host” for a free local summary. for actual blocking, verify the CrowdSec decision and the bouncer independently
 
@@ -302,15 +300,15 @@ for example, in a fresh directory with just the amd64 download and its checksum 
 
 ```bash
 sha256sum --ignore-missing -c SHA256SUMS &&
-tar -xzf aegis-soc-v0.10.0-linux-amd64.tar.gz &&
+tar -xzf aegis-soc-v0.11.0-linux-amd64.tar.gz &&
 ./aegis-soc --version
 ```
 
-check that the archive you downloaded says `OK`. run `AEGIS_PROVIDER_DIR=off ./aegis-soc --config configs/aegis.json` as a regular user for local checks. open [the console](http://127.0.0.1:8088/) and use the operator password in `data/events.json.access/operator`
+check that the archive you downloaded says `OK`. want a temporary trial instead of a service? run `AEGIS_PROVIDER_DIR=off ./aegis-soc --config configs/aegis.json` as a regular user for local checks. open [the console](http://127.0.0.1:8088/) and use the operator password in `data/events.json.access/operator`
 
 keep the same working directory across restarts. upgrading? back up your state first and extract into a fresh directory so you don't overwrite your config. check [upgrade instructions](SECURITY.md#first-start-and-upgrades) and [provider migration](docs/provider-migration.md)
 
-want the sensor helper or the full lab below? use the source archive or a git checkout. older downloads are for historical reference and may lack security fixes
+for automatic startup follow [the installer steps](#ok-so-what-do-i-actually-need). for the full lab below use a git checkout. older downloads are for historical reference and may lack security fixes
 
 ## run locally
 

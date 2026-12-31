@@ -17,6 +17,8 @@ archive="dist/aegis-soc-$(go env GOOS)-$(go env GOARCH).tar.gz"
 tmp=$(mktemp dist/package.XXXXXXXX)
 trap 'rm -f -- "$tmp"' EXIT
 tar --mode="u=rwX,go=rX" --owner=0 --group=0 --numeric-owner -czf "$tmp" \
+    scripts/install scripts/sensors scripts/offline-kit configs/aegis.json deploy/aegis-soc.service \
+    deploy/sensors/{alerts.yaml,images.json,journal-access.conf} docs/sensors.md \
     aegis-soc LICENSE CREDITS.md THIRD-PARTY-LICENSES.md \
     licenses/go/LICENSE licenses/go/PATENTS licenses/crowdsec/LICENSE \
     licenses/vigil/LICENSE licenses/vigil/data-NOTICE

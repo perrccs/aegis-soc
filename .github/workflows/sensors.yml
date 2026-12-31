@@ -4,6 +4,10 @@ on:
   pull_request:
     paths:
       - 'scripts/sensors'
+      - 'scripts/install'
+      - 'scripts/offline-kit'
+      - 'scripts/test-install.py'
+      - 'scripts/release.sh'
       - 'scripts/test-sensors.py'
       - 'deploy/sensors/**'
       - '.github/workflows/sensors.yml'
@@ -17,8 +21,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Fetch and validate both pinned engines and rule sets
-        run: ./scripts/sensors bundle
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Build a portable kit and check deployment behavior
+        run: |
+          python3 scripts/test-install.py
+          ./scripts/build.sh
+          ./scripts/offline-kit
+          mkdir "$RUNNER_TEMP/kit"
+          tar -xf dist/aegis-offline-x86_64.tar -C "$RUNNER_TEMP/kit"
+          (cd "$RUNNER_TEMP/kit" && ./scripts/install --help && ./scripts/sensors prepare --offline)
       - name: Verify archive and exercise offline replay
         run: |
           (cd sensor-cache && sha256sum -c SHA256SUMS)

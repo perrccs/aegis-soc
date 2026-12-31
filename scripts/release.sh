@@ -17,13 +17,17 @@ version=$(awk -F '"' '/^const Version = / {print $2}' internal/version/version.g
 for file in LICENSE PATENTS; do
     cmp "licenses/go/$file" "$(go env GOROOT)/$file"
 done
+extras=()
+if [[ -f scripts/install ]]; then
+    extras=(scripts/install scripts/sensors scripts/offline-kit deploy/aegis-soc.service deploy/sensors docs/sensors.md)
+fi
 for arch in amd64 arm64; do
     CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go build -trimpath -buildvcs=false -o aegis-soc ./cmd/integration
     if [[ $(go env GOHOSTOS) == linux && $(go env GOHOSTARCH) == "$arch" ]]; then
         [[ $(./aegis-soc --version) == "AEGIS SOC $version" ]]
     fi
     tar --mode='u=rwX,go=rX' --owner=0 --group=0 --numeric-owner -czf "aegis-soc-$version-linux-$arch.tar.gz" \
-        aegis-soc configs/aegis.json LICENSE CREDITS.md THIRD-PARTY-LICENSES.md licenses
+        aegis-soc configs/aegis.json LICENSE CREDITS.md THIRD-PARTY-LICENSES.md licenses "${extras[@]}"
 done
 files=("aegis-soc-$version-linux-amd64.tar.gz" "aegis-soc-$version-linux-arm64.tar.gz")
 sha256sum "${files[@]}" >SHA256SUMS
