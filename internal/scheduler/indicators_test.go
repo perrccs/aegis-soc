@@ -1,11 +1,12 @@
 package scheduler
 
 import (
+	"os"
+	"testing"
+
 	"alya-soc/internal/queue"
 	"alya-soc/internal/testutil"
 	"alya-soc/pkg/config"
-	"os"
-	"testing"
 )
 
 func TestRetrospective(t *testing.T) {

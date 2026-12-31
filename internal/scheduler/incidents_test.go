@@ -1,12 +1,13 @@
 package scheduler
 
 import (
-	"alya-soc/internal/queue"
-	"alya-soc/internal/testutil"
-	"alya-soc/pkg/config"
 	"strings"
 	"testing"
 	"time"
+
+	"alya-soc/internal/queue"
+	"alya-soc/internal/testutil"
+	"alya-soc/pkg/config"
 )
 
 func TestIncidentBoundary(t *testing.T) {

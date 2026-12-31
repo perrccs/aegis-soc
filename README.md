@@ -39,7 +39,7 @@ you can start with just the Go binary and a browser. add a model for high-risk r
 > [!IMPORTANT]
 > ALYA is experimental. verify collection, alert delivery and firewall enforcement separately before relying on it. keep the console and webhook on loopback.
 
-![dark console with severity trends and synthetic alerts grouped by origin](./docs/alerts-dark.png)
+![dark console with severity trends and synthetic alerts grouped by incident](./docs/alerts-dark.png)
 
 [open the dark screenshot](./docs/alerts-dark.png) · [open the light screenshot](./docs/alerts-explorer.png) · [mobile view](./docs/alerts-mobile.png) · [follow the screenshots](#security-console)
 
@@ -167,6 +167,24 @@ the scan points out the pattern. each alert keeps its original score
 
 you'll see this distinction in the lab. the scanner logs the latest event ID for the group, while the flag stays on the particular event that crossed the threshold
 
+### what gets checked while you're away
+
+say CrowdSec flags an IP at 02:01 and SSH logs a sign-in from it at 02:07. open **Alerts** and you'll see one incident. if the same IP comes back hours later it gets a new row. the gap between consecutive alerts is what matters here, 10 minutes by default (`ai_activation.correlation_window`). host findings group by rule because idk who caused a file change just from the time it happened
+
+the console builds these groups from the latest 5,000 alerts before applying filters. open a row for the source checks, pending count and timeline. use **Group by origin** if you wanna see the same IP across different incidents. exporting a filtered view includes only the selected rows. incident IDs can change as older alerts leave the snapshot
+
+every scan, even with the browser closed, alya picks one pending priority alert per incident for review. critical, flagged or on your local IP list qualifies. an existing or reserved Vigil handoff in the group suppresses the suggestion. when there's a suggestion, alya checks the local CrowdSec, bouncer and ClamAV service states once for the whole batch. ask `check incidents` in local chat for the last scan. an active service alone doesn't prove a block worked
+
+**you approve the handoff.** if Vigil is configured, an operator can open the suggested alert and confirm a restricted case. only the selected alert's ID, time, score and priority go with it. these checks use zero tokens and leave the existing AI, firewall and review policies alone
+
+#### check old alerts against a new IP list
+
+add `"indicator_file": "/etc/alya-soc/indicators.txt"` to your local JSON config and restart once. use a regular file readable by the service, one exact IPv4 or IPv6 address per line. blank lines and lines starting with `#` are fine. keep it under 1 MiB, avoid symlinks and don't grant group or public write access
+
+replace the file atomically whenever your trusted list changes. the next scan rechecks source IPs in the latest 5,000 alerts, including reviewed ones. **Show matches** opens the results across all time in that snapshot. an empty, malformed or unreadable list shows as unavailable and clears previous matches. removing an entry removes its match on the next scan
+
+you supply the list. alya doesn't fetch one or turn news headlines into indicators. same IP could just mean a shared VPN, so check the original logs before escalating
+
 ## just give me the download
 
 grab one `alya-soc` archive and `SHA256SUMS` from [releases](https://github.com/perrccs/alya-soc/releases). both formats contain the same Linux files. the executable is now `alya`. update any scripts that launch the extracted binary directly
@@ -177,7 +195,7 @@ run `uname -m` to check your machine. pick `amd64` for `x86_64` or `arm64` for `
 
 ```bash
 sha256sum --ignore-missing -c SHA256SUMS &&
-unzip alya-soc-v0.15.0-linux-amd64.zip &&
+unzip alya-soc-v0.16.0-linux-amd64.zip &&
 ./alya --version
 ```
 
@@ -185,7 +203,7 @@ unzip alya-soc-v0.15.0-linux-amd64.zip &&
 
 ```bash
 sha256sum --ignore-missing -c SHA256SUMS &&
-tar -xzf alya-soc-v0.15.0-linux-amd64.tar.gz &&
+tar -xzf alya-soc-v0.16.0-linux-amd64.tar.gz &&
 ./alya --version
 ```
 

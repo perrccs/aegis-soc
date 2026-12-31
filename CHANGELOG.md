@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.16.0
+
+- Group alerts by incident, show source-specific review steps and suggest a single priority alert for operator-confirmed Vigil handoff.
+- Run local service checks for priority incidents and summarize the last scan in local chat with `check incidents`.
+- Optionally recheck source IPs in the latest 5,000 alerts against a local indicator file. [Configuration and limits](README.md#check-old-alerts-against-a-new-ip-list).
+
 ## v0.15.0
 
 - **Breaking change.** Standardize environment variables, HTTP headers, metrics, sensor containers, fleet inventory and storage keys on ALYA. Follow the [migration guide](docs/sensors.md#upgrading-to-v0150) before upgrading.

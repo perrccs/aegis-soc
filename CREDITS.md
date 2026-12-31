@@ -24,6 +24,8 @@ The optional headline reader uses the [Microsoft Threat Intelligence feed](https
 
 ## Design references
 
+- [beenuar/AiSOC](https://github.com/beenuar/AiSOC) inspired the incident timeline, retrospective checks and operator review workflow. ALYA implements these independently.
+
 - [BaaRai/ARTEX](https://github.com/BaaRai/ARTEX) inspired the conversation switcher and side question layout. ALYA implements its own read-only checks and chat interface.
 
 - [krugis/nazar](https://github.com/krugis/nazar) informed the review of priority and rate limits during alert bursts.

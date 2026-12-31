@@ -1,13 +1,14 @@
 package scheduler
 
 import (
-	"alya-soc/internal/queue"
 	"context"
 	"fmt"
 	"net/netip"
 	"sort"
 	"strings"
 	"time"
+
+	"alya-soc/internal/queue"
 )
 
 // Incident is a derived view. Its ID is the earliest event in this snapshot,
@@ -129,7 +130,7 @@ func (s *Scheduler) reviewIncidents(ctx context.Context) {
 			fmt.Fprintf(&report, " #%d", id)
 		}
 		s.phase("Checking local security services")
-		report.WriteString("\n" + s.monitor.serviceStatus(ctx))
+		report.WriteString("\nService snapshot · " + s.monitor.serviceStatus(ctx))
 	}
 	s.progressMu.Lock()
 	s.incidentReport = report.String()

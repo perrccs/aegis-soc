@@ -89,7 +89,8 @@ func (s *Scheduler) Assist(ctx context.Context, question string, explain bool) (
 		answer += fmt.Sprintf("\nReview alert #%d first (highest pending risk %d in the last hour).", top, risk)
 	}
 	if !explain {
-		return answer + "\n\n" + s.incidentSummary(), nil
+		summary, _, _ := strings.Cut(s.incidentSummary(), "\nService snapshot")
+		return answer + "\n\n" + summary, nil
 	}
 	// Reservations live on queue rows. Host questions never inherit alert exemptions.
 	rows, _ := s.q.Latest(1)
