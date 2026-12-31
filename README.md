@@ -2,7 +2,7 @@
 
 AEGIS is a Linux security console that brings host changes, CrowdSec alerts and reports from Falco, Suricata and ClamAV into one local review queue. it runs as a Go service on the machine you're watching. you can start with just that binary and a browser
 
-one weird connection can send you through the container logs, a firewall decision, a deploy history and half an hour of journal entries. half the work is figuring out which of those things even belong together
+one weird connection and suddenly i've got 6 tabs open trying to figure out what the hell happened at 2am. the container logs are in one place, the firewall decision is somewhere else and i'm scrolling through half an hour of journal entries looking for the same timestamp
 
 so here's the idea. let the sensors do their jobs. keep the evidence on the box. give me a timeline i can actually read and let me decide which bits need a closer look. if the server has a quiet night i want to wake up to zero model requests
 
@@ -11,11 +11,11 @@ so here's the idea. let the sensors do their jobs. keep the evidence on the box.
 > [!IMPORTANT]
 > AEGIS is experimental. verify collection, alert delivery and firewall enforcement separately before relying on it. keep the console and webhook on loopback.
 
-[Download for Linux](#just-give-me-the-download) · [Try the local lab](#run-locally) · [Install on a server](#install-on-a-server) · [Security and recovery](SECURITY.md) · [Q&A](#qa)
+[download for Linux](#just-give-me-the-download) · [try the local lab](#run-locally) · [install on a server](#install-on-a-server) · [security and recovery](SECURITY.md) · [Q&A](#qa)
 
-![Dark console with severity trends and synthetic alerts grouped by origin](./docs/alerts-dark.png)
+![dark console with severity trends and synthetic alerts grouped by origin](./docs/alerts-dark.png)
 
-[Open the dark screenshot](./docs/alerts-dark.png) · [Open the light screenshot](./docs/alerts-explorer.png) · [Mobile view](./docs/alerts-mobile.png)
+[open the dark screenshot](./docs/alerts-dark.png) · [open the light screenshot](./docs/alerts-explorer.png) · [mobile view](./docs/alerts-mobile.png)
 
 ## guide
 
@@ -57,7 +57,7 @@ that distinction matters here. if the backup runs at 03:00, changing its schedul
 
 in this example the cron file matches the approved change exactly. the Falco event came from the deploy container and the release log shows the same process running a migration. cool. two things i can explain
 
-the network alert is still sitting there. the sensor saw the address of the host and several containers share that address. i need the flow details and workload logs to work out which one made the connection. if those records are gone, that gap belongs in the incident notes
+the network alert is still sitting there tho. rn all i've got is the host IP and several containers share it. i need the flow details and workload logs to work out which one made the connection. if those records are gone, “idk which container made the connection” is a perfectly useful thing to put in the notes. saves the next person from chasing a guess
 
 this is where i'd switch from the grouped view to **Individual alerts**. the host reader can save one finding per category in a scan even when several journal messages match. one runtime row can send you back to three different processes. always check the source before counting incidents
 
@@ -102,13 +102,13 @@ flowchart TD
 
 CrowdSec and Vigil stay stock. AEGIS owns the receiver, local checks, scoring, queue, console and model request policy. each external service keeps its own configuration, credentials and storage
 
-| Integration | What triggers it | What it does |
+| integration | what triggers it | what it does |
 | --- | --- | --- |
-| CrowdSec | A matching notification profile | Delivers alerts to the local webhook. CrowdSec and its bouncer retain control of blocking. |
-| [Host monitoring](docs/host-monitoring.md) | Startup and each scheduled scan when enabled | Compares configuration and TCP counters and reads selected security reports. Findings stay in local review. |
-| SSH journal | Startup and every 15 minutes by default | Checks recent authentication activity and records findings locally. |
-| [Model provider](#choose-a-model-provider) | An eligible high-risk alert or an operator question | Returns an advisory assessment. Routine chat has a shared six-request daily limit. Active high-risk requests have no daily cap. |
-| Vigil | An operator confirms a pending alert | Opens a restricted case and saves its ID. |
+| CrowdSec | a matching notification profile | delivers alerts to the local webhook. CrowdSec and its bouncer retain control of blocking. |
+| [host monitoring](docs/host-monitoring.md) | startup and each scheduled scan when enabled | compares configuration and TCP counters and reads selected security reports. findings stay in local review. |
+| SSH journal | startup and every 15 minutes by default | checks recent authentication activity and records findings locally. |
+| [model provider](#choose-a-model-provider) | an eligible high-risk alert or an operator question | returns an advisory assessment. routine chat has a shared six-request daily limit. active high-risk requests have no daily cap. |
+| Vigil | an operator confirms a pending alert | opens a restricted case and saves its ID. |
 
 CrowdSec makes its own decisions. a bouncer applies them to traffic. stopping AEGIS leaves that path independent, though you can miss notifications while the receiver is down. check the sender's delivery behavior before planning downtime
 
@@ -134,12 +134,12 @@ a webhook can return `202` long before anyone has read the alert. the receiver h
 
 take a high-risk alert that just got a report back. open it with `show` and you'll see separate fields for the work AEGIS did and the work you still have to do
 
-| Field | Meaning | Example |
+| field | meaning | example |
 | --- | --- | --- |
-| `status` | Human review status | `pending` |
-| `ai_decision` | Decision made when the alert arrived | `flagged` |
-| `investigation.state` | Progress of the provider request | `complete` |
-| `investigation.report` | Saved assessment | Text for a human reviewer |
+| `status` | human review status | `pending` |
+| `ai_decision` | decision made when the alert arrived | `flagged` |
+| `investigation.state` | progress of the provider request | `complete` |
+| `investigation.report` | saved assessment | text for a human reviewer |
 
 in this example the worker finished and the alert is still waiting for a person. a missing investigation means there's no saved attempt. `reserved` can mean an attempt is running or the service stopped before saving the result. `failed` leaves the evidence available for manual review
 
@@ -151,14 +151,14 @@ the first decision is whether an event needs a human review. the second is wheth
 
 ### routing on arrival
 
-| Input | Stored outcome | Review queue |
+| input | stored outcome | review queue |
 | --- | --- | --- |
-| Allowlisted webhook source | Level 0, `recorded` | No |
-| `info` or `low` webhook | Level 0, `recorded` | No |
-| `medium`, `high` or `critical` webhook from another IP | Level 1, `pending` | Yes |
-| Allowlisted SSH source | Skipped by the journal reader | No |
-| Matching SSH pattern from another IP | Level 1, `pending` | Yes |
-| Host or sensor finding | Level 1, `pending`, `local_review` | Yes, without an automatic model request |
+| allowlisted webhook source | level 0, `recorded` | no |
+| `info` or `low` webhook | level 0, `recorded` | no |
+| `medium`, `high` or `critical` webhook from another IP | level 1, `pending` | yes |
+| allowlisted SSH source | skipped by the journal reader | no |
+| matching SSH pattern from another IP | level 1, `pending` | yes |
+| host or sensor finding | level 1, `pending`, `local_review` | yes, without an automatic model request |
 
 the sample only allowlists `127.0.0.1`. check your own overrides. AEGIS compares individual IPs and normalizes IPv4-mapped IPv6 addresses. CIDR ranges won't work here. changing this list won't change CrowdSec's decisions
 
@@ -166,11 +166,11 @@ the sample only allowlists `127.0.0.1`. check your own overrides. AEGIS compares
 
 three clocks affect what you'll see. the first compares evidence as it arrives, the second runs the scanner and the third limits repeated work on the same source
 
-| Default | Purpose | Behavior |
+| default | purpose | behavior |
 | --- | --- | --- |
-| 10 minutes | Correlation | Compare different scenario labels from the same IP when a new event arrives. |
-| 15 minutes | Scheduled scan | Run enabled host and SSH checks, group pending IP events, then consider eligible events for assessment. The first check runs at startup. |
-| 1 hour | Cooldown | Suppress repeat flags and independently limit live investigations for the same IP. |
+| 10 minutes | correlation | compare different scenario labels from the same IP when a new event arrives. |
+| 15 minutes | scheduled scan | run enabled host and SSH checks, group pending IP events, then consider eligible events for assessment. the first check runs at startup. |
+| 1 hour | cooldown | suppress repeat flags and independently limit live investigations for the same IP. |
 
 medium starts at **40**, high at **60** and critical at **90**
 
@@ -186,9 +186,9 @@ there's one important exception. say the worker reserved a high-risk assessment 
 
 the scanner groups pending CrowdSec and SSH events by IP. host events stay separate. it looks back one hour or one scan interval, whichever is longer. any one of these is enough for a finding
 
-- At least one critical alert.
-- A high alert and at least two distinct scenarios.
-- At least three events covering two or more scenarios.
+- at least one critical alert.
+- a high alert and at least two distinct scenarios.
+- at least three events covering two or more scenarios.
 
 take three medium alerts across two scenarios over 45 minutes. i'd wanna see those together. i wouldn't wanna spend tokens on them just because there were three
 
@@ -300,12 +300,12 @@ four `202` responses mean all four made it into the queue
 
 now look at the last two rows
 
-| ID | Scenario | Risk | Decision | Why |
+| ID | scenario | risk | decision | why |
 | --- | --- | ---: | --- | --- |
-| 0 | login-anomaly | 60 | `below_threshold` | One high alert |
-| 1 | login-anomaly | 60 | `below_threshold` | A repeated label adds no evidence |
-| 2 | session-change | 80 | `flagged` | A second scenario appears for the same IP |
-| 3 | session-change | 80 | `cooldown` | The evidence remains visible while repeat escalation is suppressed |
+| 0 | login-anomaly | 60 | `below_threshold` | one high alert |
+| 1 | login-anomaly | 60 | `below_threshold` | a repeated label adds no evidence |
+| 2 | session-change | 80 | `flagged` | a second scenario appears for the same IP |
+| 3 | session-change | 80 | `cooldown` | the evidence remains visible while repeat escalation is suppressed |
 
 ID 2 is where the scenario changed. by ID 3 the same IP was already on cooldown. you still get the evidence and the score. you don't get another flag for the same burst
 
@@ -421,9 +421,9 @@ the installed service uses `/etc/aegis-soc/config.json`. the default operator pa
 
 on a fresh install leave `require_existing_state` at `false` for the first start. once you've verified the queue, credentials and audit log, set `"require_existing_state": true` in the persistent config and restart the service. keep the config outside the data volume
 
-if the disk with your queue disappears you want AEGIS to stop. an empty dashboard would look a little too reassuring. back up the file baseline too. a missing `.host-state` file can produce a new baseline on startup even with this setting enabled
+if the disk with your queue disappears you want AEGIS to stop. an empty dashboard looks a little too reassuring when the whole point is to find out if something went wrong. back up the file baseline too. a missing `.host-state` file can produce a new baseline on startup even with this setting enabled
 
-[Verify sensor delivery](docs/sensors.md#verify-delivery) · [Add ClamAV](docs/sensors.md#add-clamav-separately) · [Update rules](docs/sensors.md#updates-and-removal) · [Manage several servers](docs/fleet.md)
+[verify sensor delivery](docs/sensors.md#verify-delivery) · [add ClamAV](docs/sensors.md#add-clamav-separately) · [update rules](docs/sensors.md#updates-and-removal) · [manage several servers](docs/fleet.md)
 
 ## configure a real host
 
@@ -438,26 +438,26 @@ an explicit `--config` wins. otherwise the repository runner looks for `configs/
 
 it loads one file over the built-in defaults. it doesn't merge the two JSON files. the model and key live in a separate profile
 
-| Setting | Sample value | What to verify |
+| setting | sample value | what to verify |
 | --- | --- | --- |
-| `listen_addr` | `127.0.0.1:8088` | Local address for both the console and metrics. |
-| `crowdsec_webhook_addr` | `127.0.0.1:9001` | Match the notification target to this host and port. |
-| `require_existing_state` | `false` | Set to true after initial setup to require the queue, audit log and credentials. |
-| `queue_path` | `data/events.json` | Use a private, writable directory on persistent storage. |
-| `scan_interval` | `15m` | Interval between local checks. Minimum accepted interval is one second. |
-| `scan_host_journal` | `true` | Check journal access for host and external reports. |
-| `file_integrity` | `true` | Verify the first baseline and protect the queue’s `.host-state` file. |
-| `tcp_pressure` | `true` | Verify access to the intended network namespace and procfs. |
-| `scan_ssh_journal` | `true` | Verify SSH authentication records are visible to the service account. |
-| `resource_mode` | `normal` | Use `offline` or `critical` to pause model traffic. |
-| `ai_activation.minimum_risk_score` | `80` | Score threshold for a local flag. |
-| `ai_activation.correlation_window` | `10m` | Window for comparing distinct scenario names. |
-| `ai_activation.duplicate_cooldown` | `1h` | Suppress repeated escalations from the same IP. |
-| `ai_activation.automatic_min_interval` | `10s` | Minimum spacing between automatic reservations. Minimum value is one second. |
-| `ai_activation.manual_only_scenarios` | `[]` | Exact CrowdSec names for local review of noncritical alerts. |
-| `ai_activation.daily_request_limit` | `6` | Routine chat attempts per UTC day. |
-| `ai_activation.daily_token_budget` | `20000` | Token estimate for shadow mode only. |
-| `token_budget_per_incident` | `5000` | This setting belongs at the top level of the JSON file. |
+| `listen_addr` | `127.0.0.1:8088` | local address for both the console and metrics. |
+| `crowdsec_webhook_addr` | `127.0.0.1:9001` | match the notification target to this host and port. |
+| `require_existing_state` | `false` | set to true after initial setup to require the queue, audit log and credentials. |
+| `queue_path` | `data/events.json` | use a private, writable directory on persistent storage. |
+| `scan_interval` | `15m` | interval between local checks. minimum accepted interval is one second. |
+| `scan_host_journal` | `true` | check journal access for host and external reports. |
+| `file_integrity` | `true` | verify the first baseline and protect the queue’s `.host-state` file. |
+| `tcp_pressure` | `true` | verify access to the intended network namespace and procfs. |
+| `scan_ssh_journal` | `true` | verify SSH authentication records are visible to the service account. |
+| `resource_mode` | `normal` | use `offline` or `critical` to pause model traffic. |
+| `ai_activation.minimum_risk_score` | `80` | score threshold for a local flag. |
+| `ai_activation.correlation_window` | `10m` | window for comparing distinct scenario names. |
+| `ai_activation.duplicate_cooldown` | `1h` | suppress repeated escalations from the same IP. |
+| `ai_activation.automatic_min_interval` | `10s` | minimum spacing between automatic reservations. minimum value is one second. |
+| `ai_activation.manual_only_scenarios` | `[]` | exact CrowdSec names for local review of noncritical alerts. |
+| `ai_activation.daily_request_limit` | `6` | routine chat attempts per UTC day. |
+| `ai_activation.daily_token_budget` | `20000` | token estimate for shadow mode only. |
+| `token_budget_per_incident` | `5000` | this setting belongs at the top level of the JSON file. |
 
 restart after editing. the runner switches to the repo root, so relative queue paths start there. when launching the binary directly from a service manager, set the working directory or use absolute paths. check model access before enabling inference
 
@@ -467,7 +467,7 @@ open **Host monitoring → Show host findings** to see individual records. for t
 
 ![Host findings with simulated runtime, network and configuration alerts](./docs/host-monitoring.png)
 
-[Open the host screenshot](./docs/host-monitoring.png) · [setup, exact coverage and verification](docs/host-monitoring.md)
+[open the host screenshot](./docs/host-monitoring.png) · [setup, exact coverage and verification](docs/host-monitoring.md)
 
 - **files** compares selected account, sudo, SSH, cron, systemd, loader and hosts settings with the last readable snapshot. the first scan sets the baseline. verify that starting point yourself
 - **journal** looks for account changes, privilege activity, access denials, firewall bursts, process crashes and kernel resource warnings
@@ -484,7 +484,7 @@ external reports need to reach the local systemd journal in a [recognized format
 
 send **one JSON object per POST** to `http://127.0.0.1:9001/webhooks/crowdsec`. keep it at or below 64 KiB
 
-one object. even an array with one alert in it will get a `400`
+one object. even an array with one alert in it will get a `400`. yep, those two damn brackets matter
 
 ```json
 {
@@ -495,13 +495,13 @@ one object. even an array with one alert in it will get a `400`
 }
 ```
 
-| Field | Contract |
+| field | contract |
 | --- | --- |
-| `scenario` | Required nonempty string. Use a stable label rather than a unique ID per delivery. |
-| `source_ip` | Required plain IPv4 or IPv6 address. Omit ports, zone suffixes and CIDR masks. |
-| `severity` | Required. Accepts `info`, `low`, `medium`, `high` and `critical`. Case and surrounding whitespace are normalized. |
-| `message` | Optional string. Saved locally as `payload`. Avoid secrets. |
-| `timestamp` | An optional string is accepted. AEGIS uses its own receipt time for correlation. |
+| `scenario` | required nonempty string. use a stable label rather than a unique ID per delivery. |
+| `source_ip` | required plain IPv4 or IPv6 address. omit ports, zone suffixes and CIDR masks. |
+| `severity` | required. accepts `info`, `low`, `medium`, `high` and `critical`. case and surrounding whitespace are normalized. |
+| `message` | optional string. saved locally as `payload`. avoid secrets. |
+| `timestamp` | an optional string is accepted. AEGIS uses its own receipt time for correlation. |
 
 ### notification format
 
@@ -557,14 +557,14 @@ long outages, heavy traffic, localized messages or a different logging format ca
 
 here's a second example. this one shows how a real source IP changes what the worker can do. five failures and a successful login happen between scheduled reads. the timer starts when the service does
 
-| Time | Observation | What AEGIS can infer |
+| time | observation | what AEGIS can infer |
 | --- | --- | --- |
-| 09:00 | A scan finishes with no pending findings | Nothing requires a request |
-| 09:03–09:06 | Five SSH authentications fail from the same source | A burst of failures is worth recording |
-| 09:07 | An SSH authentication succeeds from that IP | The sequence warrants closer attention |
-| 09:15 | The next scan reads the sequence | One critical SSH event can enter the queue at risk 90 |
-| 09:15 | The worker evaluates the event | A configured provider, eligible mode and available cooldown can permit one assessment |
-| 09:30 | The journal window overlaps the previous check | The stored journal cursor prevents saving the same evidence again |
+| 09:00 | a scan finishes with no pending findings | nothing requires a request |
+| 09:03–09:06 | five SSH authentications fail from the same source | a burst of failures is worth recording |
+| 09:07 | an SSH authentication succeeds from that IP | the sequence warrants closer attention |
+| 09:15 | the next scan reads the sequence | one critical SSH event can enter the queue at risk 90 |
+| 09:15 | the worker evaluates the event | a configured provider, eligible mode and available cooldown can permit one assessment |
+| 09:30 | the journal window overlaps the previous check | the stored journal cursor prevents saving the same evidence again |
 
 if all six messages are there when the reader checks, you can get one critical event. if it already saved the failures on an earlier pass, the later success can show up separately. keep both rows in view
 
@@ -590,11 +590,11 @@ now change one detail
 
 **09:19** the person who owns the account says “i haven't logged in today”
 
-same IP. same score. very different next step
+same IP. same score. now it's “oh shit, who opened that session?”
 
 i'd keep the alert pending, preserve the original logs and check which account, key or authentication method opened the session. then look for what that session did. if nobody can account for it, follow your incident response process. if you're using Vigil, [open a restricted case](#send-an-alert-to-vigil) and check who can see it
 
-the dashboard can look identical in both examples. the conversation with the account owner happened outside AEGIS
+the dashboard can look identical in both examples. tbh the most useful thing i did here was ask the account owner
 
 a useful model question here is “give me two explanations that fit these facts and tell me what evidence would separate them.” if it tells me the same person failed five times and then got in, i'm going back to the journal. the summary it saw doesn't establish that
 
@@ -625,9 +625,9 @@ click the row to read the timeline. start with the local evidence and then compa
 
 ![AEGIS evidence, assessment and timeline panel](./docs/investigation.png)
 
-[Open the investigation screenshot](./docs/investigation.png)
+[open the investigation screenshot](./docs/investigation.png)
 
-## Ask AEGIS
+## ask AEGIS
 
 sign in as an operator and hit **Ask AEGIS** beside refresh. you can use the local checks with an empty queue and no provider. start in main chat with this
 
@@ -639,9 +639,9 @@ that runs a local check. zero tokens. you get the last hour of pending level 1 a
 
 ![Ask AEGIS recommends reviewing alert 251 after checking recent activity without a model](./docs/operator-chat.png)
 
-[Open the main chat screenshot](./docs/operator-chat.png)
+[open the main chat screenshot](./docs/operator-chat.png)
 
-the local check picked #251 because it was the highest scoring pending alert in the last hour. the dashboard said “Chat disabled” because no model was configured. the local check still worked and used zero tokens
+btw the local check picked #251 because it was the highest scoring pending alert in the last hour. the dashboard said “Chat disabled” because no model was configured. the local check still worked and used zero tokens
 
 - **side question** keeps a separate draft and transcript. switch back to main and your half-written question is still there
 - **security updates** reads the last maintenance snapshot. AEGIS checks the existing Ubuntu update notice, reboot marker and ClamAV daily file timestamp at startup and every six hours. other distros may show unknown. it doesn't install patches or scan files
@@ -657,9 +657,9 @@ type a question in **main chat** or **side question** and click **Investigate wi
 
 in this example the model asked for recent alerts and monitoring status. after reading those results it asked for the previous hour too. look at the local observations above the reply. the SSH reader was off. even a perfect count of the queue can’t tell you what happened in a journal AEGIS never read
 
-![Agent review with three local observations and a separate model answer](./docs/agent-review.png)
+![agent review with three local observations and a separate model answer](./docs/agent-review.png)
 
-[Open the agent screenshot](./docs/agent-review.png) · simulated provider and synthetic alerts
+[open the agent screenshot](./docs/agent-review.png) · simulated provider and synthetic alerts
 
 the model chooses from six read-only checks. it can summarize host findings and coverage, look at pending alerts, compare two hours of pending counts, check monitoring and SSH collection, read service status or check cached maintenance notices. the counts exclude reviewed alerts. it can’t type commands into a shell, create VMs, probe for vulnerabilities, scan files or change firewall rules
 
@@ -681,9 +681,9 @@ watching that update costs zero tokens
 
 **use a test queue the first time.** the service scans on startup. if you give it a real queue full of eligible alerts it can start making requests immediately
 
-![Two follow-up questions about a simulated incident](./docs/alert-chat.png)
+![two follow-up questions about a simulated incident](./docs/alert-chat.png)
 
-[Open the chat screenshot](./docs/alert-chat.png) · this example uses a simulated local model. saved reports stay out of the prompt
+[open the chat screenshot](./docs/alert-chat.png) · this example uses a simulated local model. saved reports stay out of the prompt
 
 alert chat sends your question, parts of up to two previous model exchanges and a summary of the alert. AEGIS leaves out the raw payload and source IP. anything you type yourself goes with your question. **DON’T PASTE SECRETS INTO CHAT**
 
@@ -725,12 +725,12 @@ if the result says **unconfirmed**, check Vigil as the intended reader before do
 
 use the same `--config` as the running service for every command. otherwise you can end up looking at a completely different queue
 
-| Command | What it does | Concurrent with service |
+| command | what it does | concurrent with service |
 | --- | --- | --- |
-| `./scripts/run.sh pending` | Show up to 20 pending alerts, oldest first | Yes |
-| `./scripts/run.sh pending 50` | Adjust the display limit from 1 to 1,000 | Yes |
-| `./scripts/run.sh show 2` | Print the complete event, including any assessment | Yes |
-| `./scripts/run.sh review 2` | Mark a pending event reviewed and update its timestamp | Stop the writer first |
+| `./scripts/run.sh pending` | show up to 20 pending alerts, oldest first | yes |
+| `./scripts/run.sh pending 50` | adjust the display limit from 1 to 1,000 | yes |
+| `./scripts/run.sh show 2` | print the complete event, including any assessment | yes |
+| `./scripts/run.sh review 2` | mark a pending event reviewed and update its timestamp | stop the writer first |
 
 you can read the latest saved snapshot while AEGIS runs. marking an alert reviewed writes to it
 
@@ -748,12 +748,12 @@ the scheduled check decides what qualifies for automatic review. in main chat, *
 
 ### choose a mode
 
-| Goal | Configuration | Result |
+| goal | configuration | result |
 | --- | --- | --- |
-| Run locally | `AEGIS_PROVIDER_DIR=off` | Local scores, flags and scheduled checks |
-| Estimate demand | `ai_activation.shadow_mode` set to `true` | Simulated reservations and `would_activate` decisions |
-| Request assessments | Provider configured, activation enabled, shadow off and `normal` or `economy` resource mode | Eligible pending events can reach the configured endpoint |
-| Pause model traffic | `resource_mode` set to `offline` or `critical` | Keep local collection and scans running |
+| run locally | `AEGIS_PROVIDER_DIR=off` | local scores, flags and scheduled checks |
+| estimate demand | `ai_activation.shadow_mode` set to `true` | simulated reservations and `would_activate` decisions |
+| request assessments | provider configured, activation enabled, shadow off and `normal` or `economy` resource mode | eligible pending events can reach the configured endpoint |
+| pause model traffic | `resource_mode` set to `offline` or `critical` | keep local collection and scans running |
 
 shadow mode is optional. it simulates an arrival decision. a live scan checks again later, so pending status, cooldown and eligibility might have changed by then
 
@@ -780,12 +780,12 @@ you still see the evidence and you can still ask about it. it can also help anot
 
 ### routine and high-risk requests
 
-| Request | AEGIS daily limit |
+| request | AEGIS daily limit |
 | --- | --- |
-| Routine chat across the entire queue | Six attempts, reset at midnight UTC |
-| Investigate with agent | Two or three routine attempts per completed review, even during a high-risk incident |
-| Chat about a qualifying high-risk event | Uncapped while eligible |
-| Automatic high-risk assessments | Uncapped across incidents, one attempt per event with a per-IP cooldown |
+| routine chat across the entire queue | six attempts, reset at midnight UTC |
+| Investigate with agent | two or three routine attempts per completed review, even during a high-risk incident |
+| chat about a qualifying high-risk event | uncapped while eligible |
+| automatic high-risk assessments | uncapped across incidents, one attempt per event with a per-IP cooldown |
 
 the high-risk exception follows the selected alert. it has to be a recent pending, flagged level 1 event from CrowdSec or the SSH journal. the score must reach both 80 and the configured threshold. the source still has to pass policy and the event must fall inside the scan window, normally the last hour
 
@@ -811,14 +811,14 @@ turning off inference **doesn't disable Vigil**. an operator can still send a [r
 
 here's roughly what the model gets for the SSH example. the automatic summary uses a fixed set of fields
 
-> SSH authentication failures followed by successful authentication. Severity critical. Risk 90/100. One pending event from this source. Multiple scenarios false.
+> SSH authentication failures followed by successful authentication. severity critical. risk 90/100. one pending event from this source. multiple scenarios false.
 
-| Included in the assessment prompt | Retained locally or omitted from the prompt |
+| included in the assessment prompt | retained locally or omitted from the prompt |
 | --- | --- |
-| Generic event category | Raw webhook messages and SSH journal lines |
-| Severity and risk | Source IPs and hostnames |
-| Count of pending events from this IP | Usernames and exact scenario labels |
-| Whether scenarios differ | Queue file, local event IDs and journal cursors |
+| generic event category | raw webhook messages and SSH journal lines |
+| severity and risk | source IPs and hostnames |
+| count of pending events from this IP | usernames and exact scenario labels |
+| whether scenarios differ | queue file, local event IDs and journal cursors |
 
 the endpoint gets the model name and normal connection metadata. a remote service also gets its dedicated credential. keep it in a private file outside Git and shell history
 
@@ -828,7 +828,7 @@ the report is text for a human reviewer. AEGIS can't run commands from the repor
 
 choose by API format. one profile per process handles both chat and automatic reviews. the sample starts with no model, endpoint or key
 
-| API format | `protocol` | Example `base-url` | Authentication |
+| API format | `protocol` | example `base-url` | authentication |
 | --- | --- | --- | --- |
 | Chat Completions | `openai` | `https://api.openai.com/v1` | Bearer token |
 | OpenRouter | `openai` | `https://openrouter.ai/api/v1` | Bearer token |
@@ -837,8 +837,8 @@ choose by API format. one profile per process handles both chat and automatic re
 | Azure OpenAI v1 Chat Completions | `azure` | `https://RESOURCE.openai.azure.com/openai/v1` | `api-key` |
 | Anthropic Messages | `anthropic` | `https://api.anthropic.com/v1` | `x-api-key` |
 | Gemini generateContent | `gemini` | `https://generativelanguage.googleapis.com/v1beta` | `x-goog-api-key` |
-| Local Chat Completions | `local` | `http://127.0.0.1:1234/v1` | None |
-| Native Ollama | `ollama` | `http://127.0.0.1:11434/api` | None |
+| local Chat Completions | `local` | `http://127.0.0.1:1234/v1` | none |
+| native Ollama | `ollama` | `http://127.0.0.1:11434/api` | none |
 
 use the base URL in the table. AEGIS adds `/chat/completions`, `/responses`, `/messages`, `/models/{model}:generateContent` or `/chat` for you
 
@@ -846,7 +846,7 @@ for Gemini give it the bare model ID without `models/`. on Azure use your resour
 
 check the endpoint and model capabilities together. AEGIS needs system instructions, non-streaming text and support for the output limit. Chat Completions sends `max_tokens`. for a different payload, signed auth or a required query string, use a trusted gateway that speaks one of the supported formats. AEGIS won't silently send the same alert to another provider if the first one fails
 
-[Credential safety](SECURITY.md#model-credentials) · [Migrating existing installations](docs/provider-migration.md)
+[credential safety](SECURITY.md#model-credentials) · [migrating existing installations](docs/provider-migration.md)
 
 ### create a remote profile
 
@@ -924,11 +924,11 @@ curl -u viewer --max-time 5 --fail-with-body http://127.0.0.1:8088/-/healthy
 curl -u viewer --max-time 5 --fail-with-body http://127.0.0.1:8088/-/ready
 ```
 
-| Check | Expected response | What to do if it fails |
+| check | expected response | what to do if it fails |
 | --- | --- | --- |
-| `/-/healthy` | HTTP 200 and `ok` | Check the process, listener and credentials. |
-| `/-/ready` | HTTP 200 with `{"ready":true,"problems":[]}` | Read the HTTP 503 response and follow the [recovery guide](RECOMMENDATIONS.md#readiness-failures). |
-| Either endpoint without credentials | HTTP 401 | Use a local viewer credential. |
+| `/-/healthy` | HTTP 200 and `ok` | check the process, listener and credentials. |
+| `/-/ready` | HTTP 200 with `{"ready":true,"problems":[]}` | read the HTTP 503 response and follow the [recovery guide](RECOMMENDATIONS.md#readiness-failures). |
+| either endpoint without credentials | HTTP 401 | use a local viewer credential. |
 
 readiness looks for a completed local scan within two scan intervals or 30 seconds, whichever is longer. it checks for journal errors, unexpected queue or audit changes and unresolved write failures too
 
@@ -946,31 +946,31 @@ curl -u viewer -fsS http://127.0.0.1:8088/metrics | grep '^aegis_'
 
 counters appear on first use and reset on restart. compare the same time window. a missing counter in a fresh process can just mean that thing hasn't happened yet
 
-| Counter | What it tells you |
+| counter | what it tells you |
 | --- | --- |
-| `aegis_alerts_total` | Webhook events saved successfully |
-| `aegis_escalations_total` | Webhook events routed to level 1 |
-| `aegis_ai_flagged_total` | Webhook events flagged by the live-mode arrival policy |
-| `aegis_ai_cooldown_total` | Webhook escalations suppressed by the local cooldown |
-| `aegis_queue_errors_total` | Webhook writes that failed |
-| `aegis_scans_total` | Periodic checks that reached the local findings stage |
-| `aegis_scan_findings_total` | Findings logged for a new or changed source group |
+| `aegis_alerts_total` | webhook events saved successfully |
+| `aegis_escalations_total` | webhook events routed to level 1 |
+| `aegis_ai_flagged_total` | webhook events flagged by the live-mode arrival policy |
+| `aegis_ai_cooldown_total` | webhook escalations suppressed by the local cooldown |
+| `aegis_queue_errors_total` | webhook writes that failed |
+| `aegis_scans_total` | periodic checks that reached the local findings stage |
+| `aegis_scan_findings_total` | findings logged for a new or changed source group |
 | `aegis_journal_findings_total` | SSH findings saved from the journal |
-| `aegis_journal_incomplete_total` | Reads with unreadable entries or at the 5,000-entry limit |
-| `aegis_host_findings_total` | New host findings stored |
-| `aegis_host_critical_total` | Critical host findings stored |
-| `aegis_host_coverage_warnings_total` | Host scans with gaps or no visible journal entries when enabled |
-| `aegis_journal_errors_total` | Journal collection or storage errors |
-| `aegis_automatic_deferred_total` | Times the worker paused for request spacing. One event may cause multiple pauses. |
-| `aegis_model_requests_total` | Automatic and manual attempts across providers |
-| `aegis_chat_requests_total` | Manual attempts included in the model total |
-| `aegis_model_errors_total` | Failed assessment calls |
+| `aegis_journal_incomplete_total` | reads with unreadable entries or at the 5,000-entry limit |
+| `aegis_host_findings_total` | new host findings stored |
+| `aegis_host_critical_total` | critical host findings stored |
+| `aegis_host_coverage_warnings_total` | host scans with gaps or no visible journal entries when enabled |
+| `aegis_journal_errors_total` | journal collection or storage errors |
+| `aegis_automatic_deferred_total` | times the worker paused for request spacing. one event may cause multiple pauses. |
+| `aegis_model_requests_total` | automatic and manual attempts across providers |
+| `aegis_chat_requests_total` | manual attempts included in the model total |
+| `aegis_model_errors_total` | failed assessment calls |
 
-to evaluate spending, compare the request counters with provider billing over the same window. then read a few assessments and check whether they changed what you investigated. an escalation count alone tells you very little about either one
+compare the request counters with your provider bill for the same week. then read a few reports. personally idc how detailed a report is if it just repeats the alert back to me. i wanna know if it pointed me to something i would've missed
 
 ## capacity planning
 
-check the box on a normal day. run the same commands again when alerts are coming in fast
+get a baseline on a normal day. run the same commands again when alerts are coming in fast
 
 ```bash
 free -h
@@ -1008,17 +1008,17 @@ to run the checks yourself, use Linux with Go and a C compiler for the race dete
 
 pick one alert and follow it through these files
 
-| Stop | Source | What to look for |
+| stop | source | what to look for |
 | --- | --- | --- |
-| 1 | [Entry point](cmd/integration/main.go) | Active config, queue lock and listeners |
-| 2 | [Webhook](internal/ingestion/ingestion.go) and [SSH reader](internal/scheduler/journal.go) | Validation and event creation |
-| 3 | [Policy](internal/policy/policy.go) | Allowlist and escalation rules |
-| 4 | [Scheduler](internal/scheduler/scheduler.go) | Risk scores and cooldowns |
-| 5 | [Queue](internal/queue/queue.go) | Snapshot writes and error handling |
-| 6 | [Periodic scanner](internal/scheduler/scan.go) | Source grouping and local findings |
-| 7 | [Investigation worker](internal/scheduler/investigate.go) and [reservations](internal/queue/investigation.go) | Eligibility checks and saved reservations |
-| 8 | [Model client](internal/provider/client.go) | Outbound fields, request limits and response validation |
-| 9 | [Review CLI](cmd/integration/review.go) | Event lookup and manual review |
+| 1 | [entry point](cmd/integration/main.go) | active config, queue lock and listeners |
+| 2 | [webhook](internal/ingestion/ingestion.go) and [SSH reader](internal/scheduler/journal.go) | validation and event creation |
+| 3 | [policy](internal/policy/policy.go) | allowlist and escalation rules |
+| 4 | [scheduler](internal/scheduler/scheduler.go) | risk scores and cooldowns |
+| 5 | [queue](internal/queue/queue.go) | snapshot writes and error handling |
+| 6 | [periodic scanner](internal/scheduler/scan.go) | source grouping and local findings |
+| 7 | [investigation worker](internal/scheduler/investigate.go) and [reservations](internal/queue/investigation.go) | eligibility checks and saved reservations |
+| 8 | [model client](internal/provider/client.go) | outbound fields, request limits and response validation |
+| 9 | [review CLI](cmd/integration/review.go) | event lookup and manual review |
 
 ### license and distribution
 
@@ -1026,7 +1026,7 @@ original AEGIS code is MIT. keep the [copyright and license](LICENSE) with it. r
 
 CrowdSec and Vigil run separately. the offline sensor cache has its own rules for redistribution. keep it out of public releases
 
-[Downloads](https://github.com/perrccs/aegis-soc/releases) · [Contributing](CONTRIBUTING.md) · [Release notes](CHANGELOG.md) · [Security and upgrades](SECURITY.md) · [Integration checks](docs/verification.md) · [Operations](RECOMMENDATIONS.md) · [MIT License](LICENSE) · [Credits](CREDITS.md) · [Third-party notices](THIRD-PARTY-LICENSES.md)
+[downloads](https://github.com/perrccs/aegis-soc/releases) · [contributing](CONTRIBUTING.md) · [release notes](CHANGELOG.md) · [security and upgrades](SECURITY.md) · [integration checks](docs/verification.md) · [operations](RECOMMENDATIONS.md) · [MIT license](LICENSE) · [credits](CREDITS.md) · [third-party notices](THIRD-PARTY-LICENSES.md)
 
 ## Q&A
 
@@ -1132,7 +1132,7 @@ on restart, check the [last successful scan](#service-health), compare the origi
 <details>
 <summary><strong>wait six requests a day for everyone?</strong></summary>
 
-by default you get six routine model requests per UTC day. shared across the queue. if you use five and someone else uses one, welp
+by default you get six routine model requests per UTC day. shared across the queue. if you use five and someone else uses one, welp, that's it till midnight UTC
 
 automatic assessments and follow-ups on [active high-risk alerts](#routine-and-high-risk-requests) have no daily cap in AEGIS. the console tells you which limit applies before you send
 
@@ -1188,7 +1188,7 @@ got a `500`? look at the queue. check free space and directory permissions
 <details>
 <summary><strong>scans keep going up but SSH is empty?</strong></summary>
 
-the timer can run with the reader disabled or failing. check the journal error counter and service logs. test permissions as the service account
+ngl this one's easy to miss. the timer can run with the reader disabled or failing. check the journal error counter and service logs. test permissions as the service account
 
 even a successful read of four failures falls short of the five-failure rule. use the synthetic tests in the repo. don't generate real failed logins to test this
 
