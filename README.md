@@ -169,19 +169,27 @@ you'll see this distinction in the lab. the scanner logs the latest event ID for
 
 ## just give me the download
 
-**a quick heads up** · v0.12.0 still uses the old AEGIS name in the console and downloads. keep the commands, service names and config keys below as written
+grab one `alya-soc` archive and `SHA256SUMS` from [releases](https://github.com/perrccs/alya-soc/releases). both formats contain the same Linux files. the executable is still `aegis-soc` so existing services and scripts keep working
 
-open [releases](https://github.com/perrccs/alya-soc/releases) and grab the latest Linux archive for your machine plus `SHA256SUMS`. use `amd64` for `x86_64` or `arm64` for `aarch64`. check with `uname -m` if you're unsure
+run `uname -m` to check your machine. pick `amd64` for `x86_64` or `arm64` for `aarch64`. in a fresh directory with only your chosen download and its checksum file, run **one** of these examples. swap in the exact filename you downloaded
 
-for example, in a fresh directory with just the amd64 download and its checksum file
+**ZIP**
 
 ```bash
 sha256sum --ignore-missing -c SHA256SUMS &&
-tar -xzf aegis-soc-v0.12.0-linux-amd64.tar.gz &&
+unzip alya-soc-v0.13.0-linux-amd64.zip &&
 ./aegis-soc --version
 ```
 
-check that the archive you downloaded says `OK`. substitute your actual filename if the version or architecture differs. for a temporary trial, run the following as a regular user in the extracted directory
+**tar.gz**
+
+```bash
+sha256sum --ignore-missing -c SHA256SUMS &&
+tar -xzf alya-soc-v0.13.0-linux-amd64.tar.gz &&
+./aegis-soc --version
+```
+
+check that your archive says `OK`. if your ZIP app stripped Linux permissions, run `chmod +x aegis-soc scripts/install scripts/sensors scripts/offline-kit` after verification. for a temporary trial, run the following as a regular user in the extracted directory
 
 ```bash
 AEGIS_PROVIDER_DIR=off ./aegis-soc --config configs/aegis.json

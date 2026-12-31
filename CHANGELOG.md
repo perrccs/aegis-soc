@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.13.0
+
+- Publish matching `alya-soc` ZIP and tar.gz downloads for Linux amd64 and arm64. Verify either format with the release's SHA256SUMS. The executable, service and configuration retain their existing names.
+- Update the release workflow to recognize the renamed GitHub repository.
+
 ## v0.12.0
 
 - Redesign the alert queue with filtered severity trends, pending and reviewed counts, and an expandable breakdown by origin and scenario.

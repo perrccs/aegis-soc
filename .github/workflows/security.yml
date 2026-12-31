@@ -40,12 +40,19 @@ jobs:
           go-version-file: go.mod
           cache: false
       - run: ./scripts/check.sh
-      - name: Verify the binary archive and notices
+      - name: Compare Linux archives and verify notices
         run: |
           ./scripts/package.sh
-          archive="dist/aegis-soc-$(go env GOOS)-$(go env GOARCH).tar.gz"
+          base="dist/alya-soc-$(go env GOOS)-$(go env GOARCH)"
+          mkdir "$RUNNER_TEMP"/{tarball,zipped}
+          tar -xzf "$base.tar.gz" -C "$RUNNER_TEMP/tarball"
+          unzip -q "$base.zip" -d "$RUNNER_TEMP/zipped"
+          diff -r "$RUNNER_TEMP/tarball" "$RUNNER_TEMP/zipped"
+          for file in aegis-soc scripts/{install,sensors,offline-kit}; do
+            test -x "$RUNNER_TEMP/zipped/$file"
+          done
           for file in LICENSE THIRD-PARTY-LICENSES.md licenses/*/*; do
-            tar -xOzf "$archive" "$file" | cmp "$file" -
+            tar -xOzf "$base.tar.gz" "$file" | cmp "$file" -
           done
       - name: Check reachable Go vulnerabilities
         run: |

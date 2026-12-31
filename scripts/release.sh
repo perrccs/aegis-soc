@@ -2,6 +2,7 @@
 # Build only committed files so a local configuration cannot enter a release.
 set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
+zipper="$PWD/scripts/zip-archive.py"
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 ref=${1:-HEAD}
@@ -21,14 +22,17 @@ extras=()
 if [[ -f scripts/install ]]; then
     extras=(scripts/install scripts/sensors scripts/offline-kit deploy/aegis-soc.service deploy/sensors docs/sensors.md)
 fi
+files=()
 for arch in amd64 arm64; do
     CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go build -trimpath -buildvcs=false -o aegis-soc ./cmd/integration
     if [[ $(go env GOHOSTOS) == linux && $(go env GOHOSTARCH) == "$arch" ]]; then
         [[ $(./aegis-soc --version) == "AEGIS SOC $version" ]]
     fi
-    tar --mode='u=rwX,go=rX' --owner=0 --group=0 --numeric-owner -czf "aegis-soc-$version-linux-$arch.tar.gz" \
+    base="alya-soc-$version-linux-$arch"
+    tar --mode='u=rwX,go=rX' --owner=0 --group=0 --numeric-owner -czf "$base.tar.gz" \
         aegis-soc configs/aegis.json LICENSE CREDITS.md THIRD-PARTY-LICENSES.md licenses "${extras[@]}"
+    python3 "$zipper" "$base"
+    files+=("$base.tar.gz" "$base.zip")
 done
-files=("aegis-soc-$version-linux-amd64.tar.gz" "aegis-soc-$version-linux-arm64.tar.gz")
 sha256sum "${files[@]}" >SHA256SUMS
 mv "${files[@]}" SHA256SUMS "$out/"
