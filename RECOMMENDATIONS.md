@@ -27,11 +27,11 @@ Edit the local file, then restart with `./scripts/run.sh`. Git ignores this file
 | `queue_path` | Use a private local directory and one writer per file. Leave the adjacent `.lock` file in place. Linux releases the lock when the writer exits. Avoid shared storage. |
 | `resource_mode` | Leave `normal` for the initial test. In `critical` and `offline` the scheduler records deferral for qualifying alerts. Events still accumulate. The current level 1 path behaves the same in `economy` and `normal`. |
 
-Set `AEGIS_PROVIDER_DIR=off` during local tests. Follow the [security setup](SECURITY.md) for the dashboard and CrowdSec credentials.
+Set `ALYA_PROVIDER_DIR=off` during local tests. Follow the [security setup](SECURITY.md) for the dashboard and CrowdSec credentials.
 
 ## Tune local checks
 
-The default `scan_interval` is `15m`. The minimum is `1s` for testing. The lookback is one hour or one interval, whichever is longer. Watch `aegis_scans_total` for completed checks and `aegis_scan_findings_total` for findings. An unchanged finding stays quiet until restart. A new pending alert from that source can trigger another log entry.
+The default `scan_interval` is `15m`. The minimum is `1s` for testing. The lookback is one hour or one interval, whichever is longer. Watch `alya_scans_total` for completed checks and `alya_scan_findings_total` for findings. An unchanged finding stays quiet until restart. A new pending alert from that source can trigger another log entry.
 
 Existing local JSON files override the sample. Set `ai_activation.shadow_mode` to false for immediate local flags. Verify with two high alerts from one source using different scenarios. The second should say `flagged` on a fresh queue. Use a fresh queue and no key for this test.
 
@@ -45,7 +45,7 @@ Use the [host monitoring guide](docs/host-monitoring.md) to verify file integrit
 
 Set `scan_ssh_journal` and `scan_host_journal` to false on hosts without systemd. Otherwise the service user needs permission to read the SSH service journal. Check visibility as that user with `journalctl -n 5 _COMM=sshd _COMM=sshd-session _COMM=sshd-auth`. Missing access may look like an empty journal. Avoid running ALYA as root.
 
-Each scan reads up to 5,000 recent SSH entries over the longer of 30 minutes and two scan intervals. It recognizes standard English OpenSSH password, public-key and keyboard-interactive PAM messages. It groups attempts by IP, ignores allowlisted sources and skips already stored journal cursors. High volume or long downtime can leave gaps. Monitor `aegis_journal_findings_total` and `aegis_journal_errors_total`.
+Each scan reads up to 5,000 recent SSH entries over the longer of 30 minutes and two scan intervals. It recognizes standard English OpenSSH password, public-key and keyboard-interactive PAM messages. It groups attempts by IP, ignores allowlisted sources and skips already stored journal cursors. High volume or long downtime can leave gaps. Monitor `alya_journal_findings_total` and `alya_journal_errors_total`.
 
 ### Model setup and spending limits
 
@@ -59,17 +59,17 @@ The model receives a generic event category, severity, score, same-source event 
 
 Routine chat defaults to six attempts per UTC day across the queue. Set `ai_activation.daily_request_limit` to adjust it. Automatic investigations and manual follow-ups on active high-risk events have no daily cap. The default eligibility window is one hour. Reviewed events lose the exemption. Provider billing and rate limits still apply. Restrict webhook access because forged alerts can generate costs.
 
-The automatic worker records one reservation per attempt and observes a per-IP cooldown. The first critical escalation can pass an earlier noncritical cooldown. The global request interval still applies. A failed or interrupted request keeps its reservation and is never retried automatically. Three consecutive failures pause requests for 30 minutes. Changing queue files resets the history. Monitor `aegis_model_requests_total` and `aegis_model_errors_total`.
+The automatic worker records one reservation per attempt and observes a per-IP cooldown. The first critical escalation can pass an earlier noncritical cooldown. The global request interval still applies. A failed or interrupted request keeps its reservation and is never retried automatically. Three consecutive failures pause requests for 30 minutes. Changing queue files resets the history. Monitor `alya_model_requests_total` and `alya_model_errors_total`.
 
 ### Tuning automatic review
 
-Watch `aegis_automatic_deferred_total` alongside `aegis_model_requests_total`. Frequent deferrals during bursts indicate that assessments are arriving faster than the worker can process them. Check whether repeated low-value scenarios need [manual review rules](README.md#handling-alert-bursts) before reducing the interval. Configure spending controls with the provider. Request spacing alone cannot bound the daily bill.
+Watch `alya_automatic_deferred_total` alongside `alya_model_requests_total`. Frequent deferrals during bursts indicate that assessments are arriving faster than the worker can process them. Check whether repeated low-value scenarios need [manual review rules](README.md#handling-alert-bursts) before reducing the interval. Configure spending controls with the provider. Request spacing alone cannot bound the daily bill.
 
 ### Optional shadow simulation
 
 Set `ai_activation.shadow_mode` to true to simulate a budget for a week. Use the README example, then send another high alert with the same IP and a different scenario. On a fresh queue the second event should say `would_activate`. Repeating it immediately should say `cooldown`. Use synthetic data in a separate test queue so it does not affect your operational estimates.
 
-- Compare `aegis_ai_would_activate_total` with `aegis_escalations_total` over the same period. The latter counts all manual escalations. Inspect `below_threshold`, `cooldown`, `deferred` and `budget_exhausted` decisions for missed incidents before raising the threshold.
+- Compare `alya_ai_would_activate_total` with `alya_escalations_total` over the same period. The latter counts all manual escalations. Inspect `below_threshold`, `cooldown`, `deferred` and `budget_exhausted` decisions for missed incidents before raising the threshold.
 - Tune `minimum_risk_score`, `correlation_window` and `duplicate_cooldown` in the local JSON. The engine uses receipt time. Distinct scenario names from a shared IP can describe unrelated activity. Review sender mappings and NAT traffic before trusting the signal.
 - Each simulated activation reserves the full `token_budget_per_incident`. The daily allowance resets at midnight UTC. Cooldowns and reservations survive restarts and manual review through the queue file. Switching to a fresh file resets this history. Metrics reset on restart.
 - Set `ai_activation.enabled` to false to turn off scoring. Periodic local checks run independently. This also disables live inference.
@@ -90,7 +90,7 @@ curl -u viewer -fsS http://127.0.0.1:8088/metrics
 - **Memory** — Compare available memory and process RSS (KiB). Check the later `vmstat` rows for sustained swap traffic in `si` and `so`. Existing swap usage alone cannot tell you whether the host is struggling now.
 - **Disk** — Record queue size and free space daily. Each change writes a complete replacement while the old snapshot still exists. Reserve room for both files, growth and other host writes.
 - **Load** — Add one component at a time. If sustained swapping or webhook latency rises, pause the latest addition and repeat the measurements.
-- **Alert volume** — Compare increases in `aegis_alerts_total` and `aegis_escalations_total` over the same interval. Investigate noisy scenarios upstream. Allowlisting a source leaves its disk cost unchanged.
+- **Alert volume** — Compare increases in `alya_alerts_total` and `alya_escalations_total` over the same interval. Investigate noisy scenarios upstream. Allowlisting a source leaves its disk cost unchanged.
 
 ## Readiness failures
 
@@ -120,6 +120,6 @@ If snapshot writes become a bottleneck, prioritize retention and a transactional
 | Port 9001 already in use | Set `crowdsec_webhook_addr` to an unused address such as `127.0.0.1:19001` in the local JSON, restart and update the sender URL to match. |
 | HTTP 400 | Compare the body with the README example. Check for arrays, missing severity or an IP with a port. |
 | HTTP 405 or 413 | Use POST and keep each body at or below 64 KiB. |
-| HTTP 500 | Check directory permissions and disk space. Look for `aegis_queue_errors_total` on the metrics endpoint. |
+| HTTP 500 | Check directory permissions and disk space. Look for `alya_queue_errors_total` on the metrics endpoint. |
 | Empty metrics | Counters appear on first use and reset on restart. Send one valid test event. |
 | Events stay pending | Use the [local review commands](README.md#review-alerts-locally). Local checks leave review status unchanged. |

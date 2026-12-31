@@ -29,7 +29,7 @@ func TestJournalAndLiveGate(t *testing.T) {
 		fmt.Fprint(w, `{"choices":[{"message":{"content":"Check authentication records"}}]}`)
 	}))
 	defer server.Close()
-	t.Setenv("AEGIS_PROVIDER_DIR", "off")
+	t.Setenv("ALYA_PROVIDER_DIR", "off")
 	cfg, err := config.Load("")
 	if err == nil {
 		cfg.Protocol, cfg.Model, cfg.ModelKey = "openai", "mock", "dummy"
@@ -102,7 +102,7 @@ func TestNoRetryOnProviderFailure(t *testing.T) {
 		w.WriteHeader(429)
 	}))
 	defer server.Close()
-	t.Setenv("AEGIS_PROVIDER_DIR", "off")
+	t.Setenv("ALYA_PROVIDER_DIR", "off")
 	cfg, err := config.Load("")
 	if err == nil {
 		cfg.Protocol, cfg.Model, cfg.ModelKey = "openai", "mock", "dummy"
@@ -168,7 +168,7 @@ func TestKeylessReviewAndChatShareProfile(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	t.Setenv("AEGIS_PROVIDER_DIR", dir)
+	t.Setenv("ALYA_PROVIDER_DIR", dir)
 	cfg, err := config.Load("")
 	if err != nil {
 		t.Fatal(err)
@@ -196,7 +196,7 @@ func TestSameSourceCriticalUpgrade(t *testing.T) {
 		fmt.Fprint(w, `{"choices":[{"message":{"content":"Review the new alert"}}]}`)
 	}))
 	defer server.Close()
-	t.Setenv("AEGIS_PROVIDER_DIR", "off")
+	t.Setenv("ALYA_PROVIDER_DIR", "off")
 	cfg, err := config.Load("")
 	if err != nil {
 		t.Fatal(err)

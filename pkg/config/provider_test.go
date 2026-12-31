@@ -43,7 +43,7 @@ func TestProviderProfiles(t *testing.T) {
 			if err := os.Chmod(d, 0700); err != nil {
 				t.Fatal(err)
 			}
-			t.Setenv("AEGIS_PROVIDER_DIR", d)
+			t.Setenv("ALYA_PROVIDER_DIR", d)
 			for k, v := range map[string]string{"protocol": tc.protocol, "base-url": tc.base, "model": "mock", "key": tc.key} {
 				if v != "" {
 					if err := os.WriteFile(filepath.Join(d, k), []byte(v+"\n"), 0600); err != nil {
@@ -86,7 +86,7 @@ func TestNoDefaultModel(t *testing.T) {
 		t.Setenv(v, "")
 	}
 	for _, dir := range []string{"", "off"} {
-		t.Setenv("AEGIS_PROVIDER_DIR", dir)
+		t.Setenv("ALYA_PROVIDER_DIR", dir)
 		if dir == "off" {
 			t.Setenv("NIM_API_KEY", "inherited")
 		}

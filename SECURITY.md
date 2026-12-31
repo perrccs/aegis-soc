@@ -25,7 +25,7 @@ first figure out what the key could actually do. the file name matters here
 
 yeah. it can't sign in to the dashboard. it can submit alerts. if those alerts qualify for live review, ALYA can spend money on them
 
-if you need to pause inference, restart with `AEGIS_PROVIDER_DIR=off`. check that setting in the environment of the service that actually runs ALYA. changing it in a random terminal won't change an already running process
+if you need to pause inference, restart with `ALYA_PROVIDER_DIR=off`. check that setting in the environment of the service that actually runs ALYA. changing it in a random terminal won't change an already running process
 
 revoking a provider key still matters. somebody with a copy can use it outside ALYA
 
@@ -72,7 +72,7 @@ for the real service i'd do this in order
 
 1. use Linux with Go 1.26.12 or a newer patched version. run ALYA under a dedicated unprivileged account on a trusted host
 2. put the queue in a private directory. use numeric loopback addresses for both listeners. keep the config outside the data mount
-3. keep model credentials out of JSON. set `AEGIS_PROVIDER_DIR=off` and leave all three `AEGIS_VIGIL_*` variables unset for the first local run
+3. keep model credentials out of JSON. set `ALYA_PROVIDER_DIR=off` and leave all three `ALYA_VIGIL_*` variables unset for the first local run
 4. run `./scripts/build.sh` then `./scripts/run.sh`. both listeners need to bind before scanning starts. unknown config fields, unsupported resource modes and invalid allowlist entries stop startup
 5. open [the dashboard](http://127.0.0.1:8088/). check the first scan, verify journal access if enabled and confirm a synthetic alert makes it through
 6. now set `"require_existing_state": true` in the config the service really uses. restart with the same queue. check that the alert is still there
@@ -186,7 +186,7 @@ check which process owns the loopback port. whoever runs that listener gets the 
 
 a 409 by itself doesn’t tell you that. reload the dashboard first. after a restart, ALYA refuses requests from an old tab so yesterday's chat doesn't accidentally go to today's provider
 
-writing your own client? get `chat_session` from `GET /api/activity` and pass it in `X-Aegis-Session` with each chat request. a stale session returns HTTP 409 before a reservation. you still need operator authentication
+writing your own client? get `chat_session` from `GET /api/activity` and pass it in `X-Alya-Session` with each chat request. a stale session returns HTTP 409 before a reservation. you still need operator authentication
 
 restart after rotating credentials. reload open tabs and check the host and model before sending anything
 
@@ -210,10 +210,10 @@ for a sender that supports signing, these details have to match exactly
 
 | field | value |
 | --- | --- |
-| `X-Aegis-Timestamp` | Unix time in seconds, written as ASCII |
+| `X-Alya-Timestamp` | Unix time in seconds, written as ASCII |
 | signed input | those timestamp bytes, a literal period, then the exact POST body bytes |
 | key | text of the webhook file without the trailing newline |
-| `X-Aegis-Signature` | lowercase hex HMAC-SHA256 of that input |
+| `X-Alya-Signature` | lowercase hex HMAC-SHA256 of that input |
 
 even changing whitespace in JSON after signing changes the bytes. keep clocks synchronized. the receiver allows five minutes of skew and rejects repeated signatures while they’re cached. restarting clears the in-memory replay cache
 

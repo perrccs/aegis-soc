@@ -82,14 +82,11 @@ def ready(port, viewer):
 
 
 def report(name, port, viewer):
-    legacy = Path("/etc/systemd/system/aegis-soc.service").is_file()
-    service = "aegis-soc" if legacy else "alya-soc"
-    if legacy and Path("/etc/systemd/system/alya-soc.service").is_file():
-        return {"aegis": False, "ready": False, "legacy": legacy}
-    state = {"legacy": legacy}
+    service = "alya-soc"
+    state = {}
     if viewer is None:
         viewer = f"/var/lib/{service}/data/events.json.access/viewer"
-    for key, unit in [("aegis", service), ("crowdsec", "crowdsec"),
+    for key, unit in [("alya", service), ("crowdsec", "crowdsec"),
                       ("bouncer", "crowdsec-firewall-bouncer")]:
         state[key] = command("systemctl", "is-active", "--quiet", unit + ".service") is not None
     state["ready"] = ready(port, viewer)

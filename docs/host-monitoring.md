@@ -59,8 +59,8 @@ For third-party reports, first confirm the sensor works independently and sends 
 | Sensor | Expected journal source | Message format |
 | --- | --- | --- |
 | [ClamAV](https://docs.clamav.net/) | `clamav-daemon.service`, `clamav-clamonacc.service`, or process `clamscan`, `clamd`, `clamdscan` | Message ending in ` FOUND` |
-| [Falco](https://falco.org/docs/) | `falco.service`, process `falco` or `CONTAINER_NAME=aegis-falco` | A JSON object with a nonempty `rule` and `priority` of Warning, Error, Critical, Alert or Emergency |
-| [Suricata](https://docs.suricata.io/) | `suricata.service`, process `suricata` or `CONTAINER_NAME=aegis-suricata` | One JSON object with `event_type` equal to `alert` and nonempty `alert.signature` |
+| [Falco](https://falco.org/docs/) | `falco.service`, process `falco` or `CONTAINER_NAME=alya-falco` | A JSON object with a nonempty `rule` and `priority` of Warning, Error, Critical, Alert or Emergency |
+| [Suricata](https://docs.suricata.io/) | `suricata.service`, process `suricata` or `CONTAINER_NAME=alya-suricata` | One JSON object with `event_type` equal to `alert` and nonempty `alert.signature` |
 
 Only sensor names with matching reports in the latest window appear under **Host monitoring**. Local process names can be imitated. Treat matches as leads. ALYA itself cannot identify every miner, ransomware infection or unauthorized outbound connection. Coverage depends on the sensors, their rules and the logs available to this service.
 
@@ -69,6 +69,6 @@ Only sensor names with matching reports in the latest window appear under **Host
 1. Confirm **Files** transitions from baseline creation to comparison and **TCP** from baseline to comparison on the next scan. TCP counters are scoped to the service's network namespace and restart on process startup or counter reset.
 2. Verify a known, authorized change during maintenance against its source record. For external sensors use their documented benign test events in an isolated environment. Confirm both the original sensor event and the ALYA finding.
 3. Use **Show host findings** and open a row. Verify the source, category and local review status. Confirm that no model attempt was made as a result of the finding.
-4. Connect an authenticated Prometheus scraper and set up notifications for increases in `aegis_host_critical_total`, `aegis_host_findings_total` and `aegis_host_coverage_warnings_total`. These counters start on first use and reset on restart. Alert separately on failed scrapes and `/-/ready` errors. A dashboard alone will not page you.
+4. Connect an authenticated Prometheus scraper and set up notifications for increases in `alya_host_critical_total`, `alya_host_findings_total` and `alya_host_coverage_warnings_total`. These counters start on first use and reset on restart. Alert separately on failed scrapes and `/-/ready` errors. A dashboard alone will not page you.
 
 For offline rule and baseline checks run `go test ./internal/host ./internal/scheduler` from the repository root.

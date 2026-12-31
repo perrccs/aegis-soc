@@ -1,6 +1,6 @@
 // Apply the preference before styles load, including on a dark first visit.
 (() => {
-  const key = "aegis.theme";
+  const key = "alya.theme";
   const system = window.matchMedia("(prefers-color-scheme: dark)");
   let choice = "system";
   try {

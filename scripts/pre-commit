@@ -8,7 +8,7 @@ for role in AUTHOR COMMITTER; do
     esac
 done
 
-scanner="$(git rev-parse --git-path aegis-tools/gitleaks)"
+scanner="$(git rev-parse --git-path alya-tools/gitleaks)"
 if [[ ! -x "$scanner" ]]; then
     scanner=gitleaks
 fi

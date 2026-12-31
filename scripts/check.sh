@@ -2,9 +2,9 @@
 set -euo pipefail
 
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
-unset AEGIS_PROVIDER_DIR
+unset ALYA_PROVIDER_DIR
 unset NIM_API_KEY NIM_API_KEY_FILE NIM_BASE_URL NIM_MODEL
-unset AEGIS_VIGIL_URL AEGIS_VIGIL_TOKEN_FILE AEGIS_VIGIL_READER
+unset ALYA_VIGIL_URL ALYA_VIGIL_TOKEN_FILE ALYA_VIGIL_READER
 
 unformatted=$(gofmt -l cmd internal pkg)
 if [[ -n "$unformatted" ]]; then

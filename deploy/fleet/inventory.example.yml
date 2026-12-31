@@ -1,4 +1,4 @@
-aegis:
+alya:
   hosts:
     web01:
       ansible_host: web01.example.org

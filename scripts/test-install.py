@@ -41,23 +41,20 @@ class InstallTest(unittest.TestCase):
         for key in ("CONFIG", "UNIT", "JOURNAL"):
             self.assertEqual(self.env[key].read_text(), "custom")
 
-    def test_upgrade(self):
+    def test_previous_layout_is_not_silently_replaced(self):
         root = self.src.parent
-        old = root / "etc/systemd/system/aegis-soc.service"
-        config = root / "etc/aegis-soc/config.json"
-        for path in (old, config):
-            path.parent.mkdir(parents=True)
-            path.write_text("custom")
-        self.env["select_layout"](root)
-        self.args.core_only = True
-        self.install(self.args)
-        self.assertEqual((root / "usr/local/bin/aegis-soc").read_bytes(), b"binary")
-        self.assertIn(("systemctl", "restart", "aegis-soc.service"), self.calls)
-        self.assertEqual(old.read_text(), "custom")
-        self.assertEqual(config.read_text(), "custom")
-        (root / "etc/alya-soc").mkdir()
+        old = root / "etc/systemd/system/previous-soc.service"
+        old.parent.mkdir(parents=True)
+        old.write_text("Description=Previous local alert monitor")
+        check = self.env["check_layout"]
         with self.assertRaises(SystemExit):
-            self.env["select_layout"](root)
+            check(root)
+        old.unlink()
+        state = root / "var/lib/previous-soc/data/events.json.access"
+        state.mkdir(parents=True)
+        with self.assertRaises(SystemExit):
+            check(root)
+        self.assertFalse(self.calls)
 
     def test_core_only(self):
         self.args.core_only = True

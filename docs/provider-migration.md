@@ -14,8 +14,8 @@ Remove the old environment entries from the service manager or clear them in the
 unset NIM_API_KEY NIM_API_KEY_FILE NIM_MODEL NIM_BASE_URL
 ```
 
-Remove retired fields from your local JSON after migration. Set `AEGIS_PROVIDER_DIR` to the new absolute path and restart. Check the host and model in the dashboard before sending a test question. Never put another provider’s key into a legacy variable. Use `AEGIS_PROVIDER_DIR=off` to suppress all inference, including inherited settings.
+Remove retired fields from your local JSON after migration. Set `ALYA_PROVIDER_DIR` to the new absolute path and restart. Check the host and model in the dashboard before sending a test question. Never put another provider’s key into a legacy variable. Use `ALYA_PROVIDER_DIR=off` to suppress all inference, including inherited settings.
 
 ## Metrics
 
-Use `aegis_model_requests_total` and `aegis_model_errors_total`. The older `aegis_nim_requests_total` and `aegis_nim_errors_total` remain aliases for existing scrapers. Summing the aliases with the new counters double counts requests.
+Use `alya_model_requests_total` and `alya_model_errors_total`. The older `alya_nim_requests_total` and `alya_nim_errors_total` remain aliases for existing scrapers. Summing the aliases with the new counters double counts requests.

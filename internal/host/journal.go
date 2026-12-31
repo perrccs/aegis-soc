@@ -76,7 +76,7 @@ func classify(e entry) string {
 		if strings.HasSuffix(strings.TrimSpace(msg), " found") {
 			return "malware-detection"
 		}
-	case e.Container == "aegis-falco" || e.Unit == "falco.service" || e.Comm == "falco":
+	case e.Container == "alya-falco" || e.Unit == "falco.service" || e.Comm == "falco":
 		var report struct {
 			Priority string
 			Rule     string
@@ -87,7 +87,7 @@ func classify(e entry) string {
 				return "runtime-alert"
 			}
 		}
-	case e.Container == "aegis-suricata" || e.Unit == "suricata.service" || e.Comm == "suricata":
+	case e.Container == "alya-suricata" || e.Unit == "suricata.service" || e.Comm == "suricata":
 		var event struct {
 			EventType string `json:"event_type"`
 			Alert     *struct{ Signature string }
@@ -172,7 +172,7 @@ func Journal(ctx context.Context, since time.Time) (Batch, error) {
 	for _, name := range strings.Fields("systemd-coredum sudo su useradd usermod userdel groupadd groupdel groupmod gpasswd clamscan clamd clamdscan falco suricata") {
 		args = append(args, "_COMM="+name)
 	}
-	args = append(args, "+", "_SYSTEMD_UNIT=clamav-daemon.service", "_SYSTEMD_UNIT=clamav-clamonacc.service", "_SYSTEMD_UNIT=falco.service", "_SYSTEMD_UNIT=suricata.service", "+", "CONTAINER_NAME=aegis-falco", "CONTAINER_NAME=aegis-suricata")
+	args = append(args, "+", "_SYSTEMD_UNIT=clamav-daemon.service", "_SYSTEMD_UNIT=clamav-clamonacc.service", "_SYSTEMD_UNIT=falco.service", "_SYSTEMD_UNIT=suricata.service", "+", "CONTAINER_NAME=alya-falco", "CONTAINER_NAME=alya-suricata")
 	cmd := JournalCommand(ctx, args...)
 
 	pipe, err := cmd.StdoutPipe()

@@ -24,11 +24,11 @@ func (c *Config) HasProvider() bool {
 // credential or endpoint is inherited from the legacy configuration.
 func (c *Config) loadProvider(dir string) error {
 	if legacyConfigured() {
-		return errors.New("unset legacy model variables before selecting AEGIS_PROVIDER_DIR")
+		return errors.New("unset legacy model variables before selecting ALYA_PROVIDER_DIR")
 	}
 	info, err := os.Lstat(filepath.Clean(dir))
 	if err != nil || !filepath.IsAbs(dir) || !info.IsDir() || info.Mode().Perm()&0077 != 0 || info.Sys().(*syscall.Stat_t).Uid != uint32(os.Geteuid()) {
-		return errors.New("AEGIS_PROVIDER_DIR must be an absolute, owner-only directory")
+		return errors.New("ALYA_PROVIDER_DIR must be an absolute, owner-only directory")
 	}
 	for name, dst := range map[string]*string{"protocol": &c.Protocol, "base-url": &c.ModelURL, "model": &c.Model} {
 		*dst, err = guard.ReadSecret(filepath.Join(dir, name))

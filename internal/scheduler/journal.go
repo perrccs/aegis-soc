@@ -139,7 +139,7 @@ func (s *Scheduler) storeJournal(events []queue.Event) error {
 		if _, err := s.Enqueue(e); err != nil {
 			return err
 		}
-		metrics.Inc("aegis_journal_findings_total")
+		metrics.Inc("alya_journal_findings_total")
 	}
 	return nil
 }

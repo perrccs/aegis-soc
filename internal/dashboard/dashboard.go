@@ -77,7 +77,7 @@ func Mount(mux *http.ServeMux, addr net.Addr, q *queue.Queue, sched *scheduler.S
 		json.NewEncoder(w).Encode(struct {
 			queue.Event
 			CanSend bool `json:"can_send_vigil"`
-		}{e, vigil != nil && r.Header.Get("X-Aegis-Role") == "operator" && e.Status == "pending" && e.VigilState == ""})
+		}{e, vigil != nil && r.Header.Get("X-Alya-Role") == "operator" && e.Status == "pending" && e.VigilState == ""})
 	})
 	// A stale browser tab must not replay a conversation after a provider switch.
 	chatSession := rand.Text()
@@ -85,8 +85,8 @@ func Mount(mux *http.ServeMux, addr net.Addr, q *queue.Queue, sched *scheduler.S
 		w.Header().Set("Content-Type", "application/json")
 		p := sched.Activity()
 		p.ChatSession = chatSession
-		p.CanCheck = r.Header.Get("X-Aegis-Role") == "operator"
-		if r.Header.Get("X-Aegis-Role") == "viewer" {
+		p.CanCheck = r.Header.Get("X-Alya-Role") == "operator"
+		if r.Header.Get("X-Alya-Role") == "viewer" {
 			p.Disabled = "Viewer access. Operator sign-in required for chat."
 		}
 		if raw := r.URL.Query().Get("event"); raw != "" {
@@ -100,7 +100,7 @@ func Mount(mux *http.ServeMux, addr net.Addr, q *queue.Queue, sched *scheduler.S
 		json.NewEncoder(w).Encode(p)
 	})
 	chat := func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("Origin") != "http://"+r.Host || r.Header.Get("Content-Type") != "application/json" || r.Header.Get("X-Aegis-Chat") != "1" {
+		if r.Header.Get("Origin") != "http://"+r.Host || r.Header.Get("Content-Type") != "application/json" || r.Header.Get("X-Alya-Chat") != "1" {
 			http.Error(w, "Same-origin JSON required.", 403)
 			return
 		}
@@ -108,7 +108,7 @@ func Mount(mux *http.ServeMux, addr net.Addr, q *queue.Queue, sched *scheduler.S
 		var id uint64
 		var err error
 		if host {
-			if r.Header.Get("X-Aegis-Role") != "operator" {
+			if r.Header.Get("X-Alya-Role") != "operator" {
 				http.Error(w, "Operator required.", 403)
 				return
 			}
@@ -126,7 +126,7 @@ func Mount(mux *http.ServeMux, addr net.Addr, q *queue.Queue, sched *scheduler.S
 			http.Error(w, "Invalid chat request.", 400)
 			return
 		}
-		if r.Header.Get("X-Aegis-Session") != chatSession {
+		if r.Header.Get("X-Alya-Session") != chatSession {
 			http.Error(w, "Service restarted. Reload before chatting.", http.StatusConflict)
 			return
 		}

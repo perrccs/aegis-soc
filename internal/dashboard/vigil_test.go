@@ -24,9 +24,9 @@ func testVigil(t *testing.T, origin string) *Vigil {
 	if err := os.WriteFile(p, []byte(fakeVigil), 0600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("AEGIS_VIGIL_URL", origin)
-	t.Setenv("AEGIS_VIGIL_TOKEN_FILE", p)
-	t.Setenv("AEGIS_VIGIL_READER", "person-1")
+	t.Setenv("ALYA_VIGIL_URL", origin)
+	t.Setenv("ALYA_VIGIL_TOKEN_FILE", p)
+	t.Setenv("ALYA_VIGIL_READER", "person-1")
 	v, err := VigilFromEnv(func(string) error { return nil })
 	if err != nil {
 		t.Fatal(err)
@@ -37,13 +37,13 @@ func testVigil(t *testing.T, origin string) *Vigil {
 func TestVigilOrigin(t *testing.T) {
 	testVigil(t, "https://vigil.example")
 	for _, u := range []string{"http://example.com", "https://evil@vigil.example", "https://example.com/a", "https://example.com?x", "http://localhost"} {
-		t.Setenv("AEGIS_VIGIL_URL", u)
+		t.Setenv("ALYA_VIGIL_URL", u)
 		if _, err := VigilFromEnv(nil); err == nil {
 			t.Fatal(u)
 		}
 	}
-	t.Setenv("AEGIS_VIGIL_URL", "https://example.com")
-	if err := os.WriteFile(os.Getenv("AEGIS_VIGIL_TOKEN_FILE"), []byte("nvapi-synthetic-key"), 0600); err != nil {
+	t.Setenv("ALYA_VIGIL_URL", "https://example.com")
+	if err := os.WriteFile(os.Getenv("ALYA_VIGIL_TOKEN_FILE"), []byte("nvapi-synthetic-key"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := VigilFromEnv(nil); err == nil {
@@ -82,8 +82,8 @@ func TestVigilHandoff(t *testing.T) {
 		Mount(mux, &net.TCPAddr{IP: net.ParseIP("127.0.0.1"), Port: 8080}, q, nil, v)
 		req := httptest.NewRequest("POST", origin+"/api/events/0/vigil", strings.NewReader(fmt.Sprintf(`{"confirm":true,"created_at":%q}`, created.Format(time.RFC3339Nano))))
 		req.Header.Set("Origin", site)
-		req.Header.Set("X-Aegis-Role", role)
-		req.Header.Set("X-Aegis-Vigil", "1")
+		req.Header.Set("X-Alya-Role", role)
+		req.Header.Set("X-Alya-Vigil", "1")
 		req.Header.Set("Content-Type", "application/json")
 		w := httptest.NewRecorder()
 		mux.ServeHTTP(w, req)

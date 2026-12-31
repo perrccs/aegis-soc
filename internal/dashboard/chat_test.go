@@ -31,7 +31,7 @@ func TestChatSafetyAndBudget(t *testing.T) {
 		fmt.Fprint(w, `{"choices":[{"message":{"reasoning_content":"internal","content":"<think>internal</think>Check session logs."}}]}`)
 	}))
 	defer model.Close()
-	t.Setenv("AEGIS_PROVIDER_DIR", "off")
+	t.Setenv("ALYA_PROVIDER_DIR", "off")
 	c, err := config.Load("")
 	if err != nil {
 		t.Fatal(err)
@@ -58,8 +58,8 @@ func TestChatSafetyAndBudget(t *testing.T) {
 		r := httptest.NewRequest("POST", origin+"/api/events/"+id+"/chat", strings.NewReader(`{"question":"What should I check next?","history":[{"question":"previous question","answer":"sample"}]}`))
 		r.Header.Set("Origin", site)
 		r.Header.Set("Content-Type", "application/json")
-		r.Header.Set("X-Aegis-Chat", "1")
-		r.Header.Set("X-Aegis-Session", session)
+		r.Header.Set("X-Alya-Chat", "1")
+		r.Header.Set("X-Alya-Session", session)
 		w := httptest.NewRecorder()
 		mux.ServeHTTP(w, r)
 		return w
@@ -120,7 +120,7 @@ func TestChatSafetyAndBudget(t *testing.T) {
 }
 
 func TestHostAssistant(t *testing.T) {
-	t.Setenv("AEGIS_PROVIDER_DIR", "off")
+	t.Setenv("ALYA_PROVIDER_DIR", "off")
 	cfg, err := config.Load("")
 	if err != nil {
 		t.Fatal(err)
@@ -152,10 +152,10 @@ func TestHostAssistant(t *testing.T) {
 		body := fmt.Sprintf(`{"question":"check whats happening","explain":%t,"agent":%t,"history":[{"question":"PRIVATE"}]}`, explain, agentMode)
 		r := httptest.NewRequest("POST", origin+"/api/assistant", strings.NewReader(body))
 		r.Header.Set("Origin", site)
-		r.Header.Set("X-Aegis-Role", role)
+		r.Header.Set("X-Alya-Role", role)
 		r.Header.Set("Content-Type", "application/json")
-		r.Header.Set("X-Aegis-Chat", "1")
-		r.Header.Set("X-Aegis-Session", session)
+		r.Header.Set("X-Alya-Chat", "1")
+		r.Header.Set("X-Alya-Session", session)
 		rec := httptest.NewRecorder()
 		mux.ServeHTTP(rec, r)
 		return rec

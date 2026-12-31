@@ -22,13 +22,7 @@ binary=alya
 config=configs/alya.json
 unit=deploy/alya-soc.service
 brand=ALYA
-# Historical revisions ship their original filenames and version banner.
-if [[ ! -f $config ]]; then
-    binary=aegis-soc
-    config=configs/aegis.json
-    unit=deploy/aegis-soc.service
-    brand="AEGIS SOC"
-fi
+[[ -f $config ]] || { echo "Use the release tooling from the matching tag." >&2; exit 1; }
 extras=()
 if [[ -f scripts/install ]]; then
     extras=(scripts/install scripts/sensors scripts/offline-kit "$unit" deploy/sensors docs/sensors.md)

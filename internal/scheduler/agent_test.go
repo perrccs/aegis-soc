@@ -43,7 +43,7 @@ func agentFixture(t *testing.T, limit int, replies ...string) (*Scheduler, *atom
 		json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{"message": map[string]string{"content": replies[i]}}}})
 	}))
 	t.Cleanup(server.Close)
-	t.Setenv("AEGIS_PROVIDER_DIR", "off")
+	t.Setenv("ALYA_PROVIDER_DIR", "off")
 	c, err := config.Load("")
 	if err != nil {
 		t.Fatal(err)

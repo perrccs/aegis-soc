@@ -40,9 +40,9 @@ func (s *Scheduler) storeHost(f host.Finding) error {
 	// cross-source correlation and the automatic assessment budget.
 	_, err := s.q.Enqueue(queue.Event{Source: "host", Type: f.Kind, Severity: rule.Severity, Payload: detail, JournalCursor: f.Cursor, Decision: "local_review", Risk: risk, Level: 1, Status: "pending"})
 	if err == nil {
-		metrics.Inc("aegis_host_findings_total")
+		metrics.Inc("alya_host_findings_total")
 		if rule.Severity == "critical" {
-			metrics.Inc("aegis_host_critical_total")
+			metrics.Inc("alya_host_critical_total")
 		}
 	}
 	return err
@@ -87,7 +87,7 @@ func (s *Scheduler) scanHost(ctx context.Context) {
 		}
 	}
 	if c.Journal == "error" || c.Journal == "limit" || c.Journal == "partial" || c.Journal == "empty" || strings.Contains(c.Integrity, "unreadable") || strings.Contains(c.Integrity, "error") || c.Integrity == "unavailable" || c.TCP == "unavailable" || c.TCP == "queue error" {
-		metrics.Inc("aegis_host_coverage_warnings_total")
+		metrics.Inc("alya_host_coverage_warnings_total")
 	}
 	s.progressMu.Lock()
 	s.progress.Host = c
