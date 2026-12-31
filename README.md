@@ -1,19 +1,43 @@
-# ALYA
+<p align="center">
+  <img src="./docs/alya.webp" width="112" height="112" alt="Alya from Roshidere">
+</p>
 
-**Autonomous Lookout for Your Assets**
+<h1 align="center">ALYA</h1>
 
-ALYA is a Linux security console that brings host changes, CrowdSec alerts and reports from Falco, Suricata and ClamAV into one local review queue. it runs as a Go service on the machine you're watching. you can start with just that binary and a browser
+<p align="center">
+  <strong>Autonomous Lookout for Your Assets</strong><br>
+  <em>alya sometimes hides her alerts in russian</em>
+</p>
+
+<p align="center">
+  a self-hosted Linux security console for host changes, CrowdSec alerts and reports from Falco, Suricata and ClamAV. one local review queue, zero tokens for monitoring.
+</p>
+
+<p align="center">
+  <a href="https://github.com/perrccs/alya-soc/releases"><img alt="Linux builds for amd64 and arm64" src="https://img.shields.io/badge/Linux-amd64%20%7C%20arm64-6750b9"></a>
+  <a href="go.mod"><img alt="Go 1.26.12" src="https://img.shields.io/badge/Go-1.26.12-6750b9"></a>
+  <a href="LICENSE"><img alt="MIT code license" src="https://img.shields.io/badge/license-MIT-6750b9"></a>
+</p>
+
+<p align="center">
+  <a href="#run-locally">quick start</a> ·
+  <a href="#just-give-me-the-download">downloads</a> ·
+  <a href="#install-on-a-server">install guide</a> ·
+  <a href="#security-console">screenshots</a> ·
+  <a href="#data-flow">how it works</a> ·
+  <a href="#configure-a-real-host">configuration</a> ·
+  <a href="SECURITY.md">security</a> ·
+  <a href="#qa">Q&amp;A</a>
+</p>
 
 one weird connection and suddenly i've got 6 tabs open trying to figure out what the hell happened at 2am. the container logs are in one place, the firewall decision is somewhere else and i'm scrolling through half an hour of journal entries looking for the same timestamp
 
 so here's the idea. let the sensors do their jobs. keep the evidence on the box. give me a timeline i can actually read and let me decide which bits need a closer look. if the server has a quiet night i want to wake up to zero model requests
 
-**local monitoring uses zero tokens.** you can add a model for high-risk reviews and operator questions, connect Vigil for restricted cases and use CrowdSec with a bouncer for blocking. each of those has its own setup
+you can start with just the Go binary and a browser. add a model for high-risk reviews and operator questions, connect Vigil for restricted cases and use CrowdSec with a bouncer for blocking. each of those has its own setup
 
 > [!IMPORTANT]
 > ALYA is experimental. verify collection, alert delivery and firewall enforcement separately before relying on it. keep the console and webhook on loopback.
-
-[download for Linux](#just-give-me-the-download) · [try the local lab](#run-locally) · [install on a server](#install-on-a-server) · [security and recovery](SECURITY.md) · [Q&A](#qa)
 
 ![dark console with severity trends and synthetic alerts grouped by origin](./docs/alerts-dark.png)
 
@@ -147,7 +171,7 @@ you'll see this distinction in the lab. the scanner logs the latest event ID for
 
 **a quick heads up** · v0.12.0 still uses the old AEGIS name in the console and downloads. keep the commands, service names and config keys below as written
 
-open [releases](https://github.com/perrccs/aegis-soc/releases) and grab the latest Linux archive for your machine plus `SHA256SUMS`. use `amd64` for `x86_64` or `arm64` for `aarch64`. check with `uname -m` if you're unsure
+open [releases](https://github.com/perrccs/alya-soc/releases) and grab the latest Linux archive for your machine plus `SHA256SUMS`. use `amd64` for `x86_64` or `arm64` for `aarch64`. check with `uname -m` if you're unsure
 
 for example, in a fresh directory with just the amd64 download and its checksum file
 
@@ -180,7 +204,7 @@ you need Linux, Bash, Git, Go 1.26.12 or newer and curl
 ### 1. build it
 
 ```bash
-git clone https://github.com/perrccs/aegis-soc.git alya-soc
+git clone https://github.com/perrccs/alya-soc.git
 cd alya-soc
 go version
 ./scripts/build.sh
@@ -765,11 +789,11 @@ to run the checks yourself, use Linux with Go and a C compiler for the race dete
 
 ### license and distribution
 
-original ALYA code is MIT. keep the [copyright and license](LICENSE) with it. run `./scripts/package.sh` on Linux to package a binary. the archive in `dist/` includes the Go license and the [third-party notices](THIRD-PARTY-LICENSES.md)
+the README portrait is a fan adaptation of Alya from *Alya Sometimes Hides Her Feelings in Russian*. the MIT license covers the original ALYA code and excludes the character artwork. keep the [copyright and license](LICENSE) with it. run `./scripts/package.sh` on Linux to package a binary. the archive in `dist/` includes the Go license and the [third-party notices](THIRD-PARTY-LICENSES.md)
 
 CrowdSec and Vigil run separately. the offline sensor cache has its own rules for redistribution. keep it out of public releases
 
-[downloads](https://github.com/perrccs/aegis-soc/releases) · [contributing](CONTRIBUTING.md) · [release notes](CHANGELOG.md) · [security and upgrades](SECURITY.md) · [integration checks](docs/verification.md) · [operations](RECOMMENDATIONS.md) · [MIT license](LICENSE) · [credits](CREDITS.md) · [third-party notices](THIRD-PARTY-LICENSES.md)
+[downloads](https://github.com/perrccs/alya-soc/releases) · [contributing](CONTRIBUTING.md) · [release notes](CHANGELOG.md) · [security and upgrades](SECURITY.md) · [integration checks](docs/verification.md) · [operations](RECOMMENDATIONS.md) · [MIT license](LICENSE) · [credits](CREDITS.md) · [third-party notices](THIRD-PARTY-LICENSES.md)
 
 ## Q&A
 
