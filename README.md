@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Autonomous Log and sYstem Analyst</strong><br>
-  <em>alya sometimes hides her alerts in russian</em>
+  <em>alya sometimes hides her feelings in syslog</em>
 </p>
 
 <p align="center">
