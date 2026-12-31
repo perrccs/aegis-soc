@@ -26,6 +26,9 @@ func (s *Scheduler) Assist(ctx context.Context, question string, explain bool) (
 		}
 		return false
 	}
+	if !explain && has("incident", "ip list", "indicator") {
+		return s.incidentSummary(), nil
+	}
 	if has("news", "headline", "new virus", "new malware", "threat feed") {
 		s.monitor.mu.RLock()
 		defer s.monitor.mu.RUnlock()
@@ -86,7 +89,7 @@ func (s *Scheduler) Assist(ctx context.Context, question string, explain bool) (
 		answer += fmt.Sprintf("\nReview alert #%d first (highest pending risk %d in the last hour).", top, risk)
 	}
 	if !explain {
-		return answer, nil
+		return answer + "\n\n" + s.incidentSummary(), nil
 	}
 	// Reservations live on queue rows. Host questions never inherit alert exemptions.
 	rows, _ := s.q.Latest(1)

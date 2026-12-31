@@ -2,7 +2,11 @@ package scheduler
 
 import (
 	"alya-soc/internal/queue"
+	"context"
+	"fmt"
 	"net/netip"
+	"sort"
+	"strings"
 	"time"
 )
 
@@ -93,4 +97,50 @@ func correlate(events []queue.Event, sweep IndicatorSweep, window time.Duration)
 		}
 	}
 	return out
+}
+
+// reviewIncidents runs once per scan even with no browser or model connected.
+// Only the operator's local chat sees this snapshot. Do not add it to model facts.
+func (s *Scheduler) reviewIncidents(ctx context.Context) {
+	s.phase("Reviewing related alerts")
+	events, _ := s.q.Latest(ReviewLimit)
+	sweep := s.Indicators()
+	groups := s.Incidents(events, sweep)
+	var ids []uint
+	cross := 0
+	for _, g := range groups {
+		if g.CrossSource {
+			cross++
+		}
+		if g.Suggest != nil {
+			ids = append(ids, *g.Suggest)
+		}
+	}
+	var report strings.Builder
+	fmt.Fprintf(&report, "Incident review · %s · latest %d alerts · %d incidents · %d across sources\nLocal IP list: %s", stamp(time.Now()), len(events), len(groups), cross, sweep.State)
+	if sweep.State == "checked" {
+		fmt.Fprintf(&report, " · %d matches in %d alerts with a source IP", len(sweep.Matches), sweep.Count)
+	}
+	fmt.Fprintf(&report, "\nPriority reviews suggested: %d", len(ids))
+	if len(ids) > 0 {
+		sort.Slice(ids, func(i, j int) bool { return ids[i] > ids[j] })
+		report.WriteString(" · newest first (up to five)")
+		for _, id := range ids[:min(len(ids), 5)] {
+			fmt.Fprintf(&report, " #%d", id)
+		}
+		s.phase("Checking local security services")
+		report.WriteString("\n" + s.monitor.serviceStatus(ctx))
+	}
+	s.progressMu.Lock()
+	s.incidentReport = report.String()
+	s.progressMu.Unlock()
+}
+
+func (s *Scheduler) incidentSummary() string {
+	s.progressMu.RLock()
+	defer s.progressMu.RUnlock()
+	if s.incidentReport == "" {
+		return "Waiting for the first incident review."
+	}
+	return s.incidentReport
 }

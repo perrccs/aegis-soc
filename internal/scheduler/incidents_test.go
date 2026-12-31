@@ -2,6 +2,9 @@ package scheduler
 
 import (
 	"alya-soc/internal/queue"
+	"alya-soc/internal/testutil"
+	"alya-soc/pkg/config"
+	"strings"
 	"testing"
 	"time"
 )
@@ -21,5 +24,20 @@ func TestIncidentBoundary(t *testing.T) {
 	events[2].VigilState = "reserved"
 	if correlate(events, hits, 10*time.Minute)[0].Suggest != nil {
 		t.Fatal("duplicate suggestion")
+	}
+}
+
+func TestIncidentReportLocalOnly(t *testing.T) {
+	q := testutil.Queue(t, t.TempDir()+"/events")
+	s := New(q, &config.Config{})
+	if _, err := q.Enqueue(queue.Event{Severity: "critical", Source: "host", Type: "runtime-alert", Status: "pending", Payload: "sensitive details"}); err != nil {
+		t.Fatal(err)
+	}
+	s.monitor.checked = time.Now()
+	s.monitor.services = "cached service status"
+	s.reviewIncidents(t.Context())
+	report, err := s.Assist(t.Context(), "check incidents", false)
+	if err != nil || !strings.Contains(report, "cached service status") || !strings.Contains(report, "#0") || strings.Contains(report, "sensitive details") {
+		t.Fatal(report, err)
 	}
 }

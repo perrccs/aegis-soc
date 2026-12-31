@@ -95,6 +95,7 @@ func (s *Scheduler) RunScans(ctx context.Context) {
 			return
 		}
 		s.scanIndicators()
+		s.reviewIncidents(ctx)
 		s.phase("Correlating alerts")
 		events := s.q.RecentPending(time.Now().Add(-max(time.Hour, s.cfg.ScanDuration)))
 		current := findings(events)

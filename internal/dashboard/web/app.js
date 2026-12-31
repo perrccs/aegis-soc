@@ -775,7 +775,7 @@ $("assistant").onclick = () => openAssistant();
 function localCheck(thread) {
   if (!activity?.can_check) return false;
   if (activeCase.e.id === null) return !$("explain").checked;
-  return /^(?:check )?(?:what['’]?s happening|what['’]?s going on|host status|threat news|security updates)[?!.]*$/i.test(
+  return /^(?:check )?(?:what['’]?s happening|what['’]?s going on|host status|threat news|security updates|incidents?|ip list|indicators)[?!.]*$/i.test(
     thread.draft.trim(),
   );
 }
