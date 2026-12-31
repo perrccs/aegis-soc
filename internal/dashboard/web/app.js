@@ -1,6 +1,11 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
 const paths = {
+  inbox: "M2 13l4-9h12l4 9v7H2Z M2 13h6l2 3h4l2-3h6",
+  case: "M3 7H21V21H3Z M8 7V3h8v4 M3 13h18m-9-2v4",
+  alert: "M8 2h8l6 6v8l-6 6H8l-6-6V8Z M12 7v6m0 4h.01",
+  down: "m6 9 6 6 6-6",
+  chat: "M3 4h18v13H9l-6 4Z M8 9h8m-8 4h5",
   shield: "M12 2 3 6v6q0 6 9 10 9-4 9-10V6Z M8 12l3 3 5-6",
   folder: "M3 6Q3 4 5 4h5l2 3h8q1 0 1 2v10H3Z M8 13h8m-8 3h5",
   terminal: "M3 4h18v16H3Z M7 9l3 3-3 3m6 0h4",
@@ -109,31 +114,110 @@ const severityRank = ["info", "low", "medium", "high", "critical"];
 function severity(v) {
   return `<span class="badge ${severityRank.includes(v) ? v : ""}">${esc(v)}</span>`;
 }
+const findingNames = new Map([
+  ["runtime-alert", "Runtime warning"],
+  ["network-alert", "Network signature alert"],
+  ["malware-detection", "Malware detected"],
+  ["scheduled-tasks", "Scheduled task changed"],
+  ["privilege-denied", "Privilege request denied"],
+  ["tcp-pressure", "TCP pressure increased"],
+  ["ssh-success-after-failures", "SSH success after failures"],
+  ["account-files", "Account files changed"],
+  ["ssh-config", "SSH configuration changed"],
+  ["memory-pressure", "Memory pressure"],
+]);
+function finding(e) {
+  return e.source === "crowdsec" ? e.type : findingNames.get(e.type) || e.type;
+}
+const sources = {
+  "Host findings": "host",
+  CrowdSec: "crowdsec",
+  "SSH Journal": "journal",
+};
+
+function drawOverview() {
+  const span =
+    windows[range] || Math.max(3600000, ...visible.map((e) => now - e.time));
+  const start = now - span;
+  const bins = Array.from({ length: 96 }, () => [0, 0, 0]);
+  const stats = [
+    ["Pending review", "inbox", (e) => e.status === "pending"],
+    ["Critical", "alert", (e) => e.severity === "critical"],
+    ["High severity", "flag", (e) => e.severity === "high"],
+    ["Reviewed", "check", (e) => e.status === "reviewed"],
+  ].map(([title, key, test]) => ({
+    title,
+    key,
+    test,
+    points: Array(24).fill(0),
+  }));
+  for (const e of visible) {
+    const i = Math.min(
+      95,
+      Math.max(0, Math.floor(((e.time - start) * 96) / span)),
+    );
+    bins[i][e.severity === "critical" ? 2 : e.severity === "high" ? 1 : 0]++;
+    for (const stat of stats)
+      if (stat.test(e)) stat.points[Math.floor(i / 4)]++;
+  }
+  $("stats").innerHTML = stats
+    .map(({ title, key, points }) => {
+      const peak = Math.max(...points, 1);
+      const line = points
+        .map((v, i) => i * 4 + "," + (28 - (v * 25) / peak))
+        .join(" ");
+      return `<article class="panel stat"><div>${title}${icon(key)}</div><div><strong>${fmt(points.reduce((a, b) => a + b, 0))}</strong><svg aria-hidden="true" width="94" height="32" viewBox="0 0 94 32"><polygon fill="currentColor" opacity=".11" points="0,31 ${line} 92,31"/><polyline points="${line}" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" fill="none"/></svg></div></article>`;
+    })
+    .join("");
+  const totals = bins.map(([a, b, c]) => a + b + c);
+  const peak = Math.max(...totals);
+  const max = Math.max(3, Math.ceil(peak / 3) * 3);
+  const tick = (i) => utc(start + (span * i) / 96);
+  const bars = bins
+    .map(
+      (values, i) =>
+        `<div class="bar" title="${tick(i)} UTC · ${totals[i]} alerts · ${values[2]} critical · ${values[1]} high · ${values[0]} other">${values.map((n) => `<div style="height:${(n * 100) / max}%"></div>`).join("")}</div>`,
+    )
+    .join("");
+  const labels = [0, 16, 32, 48, 64, 80, 96]
+    .map(
+      (i) =>
+        `<span>${span > 86400000 ? tick(i).slice(5, 10) : tick(i).slice(11, 16)}</span>`,
+    )
+    .join("");
+  $("volume").innerHTML =
+    `<div class="bars" role="img" aria-label="UTC alerts across 96 intervals, peak ${peak}"><div class="grid">${[max, (max * 2) / 3, max / 3, 0].map((n) => `<div><span>${n}</span></div>`).join("")}</div>${bars}<div class="axis">${labels}</div></div>`;
+}
+
 function render(resetPage = true) {
   if (resetPage) page = 0;
   document
     .querySelectorAll("[data-page]")
     .forEach((b) => b.setAttribute("aria-pressed", b.dataset.page === view));
-  $("title").textContent = view;
+  $("title").textContent = $("crumb").textContent =
+    view === "Alerts Explorer" ? "Alerts" : view;
+  $("pending").textContent = fmt(
+    events.filter((e) => e.status === "pending").length,
+  );
+  $("pending").title = "Pending in the entire loaded snapshot";
   document.title = view + " · AEGIS";
   buttons(
     "tabs",
     { All: "layers", Pending: "clock", Flagged: "flag", Reviewed: "check" },
     tab,
   );
-  buttons(
-    "ranges",
-    Object.fromEntries(Object.keys(windows).map((k) => [k, ""])),
-    range,
-  );
+  $("ranges").value = range;
   const query = $("search").value.trim().toLowerCase();
   const filters = ["severity", "decision", "source"].filter((k) => $(k).value);
-  $("nfilters").textContent = filters.length || "";
+  $("nfilters").textContent =
+    filters.filter((k) => k !== "source" || !sources[view]).length +
+      Number(tab !== "All") || "";
   visible = events.filter(
     (e) =>
       (!windows[range] || now - e.time <= windows[range]) &&
       (view !== "Investigations" || e.investigation) &&
-      (view !== "SSH Journal" || e.source === "journal") &&
+      (!sources[view] || e.source === sources[view]) &&
+      (view !== "Vigil cases" || e.vigil_case) &&
       (tab === "All" ||
         (tab === "Flagged"
           ? e.ai_decision === "flagged"
@@ -146,12 +230,13 @@ function render(resetPage = true) {
         : !query ||
           e.origin.toLowerCase().includes(query) ||
           e.type.toLowerCase().includes(query) ||
+          finding(e).toLowerCase().includes(query) ||
           String(e.id) === query.replace(/^#/, "")),
   );
   $("download").disabled = !visible.length;
   $("count").textContent = fmt(visible.length);
-  $("charts").innerHTML =
-    chart("Origin", "origin", "globe") + chart("Scenario", "type", "pulse");
+  drawOverview();
+  if (!$("charts").hidden) drawBreakdown();
   const grouped = $("group").value === "ip";
   const map = new Map();
   for (const e of visible) {
@@ -179,8 +264,10 @@ function render(resetPage = true) {
           ? b.list.length - a.list.length
           : 0) || b.latest.time - a.latest.time,
   );
+  $("sourceColumn").textContent =
+    view === "Investigations" ? "Assessment" : "Source";
   $("subtitle").textContent =
-    view === "Investigations" ? "Assessment history" : "Alert activity";
+    view === "Investigations" ? "Assessment history" : "Review queue";
   $("summary").textContent = grouped
     ? fmt(groups.length) + (groups.length === 1 ? " origin" : " origins")
     : "Individual events";
@@ -200,8 +287,24 @@ function drawRows() {
           ? label(e.investigation.state)
           : e.source === "journal"
             ? "SSH journal"
-            : e.source === "host" ? "Local host" : "CrowdSec";
-      return `<tr data-index="${start + i}"><td><strong>${stamp.slice(11)}</strong><small>${stamp.slice(0, 10)}</small></td><td><button class="link"><span class="clip">${esc(e.origin)}</span></button><small>${g.list.length} alert${g.list.length === 1 ? "" : "s"}</small></td><td><div class="clip" title="${esc(e.type)}">${esc(e.type)}</div><small>${sub}${g.types > 1 ? " · +" + (g.types - 1) + (g.types === 2 ? " scenario" : " scenarios") : ""}</small></td><td>${severity(g.severity)}</td><td><div class="risk">${g.risk ? `<meter min="0" max="100" value="${g.risk}"></meter>${g.risk}` : "—"}</div></td><td><span class="state ${status === "pending" || status === "reviewed" ? status : ""}">${esc(status)}</span></td><td>${icon("right")}</td></tr>`;
+            : e.source === "host"
+              ? "Local host"
+              : "CrowdSec";
+      const origin = e.source === "host" ? "Local host" : esc(e.origin);
+      const source =
+        e.source === "host" && view !== "Investigations"
+          ? {
+              "runtime-alert": "Falco",
+              "network-alert": "Suricata",
+              "malware-detection": "ClamAV",
+            }[e.type] || "Host checks"
+          : sub;
+      return `<tr data-index="${start + i}">
+<td>${severity(g.severity)}</td>
+<td><button class="link" title="${esc(e.type)}"><span class="clip">${esc(finding(e))}</span></button>${g.types > 1 ? `<small>+${g.types - 1} more</small>` : ""}</td>
+<td class="origin">${origin}</td><td>${source}</td><td>${fmt(g.list.length)}</td>
+<td>${g.risk || "—"}</td><td><span class="state ${status === "pending" || status === "reviewed" ? status : ""}">${esc(status)}</span></td>
+<td title="${stamp} UTC">${stamp.slice(11)}${stamp.slice(0, 10) !== utc(now).slice(0, 10) ? `<small>${stamp.slice(0, 10)}</small>` : ""}</td><td>${icon("right")}</td></tr>`;
     })
     .join("");
   $("showing").textContent = groups.length
@@ -214,7 +317,7 @@ function drawRows() {
   $("empty").innerHTML = events.length
     ? '<h2>No matching alerts</h2><p>Try another time window or view all alerts.</p><button id="clear">Show all alerts</button>'
     : loaded
-      ? '<h2>Waiting for the first alert</h2><p>Connect a CrowdSec notification or check the SSH journal reader.</p><button id="guide">Open console guide</button>'
+      ? '<h2>Waiting for the first alert</h2><p>Check host monitoring or connect a CrowdSec notification.</p><button id="guide">Open console guide</button>'
       : "<p>No queue snapshot available yet.</p>";
 }
 function drawer(title) {
@@ -277,8 +380,8 @@ function guide() {
   ++detailRequest;
   drawer("Console guide");
   $("details").innerHTML =
-    `<h3>Alerts Explorer</h3><p>View up to 5,000 recent queue events. Times are UTC. Search by IP, scenario or #ID. Select a legend entry to search for its label.</p>
- <h3>Grouped rows</h3><p>The scenario and time come from the latest matching event. Severity and risk show the highest values in the group. A group stays pending while any matching alert needs review. Select a row to inspect its timeline.</p>
+    `<h3>Alerts Explorer</h3><p>View up to 5,000 recent queue events. Times are UTC. Search by IP, scenario or #ID. Open Breakdown and select a legend entry to search for its label.</p>
+ <h3>Grouped rows</h3><p>The scenario and time come from the latest matching event. Severity and risk show the highest values in the group. A group stays pending while any matching alert needs review. Select a row to inspect its timeline. The sidebar count covers every pending event in the loaded snapshot. Cards and volume reflect filtered events by receipt time, before grouping.</p>
  <h3>Investigations</h3><p>The folder view shows saved assessment attempts, including failures. Reports are advisory. Check billed usage with your provider.</p>
  <h3>SSH Journal</h3><p>The status bar counts visible SSH journal entries in the last scan window. The table shows saved findings. If expected logins are missing, check journal access for the service account.</p>
  <h3>Local access</h3><p>Operators can ask the model a question and, when configured, open a restricted Vigil case. Use the CLI to mark an alert reviewed. The table refreshes every 30 seconds when the drawer is closed.</p>`;
@@ -292,7 +395,11 @@ async function refresh() {
     if (!response.ok) throw Error();
     const data = await response.json();
     $("version").textContent = data.version;
-    events = data.events.map((e) => ({ ...e, origin: e.source === "host" ? "Host · " + e.type : e.src_ip, time: Date.parse(e.created_at) }));
+    events = data.events.map((e) => ({
+      ...e,
+      origin: e.source === "host" ? "Host · " + e.type : e.src_ip,
+      time: Date.parse(e.created_at),
+    }));
     now = Date.parse(data.now);
     loaded = true;
     $("sync").className = "ok";
@@ -315,12 +422,15 @@ function reset() {
   exact = null;
   for (const k of ["search", "decision", "severity", "source"]) $(k).value = "";
   tab = "All";
+  $("source").value = sources[view] || "";
 }
 function navigate(name) {
-  reset();
   view = name;
-  $("source").disabled = view === "SSH Journal";
-  $("group").value = view === "Investigations" ? "event" : "ip";
+  reset();
+  $("source").disabled = Boolean(sources[view]);
+
+  $("group").value =
+    view === "Investigations" || view === "Vigil cases" ? "event" : "ip";
   render();
 }
 for (const d of [
@@ -344,12 +454,20 @@ $("tabs").onclick = (e) => {
     render();
   }
 };
-$("ranges").onclick = (e) => {
-  if (e.target.matches("button")) {
-    range = e.target.textContent;
-    render();
-  }
+$("ranges").onchange = () => {
+  range = $("ranges").value;
+  render();
 };
+function drawBreakdown() {
+  $("charts").innerHTML =
+    chart("Origin", "origin", "globe") + chart("Scenario", "type", "pulse");
+}
+$("breakdown").onclick = () => {
+  if ($("charts").hidden) drawBreakdown();
+  $("charts").hidden = !$("charts").hidden;
+  $("breakdown").setAttribute("aria-expanded", !$("charts").hidden);
+};
+$("guideLink").onclick = guide;
 $("charts").onclick = (e) => {
   const b = e.target.closest("button");
   if (b && !b.disabled) {
@@ -432,7 +550,8 @@ const threads = new Map();
 let activity;
 let activeCase;
 const decisions = {
-  local_review: "Host finding for local review. No automatic model request or IP ban.",
+  local_review:
+    "Host finding for local review. No automatic model request or IP ban.",
   flagged:
     "Risk reached the flag threshold. Eligible high-risk assessments have no daily cap.",
   below_threshold: "Risk fell below the configured activation threshold.",
@@ -440,7 +559,8 @@ const decisions = {
   disabled: "Automated scoring was disabled at arrival.",
   deferred: "Resource mode paused model work when this alert arrived.",
   budget_exhausted: "The shadow budget could not cover this assessment.",
-  would_activate: "Shadow mode simulated an assessment without calling the provider.",
+  would_activate:
+    "Shadow mode simulated an assessment without calling the provider.",
 };
 
 function why(e) {
@@ -512,13 +632,20 @@ function openAssistant(key = hostThreads[0]) {
     list.append(button);
   }
   for (const [id, thread] of threads) {
-    if (typeof id !== "number" || (!thread.turns.length && !thread.draft && !thread.busy)) continue;
+    if (
+      typeof id !== "number" ||
+      (!thread.turns.length && !thread.draft && !thread.busy)
+    )
+      continue;
     const button = document.createElement("button");
     button.textContent = "Alert #" + id;
     button.onclick = async () => {
       const pending = detailRequest + 1;
-      const source = events.find(item => item.id === id)?.origin;
-      await details(events.filter(item => item.origin === source), id);
+      const source = events.find((item) => item.id === id)?.origin;
+      await details(
+        events.filter((item) => item.origin === source),
+        id,
+      );
       if (pending === detailRequest) $("chatTab")?.click();
     };
     list.append(button);
@@ -531,12 +658,14 @@ $("assistant").onclick = () => openAssistant();
 function localCheck(thread) {
   if (!activity?.can_check) return false;
   if (activeCase.e.id === null) return !$("explain").checked;
-  return /^(?:check )?(?:what['’]?s happening|what['’]?s going on|host status|threat news|security updates)[?!.]*$/i.test(thread.draft.trim());
+  return /^(?:check )?(?:what['’]?s happening|what['’]?s going on|host status|threat news|security updates)[?!.]*$/i.test(
+    thread.draft.trim(),
+  );
 }
 
 function agentEvidence(steps = []) {
   if (!steps.length) return "";
-  return `<div class="agentEvidence"><strong>Local observations</strong>${steps.map(text => `<p>${esc(text)}</p>`).join("")}</div>`;
+  return `<div class="agentEvidence"><strong>Local observations</strong>${steps.map((text) => `<p>${esc(text)}</p>`).join("")}</div>`;
 }
 
 async function readReview(response, thread, redraw) {
@@ -565,24 +694,34 @@ async function readReview(response, thread, redraw) {
 
 function showBudget(thread) {
   if ($("agent")) {
-    $("agent").disabled = thread.busy || !thread.draft.trim() ||
-      !activity?.can_check || !!activity.disabled || activity.remaining < 2 ||
+    $("agent").disabled =
+      thread.busy ||
+      !thread.draft.trim() ||
+      !activity?.can_check ||
+      !!activity.disabled ||
+      activity.remaining < 2 ||
       $("explain").checked;
     $("stopAgent").hidden = !thread.controller;
     $("agent").hidden = !!thread.controller;
-    $("agentNote").textContent = thread.controller ? "Stopping cannot refund earlier requests." :
-      activity?.disabled || (activity?.remaining < 2 ? "Two routine requests required." :
-      `Uses up to ${Math.min(3, activity?.remaining ?? 3)} of ${activity?.remaining ?? "…"} remaining routine requests. Sends this question, selected observations and up to two earlier agent exchanges from this thread.`);
+    $("agentNote").textContent = thread.controller
+      ? "Stopping cannot refund earlier requests."
+      : activity?.disabled ||
+        (activity?.remaining < 2
+          ? "Two routine requests required."
+          : `Uses up to ${Math.min(3, activity?.remaining ?? 3)} of ${activity?.remaining ?? "…"} remaining routine requests. Sends this question, selected observations and up to two earlier agent exchanges from this thread.`);
   }
   for (const button of document.querySelectorAll(".checkActions button"))
-    button.disabled = thread.busy || !!thread.draft.trim() || !activity?.can_check;
+    button.disabled =
+      thread.busy || !!thread.draft.trim() || !activity?.can_check;
   if (thread.controller) {
     $("cost").textContent = thread.phase;
     $("send").disabled = true;
     return;
   }
   if (localCheck(thread)) {
-    $("cost").textContent = thread.busy ? "Checking local evidence…" : "Local check · 0 model requests";
+    $("cost").textContent = thread.busy
+      ? "Checking local evidence…"
+      : "Local check · 0 model requests";
     $("send").disabled = thread.busy || !thread.draft.trim();
     return;
   }
@@ -617,9 +756,13 @@ function bindCase(e, serial, key = e.id) {
   if (host) threads.set(key, thread);
   $("caseChat").innerHTML = `
   <div class="activity"><strong id="chatModel"></strong><span id="chatPhase"></span></div>
-  ${host ? `<div class="checkActions">
+  ${
+    host
+      ? `<div class="checkActions">
     <button>Check what's happening</button><button>Security updates</button><button>Threat news</button>
-  </div>` : ""}
+  </div>`
+      : ""
+  }
   <section id="messages" aria-live="polite"></section>
   <form id="askForm">
   <textarea rows="3" id="question" maxlength="1000" aria-label="Question for AEGIS" placeholder="What evidence should I verify first?"></textarea>
@@ -658,7 +801,9 @@ function bindCase(e, serial, key = e.id) {
     $("chatModel").textContent = activity?.model || "Model provider";
     $("chatPhase").textContent = thread.busy
       ? "Request in progress"
-      : host ? key + " · Read-only checks" : why(e);
+      : host
+        ? key + " · Read-only checks"
+        : why(e);
     $("messages").innerHTML =
       thread.turns
         .map(
@@ -684,7 +829,12 @@ function bindCase(e, serial, key = e.id) {
     showBudget(thread);
   };
   $("question").onkeydown = (event) => {
-    if (host && event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+    if (
+      host &&
+      event.key === "Enter" &&
+      !event.shiftKey &&
+      !event.isComposing
+    ) {
       event.preventDefault();
       $("askForm").requestSubmit();
     }
@@ -713,50 +863,87 @@ function bindCase(e, serial, key = e.id) {
     Object.assign(thread, { sent: question, busy: true, error: "", draft: "" });
     draw();
     try {
-      const response = await fetch(host || local ? "/api/assistant" : "/api/events/" + e.id + "/chat", {
-        method: "POST",
-        signal: thread.controller?.signal,
-        headers: {
-          "Content-Type": "application/json",
-          "X-Aegis-Chat": "1",
-          "X-Aegis-Session": chatSession,
+      const response = await fetch(
+        host || local ? "/api/assistant" : "/api/events/" + e.id + "/chat",
+        {
+          method: "POST",
+          signal: thread.controller?.signal,
+          headers: {
+            "Content-Type": "application/json",
+            "X-Aegis-Chat": "1",
+            "X-Aegis-Session": chatSession,
+          },
+          body: JSON.stringify({
+            question,
+            agent,
+            explain: host && !local && !agent,
+            history:
+              (host && !agent) || local
+                ? []
+                : thread.turns
+                    .filter((t) => (agent ? t.agent && !t.failed : !t.local))
+                    .slice(-2)
+                    .map((t) => ({
+                      question: t.question,
+                      answer: t.answer.slice(0, 800),
+                    })),
+          }),
         },
-        body: JSON.stringify({
-          question,
-          agent,
-          explain: host && !local && !agent,
-          history: (host && !agent) || local ? [] : thread.turns.filter(t => agent ? t.agent && !t.failed : !t.local).slice(-2).map((t) => ({
-            question: t.question,
-            answer: t.answer.slice(0, 800),
-          })),
-        }),
-      });
+      );
       if (!response.ok) {
         thread.error = await response.text();
         thread.draft = question;
       } else if (agent) {
         const result = await readReview(response, thread, () => {
-          if (activeCase?.serial === detailRequest && activeCase.thread === thread)
+          if (
+            activeCase?.serial === detailRequest &&
+            activeCase.thread === thread
+          )
             activeCase.draw();
         });
-        thread.turns.push({ question, agent, steps: thread.steps, failed: !!result.error,
-          time: utc(Date.now()).slice(11), answer: result.answer || result.error });
+        thread.turns.push({
+          question,
+          agent,
+          steps: thread.steps,
+          failed: !!result.error,
+          time: utc(Date.now()).slice(11),
+          answer: result.answer || result.error,
+        });
       } else
-        thread.turns.push({ question, local, time: utc(Date.now()).slice(11), answer: (await response.json()).answer });
+        thread.turns.push({
+          question,
+          local,
+          time: utc(Date.now()).slice(11),
+          answer: (await response.json()).answer,
+        });
     } catch {
       if (agent) {
-        const state = thread.controller.signal.aborted ? "Review stopped." : "Connection lost.";
-        thread.turns.push({ question, agent, failed: true, steps: thread.steps,
-          time: utc(Date.now()).slice(11), answer: state + " Requests already reserved still count." });
+        const state = thread.controller.signal.aborted
+          ? "Review stopped."
+          : "Connection lost.";
+        thread.turns.push({
+          question,
+          agent,
+          failed: true,
+          steps: thread.steps,
+          time: utc(Date.now()).slice(11),
+          answer: state + " Requests already reserved still count.",
+        });
       } else {
-        thread.error = "Connection lost. The request may have used a reservation.";
+        thread.error =
+          "Connection lost. The request may have used a reservation.";
         thread.draft = question;
       }
     } finally {
       thread.controller = null;
       thread.busy = false;
       if (thread.turns.length > 100) thread.turns.shift();
-      if (host && activeCase?.serial === detailRequest && activeCase.thread === thread) $("explain").checked = false;
+      if (
+        host &&
+        activeCase?.serial === detailRequest &&
+        activeCase.thread === thread
+      )
+        $("explain").checked = false;
       if (activeCase?.serial === detailRequest && activeCase.thread === thread)
         activeCase.draw();
       pollActivity();
@@ -768,17 +955,24 @@ let chatSession;
 let polling = false;
 $("hostOnly").onclick = () => {
   range = "All time";
-  navigate("Alerts Explorer");
-  $("source").value = "host";
+  navigate("Host findings");
   $("group").value = "event";
   render();
 };
 function renderActivity(a) {
   const h = a.host;
-  const summary = $("coverage").querySelector("summary");
-  summary.textContent = `Host monitoring · Files ${h.integrity} · TCP ${h.tcp} · Journal ${h.journal} (${h.entries})`;
-  summary.classList.toggle("coverageWarning", /unreadable|unavailable|error|empty|limit|partial/.test(summary.textContent));
-  $("hostReports").textContent = h.journal === "off" ? "Host journal collection is off. External reports are not being read." : `Matching ClamAV, Falco or Suricata reports in the scan window: ${h.reports || "none observed"}. Missing reports can mean a quiet system, missing software or restricted journal access. Host findings require local review.`;
+  const summary = $("coverageSummary");
+  summary.textContent = `Files ${h.integrity} · TCP ${h.tcp} · Journal ${h.journal} (${h.entries})`;
+  summary.classList.toggle(
+    "coverageWarning",
+    /unreadable|unavailable|error|empty|limit|partial/.test(
+      summary.textContent,
+    ),
+  );
+  $("hostReports").textContent =
+    h.journal === "off"
+      ? "Host journal collection is off. External reports are not being read."
+      : `Matching ClamAV, Falco or Suricata reports in the scan window: ${h.reports || "none observed"}. Missing reports can mean a quiet system, missing software or restricted journal access. Host findings require local review.`;
   const health = $("health");
   health.hidden = a.health.ready;
   health.textContent = a.health.problems.join(" ");
@@ -805,6 +999,19 @@ function renderActivity(a) {
       " UTC · " +
       a.findings +
       (a.findings === 1 ? " source group" : " source groups");
+  $("scan").textContent =
+    phase +
+    " · " +
+    (a.last_scan.startsWith("0001")
+      ? "First scan underway"
+      : "Last scan " + utc(a.last_scan).slice(11) + " UTC") +
+    (warning || summary.classList.contains("coverageWarning")
+      ? " · Check coverage"
+      : "");
+  $("scan").classList.toggle(
+    "coverageWarning",
+    warning || summary.classList.contains("coverageWarning"),
+  );
   const balance =
     a.disabled || a.remaining + " / " + a.limit + " routine requests left";
   $("activity").innerHTML = `<strong>${icon("pulse")}${esc(phase)}</strong>
@@ -858,13 +1065,14 @@ async function pollActivity() {
       }
     }
   } catch {
-    $("coverage").querySelector("summary").textContent = "Host monitoring · status unknown";
+    $("coverageSummary").textContent = "Host monitoring · status unknown";
     $("hostReports").textContent = "";
     activity = null;
     $("health").hidden = false;
     $("health").textContent =
       "Monitoring status unknown. Check the AEGIS service.";
-    $("activity").textContent = "Scan status unavailable";
+    $("scan").textContent = $("activity").textContent =
+      "Scan status unavailable";
     if (activeCase?.serial === detailRequest) showBudget(activeCase.thread);
   } finally {
     polling = false;
