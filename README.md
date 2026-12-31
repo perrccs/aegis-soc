@@ -1,29 +1,18 @@
-<h1 align="center">✧　ALYA　✧</h1>
+# ALYA
 
-<p align="center">
-  <strong>Autonomous Lookout for Your Assets</strong>
-</p>
+**Autonomous Lookout for Your Assets**
 
-<p align="center">
-  <a href="https://github.com/perrccs/alya-soc/releases"><img alt="Linux builds for amd64 and arm64" src="https://img.shields.io/badge/Linux-amd64%20%7C%20arm64-97D6FF?style=flat-square&amp;labelColor=101E36"></a>
-  <a href="#run-locally"><img alt="Local checks use zero tokens" src="https://img.shields.io/badge/local%20checks-0%20tokens-D7E1EF?style=flat-square&amp;labelColor=101E36"></a>
-  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-97D6FF?style=flat-square&amp;labelColor=101E36"></a>
-</p>
-
-<p align="center"><em lang="ru">я вовсе не волновалась. просто проверила логи.</em></p>
-
-<details>
-<summary>❄ translation</summary>
-
-“i wasn't worried at all. i just checked the logs.”
-
-</details>
+*alya sometimes hides her alerts in russian*
 
 ALYA is a Linux security console that brings host changes, CrowdSec alerts and reports from Falco, Suricata and ClamAV into one local review queue. it runs as a Go service on the machine you're watching. you can start with just that binary and a browser
 
 one weird connection and suddenly i've got 6 tabs open trying to figure out what the hell happened at 2am. the container logs are in one place, the firewall decision is somewhere else and i'm scrolling through half an hour of journal entries looking for the same timestamp
 
-so here's the idea. let the sensors do their jobs. keep the evidence on the box. give me a timeline i can actually read and let me decide which bits need a closer look. if the server has a quiet night i want to wake up to zero model requests
+meanwhile ALYA’s got the alerts lined up by time and i can practically hear her going “you could’ve just opened the dashboard, you know.”
+
+*«хорошо, что я не легла спать.»* (good thing i stayed up.)
+
+the alerts are in plain sight btw. the russian part’s between us
 
 **local monitoring uses zero tokens.** you can add a model for high-risk reviews and operator questions, connect Vigil for restricted cases and use CrowdSec with a bouncer for blocking. each of those has its own setup
 
@@ -54,7 +43,11 @@ here's a made-up incident. the times in the left column come from the deployment
 | 02:08 | Suricata recorded an alert on an outbound connection | check the signature, destination and flow in the original EVE record |
 | 02:15 | ALYA compared the files and read the journal | open **Host findings** and match each category to the source records |
 
-the cron edit happened at 02:03 according to the deploy log. the file check only tells me something changed between scans. if the backup runs at 03:00, a schedule change alone doesn't explain a connection at 02:08
+the cron edit happened at 02:03 according to the deploy log. the file check only tells me something changed between scans. my first guess was the backup
+
+“the one that runs at 03:00?”
+
+yeah ok fair. that still leaves the 02:08 connection unexplained
 
 in this example the cron file matches the approved change exactly. the Falco event came from the deploy container and the release log shows the same process running a migration. cool. two things i can explain
 
@@ -89,12 +82,6 @@ flowchart TD
     G -->|No| R
     N -->|Advisory report| Q
     R -. Operator confirms .-> F[Vigil restricted case]
-
-    classDef default fill:#101E36,stroke:#83BCE5,color:#EBF4FF
-    classDef local fill:#D7E1EF,stroke:#567694,color:#101E36
-    classDef focus fill:#97D6FF,stroke:#37789F,color:#08172D,stroke-width:2px
-    class D,J,H,C,B,N,F local
-    class Q,G,R focus
 ```
 
 CrowdSec and Vigil stay stock. ALYA owns the receiver, local checks, scoring, queue, console and model request policy. each external service keeps its own configuration, credentials and storage
@@ -170,7 +157,7 @@ you'll see this distinction in the lab. the scanner logs the latest event ID for
 
 **a quick heads up** · v0.12.0 still uses the old AEGIS name in the console and downloads. keep the commands, service names and config keys below as written
 
-open [releases](https://github.com/perrccs/alya-soc/releases) and grab the latest Linux archive for your machine plus `SHA256SUMS`. use `amd64` for `x86_64` or `arm64` for `aarch64`. check with `uname -m` if you're unsure
+open [releases](https://github.com/perrccs/aegis-soc/releases) and grab the latest Linux archive for your machine plus `SHA256SUMS`. use `amd64` for `x86_64` or `arm64` for `aarch64`. check with `uname -m` if you're unsure
 
 for example, in a fresh directory with just the amd64 download and its checksum file
 
@@ -203,7 +190,7 @@ you need Linux, Bash, Git, Go 1.26.12 or newer and curl
 ### 1. build it
 
 ```bash
-git clone https://github.com/perrccs/alya-soc.git
+git clone https://github.com/perrccs/aegis-soc.git alya-soc
 cd alya-soc
 go version
 ./scripts/build.sh
@@ -792,7 +779,7 @@ original ALYA code is MIT. keep the [copyright and license](LICENSE) with it. ru
 
 CrowdSec and Vigil run separately. the offline sensor cache has its own rules for redistribution. keep it out of public releases
 
-[downloads](https://github.com/perrccs/alya-soc/releases) · [contributing](CONTRIBUTING.md) · [release notes](CHANGELOG.md) · [security and upgrades](SECURITY.md) · [integration checks](docs/verification.md) · [operations](RECOMMENDATIONS.md) · [MIT license](LICENSE) · [credits](CREDITS.md) · [third-party notices](THIRD-PARTY-LICENSES.md)
+[downloads](https://github.com/perrccs/aegis-soc/releases) · [contributing](CONTRIBUTING.md) · [release notes](CHANGELOG.md) · [security and upgrades](SECURITY.md) · [integration checks](docs/verification.md) · [operations](RECOMMENDATIONS.md) · [MIT license](LICENSE) · [credits](CREDITS.md) · [third-party notices](THIRD-PARTY-LICENSES.md)
 
 ## Q&A
 
