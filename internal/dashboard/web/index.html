@@ -138,6 +138,10 @@
           </div>
         </details>
         <section class="queue">
+          <div id="sweep" hidden>
+            <span role="status" id="sweepStatus"></span>
+            <button class="link" id="showMatches">Show matches</button>
+          </div>
           <div class="sectionhead">
             <h2 id="subtitle">Review queue</h2>
             <strong id="count">0</strong>
@@ -146,6 +150,7 @@
               <i data-icon="filter"></i>Filters<span id="nfilters"></span>
             </button>
             <select id="group" aria-label="Group alerts">
+              <option value="incident">Group by incident</option>
               <option value="ip">Group by origin</option>
               <option value="event">Individual alerts</option>
             </select>

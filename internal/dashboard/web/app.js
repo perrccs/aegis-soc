@@ -52,7 +52,71 @@ const windows = {
   "All time": 0,
 };
 const pageSize = 12;
-let exact = null;
+let exact = null,
+  matchesOnly = false;
+function review(e, serial, full) {
+  const selected = events.find((x) => x.id === e.id);
+  if (!selected) return;
+  const a = selected.incident;
+  const history = events.filter((x) => x.incident === a);
+  const advice = {
+    "Network review":
+      "Compare the Suricata signature and traffic direction with the original flow.",
+    "Runtime review":
+      "Verify the process and parent in Falco against the deployment log.",
+    "Malware review":
+      "Check the original ClamAV report and confirm quarantine status.",
+    "Host review": "Compare the host finding with the maintenance window.",
+    "Sign-in review":
+      "Confirm the login method and account owner in the SSH journal.",
+    "Cross-source review":
+      "Compare the SSH journal and CrowdSec timestamps. A shared IP can represent several people.",
+    "Source review":
+      "Check the CrowdSec decision and verify enforcement separately in the bouncer.",
+  };
+  $("reviewTitle").textContent =
+    a.playbook + " · " + (a.priority ? "Priority" : "Routine");
+  const lines = [
+    "Alerts: " +
+      history.length +
+      " · Sources: " +
+      new Set(history.map((x) => x.source)).size +
+      " · First receipt " +
+      utc(history.at(-1).time) +
+      " UTC.",
+    history.filter((x) => x.status === "pending").length +
+      " pending · " +
+      history.filter((x) => x.severity === "critical").length +
+      " critical · " +
+      history.filter((x) => x.ai_decision === "flagged").length +
+      " flagged.",
+    ...(a.matches
+      ? [
+          "Source IP matches in the last local sweep: " +
+            a.matches +
+            ". Confirm the list is current before acting.",
+        ]
+      : []),
+    advice[a.playbook],
+  ];
+  $("reviewSteps").replaceChildren(
+    ...lines.map((line) => {
+      const li = document.createElement("li");
+      li.textContent = line;
+      return li;
+    }),
+  );
+  if (a.suggest != null) {
+    const b = document.createElement("button");
+    b.className = "link";
+    b.textContent =
+      "Review priority alert #" + a.suggest + " with full incident";
+    b.onclick = () => {
+      if (serial === detailRequest) details(history, a.suggest, true);
+    };
+    if (a.suggest !== e.id || !full) $("reviewSteps").after(b);
+  }
+}
 let events = [],
   visible = [],
   groups = [],
@@ -190,6 +254,9 @@ function drawOverview() {
 }
 
 function render(resetPage = true) {
+  $("showMatches").textContent = matchesOnly
+    ? "Show all alerts"
+    : "Show matches";
   if (resetPage) page = 0;
   document
     .querySelectorAll("[data-page]")
@@ -211,9 +278,11 @@ function render(resetPage = true) {
   const filters = ["severity", "decision", "source"].filter((k) => $(k).value);
   $("nfilters").textContent =
     filters.filter((k) => k !== "source" || !sources[view]).length +
-      Number(tab !== "All") || "";
+      Number(tab !== "All") +
+      Number(matchesOnly) || "";
   visible = events.filter(
     (e) =>
+      (!matchesOnly || e.hit) &&
       (!windows[range] || now - e.time <= windows[range]) &&
       (view !== "Investigations" || e.investigation) &&
       (!sources[view] || e.source === sources[view]) &&
@@ -237,10 +306,11 @@ function render(resetPage = true) {
   $("count").textContent = fmt(visible.length);
   drawOverview();
   if (!$("charts").hidden) drawBreakdown();
-  const grouped = $("group").value === "ip";
+  const mode = $("group").value;
   const map = new Map();
   for (const e of visible) {
-    const key = grouped ? e.origin : e.id;
+    const key =
+      mode === "incident" ? e.incident.id : mode === "ip" ? e.origin : e.id;
     if (!map.has(key)) map.set(key, []);
     map.get(key).push(e);
   }
@@ -268,9 +338,12 @@ function render(resetPage = true) {
     view === "Investigations" ? "Assessment" : "Source";
   $("subtitle").textContent =
     view === "Investigations" ? "Assessment history" : "Review queue";
-  $("summary").textContent = grouped
-    ? fmt(groups.length) + (groups.length === 1 ? " origin" : " origins")
-    : "Individual events";
+  $("summary").textContent =
+    mode === "incident"
+      ? fmt(groups.length) + (groups.length === 1 ? " incident" : " incidents")
+      : mode === "ip"
+        ? fmt(groups.length) + (groups.length === 1 ? " origin" : " origins")
+        : "Individual events";
   drawRows();
 }
 function drawRows() {
@@ -302,7 +375,7 @@ function drawRows() {
       return `<tr data-index="${start + i}">
 <td>${severity(g.severity)}</td>
 <td><button class="link" title="${esc(e.type)}"><span class="clip">${esc(finding(e))}</span></button>${g.types > 1 ? `<small>+${g.types - 1} more</small>` : ""}</td>
-<td class="origin">${origin}</td><td>${source}</td><td>${fmt(g.list.length)}</td>
+<td class="origin">${origin}${g.list.some((x) => x.hit) ? "<small>IP list match</small>" : ""}</td><td>${source}</td><td>${fmt(g.list.length)}</td>
 <td>${g.risk || "—"}</td><td><span class="state ${status === "pending" || status === "reviewed" ? status : ""}">${esc(status)}</span></td>
 <td title="${stamp} UTC">${stamp.slice(11)}${stamp.slice(0, 10) !== utc(now).slice(0, 10) ? `<small>${stamp.slice(0, 10)}</small>` : ""}</td><td>${icon("right")}</td></tr>`;
     })
@@ -326,7 +399,7 @@ function drawer(title) {
   if (!$("drawer").open) $("drawer").showModal();
   $("drawer").scrollTop = 0;
 }
-async function details(list, id) {
+async function details(list, id, full = false) {
   const serial = ++detailRequest;
   drawer("Alert #" + id);
   $("details").textContent = "Loading evidence…";
@@ -341,10 +414,11 @@ async function details(list, id) {
  <div id="caseChat" hidden></div><div id="overview">
  <div id="progress"></div>
  <dl><dt>Received</dt><dd>${utc(e.created_at)} UTC</dd><dt>Source</dt><dd>${esc(e.source)}</dd><dt>Risk score</dt><dd>${esc(e.risk_score) || "—"}</dd><dt>Decision</dt><dd>${label(e.ai_decision)}</dd><dt>Review status</dt><dd>${esc(e.status)}</dd></dl>
- <h3>Source evidence</h3><p class="evidence">${esc(e.payload) || "No message attached."}</p>
+ <h3 id="reviewTitle"></h3><ol id="reviewSteps"></ol><h3>Source evidence</h3><p class="evidence">${esc(e.payload) || "No message attached."}</p>
  <div id="assessment"></div><div id="vigil" role="status"></div>
- <h3>Timeline · ${list.length} matching</h3><p class="muted">Current selection, newest first · UTC</p><div id="timeline"></div></div>`;
+ <h3>Timeline · ${list.length} matching</h3><p class="muted">${full ? '<span id="fullIncident">Full incident</span>' : "Current selection"}, newest first · UTC</p><div id="timeline"></div></div>`;
     bindCase(e, serial);
+    review(e, serial, full);
     bindVigil(e);
     const timeline = $("timeline");
     let offset = 0;
@@ -354,8 +428,8 @@ async function details(list, id) {
         const button = document.createElement("button");
         button.className = "timeline";
         button.setAttribute("aria-pressed", item.id === id);
-        button.innerHTML = `<small>${utc(item.time)} · #${item.id} · ${esc(item.severity)}</small>${esc(item.type)}`;
-        button.onclick = () => details(list, item.id);
+        button.innerHTML = `<small>${utc(item.time)} · #${item.id} · ${esc(item.source)} · ${esc(item.severity)}${item.hit ? " · IP list match" : ""}</small>${esc(item.type)}`;
+        button.onclick = () => details(list, item.id, full);
         timeline.append(button);
       }
       offset += batch.length;
@@ -381,7 +455,7 @@ function guide() {
   drawer("Console guide");
   $("details").innerHTML =
     `<h3>Alerts Explorer</h3><p>View up to 5,000 recent queue events. Times are UTC. Search by IP, scenario or #ID. Open Breakdown and select a legend entry to search for its label.</p>
- <h3>Grouped rows</h3><p>The scenario and time come from the latest matching event. Severity and risk show the highest values in the group. A group stays pending while any matching alert needs review. Select a row to inspect its timeline. The sidebar count covers every pending event in the loaded snapshot. Cards and volume reflect filtered events by receipt time, before grouping.</p>
+ <h3>Incidents</h3><p>Same source IP or same host rule, joined while the gap between alerts stays within your correlation window. Priority means critical, flagged or matched to a local IP list. The review uses the full snapshot even when filters narrow the table.</p><h3>Grouped rows</h3><p>The scenario and time come from the latest matching event. Severity and risk show the highest values in the group. A group stays pending while any matching alert needs review. Select a row to inspect its timeline. The sidebar count covers every pending event in the loaded snapshot. Cards and volume reflect filtered events by receipt time, before grouping.</p>
  <h3>Investigations</h3><p>The folder view shows saved assessment attempts, including failures. Reports are advisory. Check billed usage with your provider.</p>
  <h3>SSH Journal</h3><p>The status bar counts visible SSH journal entries in the last scan window. The table shows saved findings. If expected logins are missing, check journal access for the service account.</p>
  <h3>Local access</h3><p>Operators can ask the model a question and, when configured, open a restricted Vigil case. Use the CLI to mark an alert reviewed. The table refreshes every 30 seconds when the drawer is closed.</p>`;
@@ -395,8 +469,29 @@ async function refresh() {
     if (!response.ok) throw Error();
     const data = await response.json();
     $("version").textContent = data.version;
+    const byID = new Map();
+    for (const a of data.incidents) for (const id of a.events) byID.set(id, a);
+    const sweep = data.indicators;
+    const n = Object.keys(sweep.matches || {}).length;
+    $("sweep").hidden = sweep.state === "off";
+    if (!n) matchesOnly = false;
+    $("showMatches").hidden = !n;
+    $("sweepStatus").textContent =
+      sweep.state === "checked"
+        ? "Local IP list · Matches: " +
+          n +
+          " in " +
+          fmt(sweep.count) +
+          " alerts with a source IP · " +
+          utc(sweep.checked) +
+          " UTC"
+        : sweep.state === "waiting"
+          ? "Waiting for first IP list check"
+          : "IP list unavailable. Check the file and permissions.";
     events = data.events.map((e) => ({
       ...e,
+      incident: byID.get(e.id),
+      hit: !!sweep.matches?.[e.id],
       origin: e.source === "host" ? "Host · " + e.type : e.src_ip,
       time: Date.parse(e.created_at),
     }));
@@ -418,7 +513,15 @@ async function refresh() {
     $("refresh").disabled = false;
   }
 }
+$("showMatches").onclick = () => {
+  const enable = !matchesOnly;
+  navigate("Alerts Explorer");
+  range = "All time";
+  matchesOnly = enable;
+  render();
+};
 function reset() {
+  matchesOnly = false;
   exact = null;
   for (const k of ["search", "decision", "severity", "source"]) $(k).value = "";
   tab = "All";
@@ -430,7 +533,7 @@ function navigate(name) {
   $("source").disabled = Boolean(sources[view]);
 
   $("group").value =
-    view === "Investigations" || view === "Vigil cases" ? "event" : "ip";
+    view === "Investigations" || view === "Vigil cases" ? "event" : "incident";
   render();
 }
 for (const d of [
@@ -495,7 +598,9 @@ $("rows").onclick = (e) => {
   if (tr) {
     const g = groups[tr.dataset.index];
     details(
-      visible.filter((item) => item.origin === g.latest.origin),
+      $("group").value === "incident"
+        ? g.list
+        : visible.filter((item) => item.origin === g.latest.origin),
       g.latest.id,
     );
   }
@@ -528,7 +633,19 @@ $("refresh").onclick = refresh;
 $("download").onclick = () => {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(
-    new Blob([JSON.stringify(visible, null, 2)], { type: "application/json" }),
+    new Blob(
+      [
+        JSON.stringify(
+          visible.map(({ incident, ...event }) => ({
+            ...event,
+            incident_id: incident.id,
+          })),
+          null,
+          2,
+        ),
+      ],
+      { type: "application/json" },
+    ),
   );
   a.download = "alya-alerts.json";
   a.click();
@@ -1094,7 +1211,10 @@ function bindVigil(e) {
   }
   if (!e.can_send_vigil) return;
   const button = document.createElement("button");
-  button.textContent = "Create restricted Vigil case";
+  const proposed = events.find((x) => x.id === e.id)?.incident.suggest === e.id;
+  button.textContent = proposed
+    ? "Approve restricted Vigil case for #" + e.id
+    : "Create restricted Vigil case";
   button.id = "sendVigil";
   panel.append(button);
   button.onclick = async () => {
