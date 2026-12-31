@@ -1,6 +1,6 @@
 # Host monitoring on Linux
 
-AEGIS collects evidence for review. CrowdSec decisions require a configured bouncer to block traffic. AEGIS never attaches an IP to a host finding or uses one to trigger a ban, terminate a process, delete files or start automatic model analysis.
+ALYA collects evidence for review. CrowdSec decisions require a configured bouncer to block traffic. ALYA never attaches an IP to a host finding or uses one to trigger a ban, terminate a process, delete files or start automatic model analysis.
 
 ## Enable the checks
 
@@ -42,15 +42,15 @@ The service fingerprints the following locations under `/etc` with SHA-256. It i
 - `crontab`, `cron.d`, `cron.daily`, `systemd/system`
 - `ld.so.preload`, `hosts`
 
-Missing targets are tracked so later creation is visible. An unreadable or over-limit target retains its previous fingerprint. The dashboard lists the affected categories. Do not give AEGIS root access just to clear a warning. User home directories, arbitrary application files, file ACLs and extended attributes are outside this watch list.
+Missing targets are tracked so later creation is visible. An unreadable or over-limit target retains its previous fingerprint. The dashboard lists the affected categories. Do not give ALYA root access just to clear a warning. User home directories, arbitrary application files, file ACLs and extended attributes are outside this watch list.
 
-The first readable sample establishes trust on first use. Verify the machine against known-good records first. AEGIS stores only fixed target names and digests or absence markers in `<queue_path>.host-state`. It advances the comparison after findings are saved. This lets you see later changes while the previous alert stays pending. The baseline cannot reconstruct files. A local attacker with write access to both state and system files can hide changes. Keep independent backups.
+The first readable sample establishes trust on first use. Verify the machine against known-good records first. ALYA stores only fixed target names and digests or absence markers in `<queue_path>.host-state`. It advances the comparison after findings are saved. This lets you see later changes while the previous alert stays pending. The baseline cannot reconstruct files. A local attacker with write access to both state and system files can hide changes. Keep independent backups.
 
 If the baseline disappears while the worker runs, inspection stops with a state error. If it is absent on startup a new baseline is created, even with `require_existing_state`. Restore it with the stopped queue to preserve comparisons. Do not delete a baseline to dismiss a finding.
 
 ## Journal and external tools
 
-The reader uses a separate local journal query for up to 5,000 selected entries over the longer of 30 minutes and two scan intervals. Each category produces at most one finding per scan. A fingerprint of the final matching cursor suppresses replays across restarts. Window counts overlap. The timestamp on a finding is when AEGIS saved it. Consult the source journal for exact times.
+The reader uses a separate local journal query for up to 5,000 selected entries over the longer of 30 minutes and two scan intervals. Each category produces at most one finding per scan. A fingerprint of the final matching cursor suppresses replays across restarts. Window counts overlap. The timestamp on a finding is when ALYA saved it. Consult the source journal for exact times.
 
 Run the collector without root. Journal membership grants broad read access. Verify with the actual service account and enable it only when appropriate. The host and SSH readers have separate switches. An empty window can mean no activity or missing access. A partial result, entry cap or error can hide events. No individual source is guaranteed healthy by a successful query.
 
@@ -62,12 +62,12 @@ For third-party reports, first confirm the sensor works independently and sends 
 | [Falco](https://falco.org/docs/) | `falco.service`, process `falco` or `CONTAINER_NAME=aegis-falco` | A JSON object with a nonempty `rule` and `priority` of Warning, Error, Critical, Alert or Emergency |
 | [Suricata](https://docs.suricata.io/) | `suricata.service`, process `suricata` or `CONTAINER_NAME=aegis-suricata` | One JSON object with `event_type` equal to `alert` and nonempty `alert.signature` |
 
-Only sensor names with matching reports in the latest window appear under **Host monitoring**. Local process names can be imitated. Treat matches as leads. AEGIS itself cannot identify every miner, ransomware infection or unauthorized outbound connection. Coverage depends on the sensors, their rules and the logs available to this service.
+Only sensor names with matching reports in the latest window appear under **Host monitoring**. Local process names can be imitated. Treat matches as leads. ALYA itself cannot identify every miner, ransomware infection or unauthorized outbound connection. Coverage depends on the sensors, their rules and the logs available to this service.
 
 ## Verification and notifications
 
 1. Confirm **Files** transitions from baseline creation to comparison and **TCP** from baseline to comparison on the next scan. TCP counters are scoped to the service's network namespace and restart on process startup or counter reset.
-2. Verify a known, authorized change during maintenance against its source record. For external sensors use their documented benign test events in an isolated environment. Confirm both the original sensor event and the AEGIS finding.
+2. Verify a known, authorized change during maintenance against its source record. For external sensors use their documented benign test events in an isolated environment. Confirm both the original sensor event and the ALYA finding.
 3. Use **Show host findings** and open a row. Verify the source, category and local review status. Confirm that no model attempt was made as a result of the finding.
 4. Connect an authenticated Prometheus scraper and set up notifications for increases in `aegis_host_critical_total`, `aegis_host_findings_total` and `aegis_host_coverage_warnings_total`. These counters start on first use and reset on restart. Alert separately on failed scrapes and `/-/ready` errors. A dashboard alone will not page you.
 

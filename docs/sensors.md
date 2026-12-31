@@ -2,8 +2,8 @@
 
 | What you want | Start here |
 | --- | --- |
-| File changes, selected system events and TCP pressure | [Run AEGIS](../README.md#run-locally) and [verify the baseline](host-monitoring.md). No Docker or model key required. |
-| Process and container alerts plus passive network detection | [Install the stack](#install-the-stack) to start AEGIS and both sensors. |
+| File changes, selected system events and TCP pressure | [Run ALYA](../README.md#run-locally) and [verify the baseline](host-monitoring.md). No Docker or model key required. |
+| Process and container alerts plus passive network detection | [Install the stack](#install-the-stack) to start ALYA and both sensors. |
 | An isolated server or multiple machines | [Make a complete kit](#one-download-for-several-servers) on a trusted machine of the same architecture. |
 | Already running Falco or Suricata | [Use existing services](#use-existing-services) to avoid duplicate capture and alerts. |
 | Malware scanning | [Add ClamAV separately](#add-clamav-separately). |
@@ -22,13 +22,13 @@ sudo systemctl status aegis-soc.service --no-pager
 sudo /opt/aegis-sensors/scripts/sensors status
 ```
 
-The installer enables Docker at boot and starts both containers with Docker's unless-stopped policy. It installs the AEGIS binary at `/usr/local/bin/aegis-soc`, the systemd unit, a journal access drop-in and the example config at `/etc/aegis-soc/config.json`. It enables and restarts the service. The service has **broad read access to system logs** through systemd-journal. It never receives the Docker socket. The setup does not install CrowdSec, firewall rules, Vigil, model credentials or ClamAV.
+The installer enables Docker at boot and starts both containers with Docker's unless-stopped policy. It installs the ALYA binary at `/usr/local/bin/aegis-soc`, the systemd unit, a journal access drop-in and the example config at `/etc/aegis-soc/config.json`. It enables and restarts the service. The service has **broad read access to system logs** through systemd-journal. It never receives the Docker socket. The setup does not install CrowdSec, firewall rules, Vigil, model credentials or ClamAV.
 
 With the shipped config, open http://127.0.0.1:8088/ locally. The default operator credential is in `/var/lib/aegis-soc/data/events.json.access/operator`. Keep it private. Check [delivery](#verify-delivery) before relying on the panel. The installer checks initial startup only. If a later step fails, earlier changes can remain active.
 
 For existing installations, back up state first. Reinstalling replaces the binary, preserves existing config, unit and journal drop-in files and leaves explicit false settings alone. Inspect customized service paths and ensure `scan_host_journal` is enabled. Managed files and mounts live under `/opt/aegis-sensors`. Keep this directory in place. You can remove the extracted release after verifying startup. A previous checkout-based sensor pair needs `./scripts/sensors down` from the old checkout before migration. Plan for a monitoring gap.
 
-Use `sudo ./scripts/install --core-only` for existing native sensors or hosts without Docker. This skips the Docker and journal grant steps. It leaves existing grants and containers alone. Check journal permissions separately. To disable both readers set `scan_host_journal` and `scan_ssh_journal` to false in the active configuration and restart AEGIS.
+Use `sudo ./scripts/install --core-only` for existing native sensors or hosts without Docker. This skips the Docker and journal grant steps. It leaves existing grants and containers alone. Check journal permissions separately. To disable both readers set `scan_host_journal` and `scan_ssh_journal` to false in the active configuration and restart ALYA.
 
 ## One download for several servers
 
@@ -50,13 +50,13 @@ sudo ./scripts/install --offline --interface eno1
 
 Replace eno1 with the selected device. The first offline setup imports the cache into /opt/aegis-sensors. Repeats reuse that cache. If importing a replacement, stop the sensors and move the old cache aside first. Keep enough disk space for the tar file, extracted copy, installed cache and Docker layers. Offline mode prevents sensor downloads. It does not disable previously configured feeds or provider traffic.
 
-**Already running AEGIS separately?** The rest of this guide covers standalone sensors. For installer-managed containers replace `./scripts/sensors` in lifecycle commands with `sudo /opt/aegis-sensors/scripts/sensors`. Use the original release directory for building kits.
+**Already running ALYA separately?** The rest of this guide covers standalone sensors. For installer-managed containers replace `./scripts/sensors` in lifecycle commands with `sudo /opt/aegis-sensors/scripts/sensors`. Use the original release directory for building kits.
 
 ## Start both sensors
 
 Use a Linux amd64 or arm64 host you administer with Python 3.9+, local rootful Docker Engine, systemd-journald and a modern eBPF-capable kernel with BTF. Allow space for two images, rules and Docker layers. An offline archive needs additional space. Check memory and CPU under normal load before leaving the pair enabled.
 
-Run these checks as a trusted Docker administrator from a persistent checkout. Docker access is powerful enough to control the host. Keep it away from the AEGIS service account.
+Run these checks as a trusted Docker administrator from a persistent checkout. Docker access is powerful enough to control the host. Keep it away from the ALYA service account.
 
 ```bash
 docker info --format '{{.LoggingDriver}} {{.Plugins.Log}}'
@@ -75,15 +75,15 @@ Check for `journald` in the available log drivers. Pick the interface carrying t
 
 The first run pulls [pinned images](../deploy/sensors/images.json), stages Suricata's stock configuration, fetches Emerging Threats Open rules via suricata-update and validates both engines' rules. Use `./scripts/sensors prepare` to do just that without starting capture. Subsequent starts reuse Docker's images and the private `sensor-cache/` directory. Leave the checkout in place. Docker needs those bind mounts after reboot.
 
-Docker restarts the pair unless stopped. Enable Docker at boot if that fits your deployment. Start [AEGIS separately](../README.md#run-locally) under its own unprivileged account. The Go service never launches Docker. The sensors keep running while AEGIS is stopped.
+Docker restarts the pair unless stopped. Enable Docker at boot if that fits your deployment. Start [ALYA separately](../README.md#run-locally) under its own unprivileged account. The Go service never launches Docker. The sensors keep running while ALYA is stopped.
 
-Falco uses modern eBPF with BPF, PERFMON, SYS_RESOURCE and SYS_PTRACE capabilities, read-only host process and BTF mounts and no network. Suricata uses host networking and NET_RAW for passive AF_PACKET capture on one interface with promiscuous mode disabled. Both have read-only root filesystems. Neither receives the Docker socket or AEGIS provider credentials. These capabilities are sensitive even with those limits.
+Falco uses modern eBPF with BPF, PERFMON, SYS_RESOURCE and SYS_PTRACE capabilities, read-only host process and BTF mounts and no network. Suricata uses host networking and NET_RAW for passive AF_PACKET capture on one interface with promiscuous mode disabled. Both have read-only root filesystems. Neither receives the Docker socket or ALYA provider credentials. These capabilities are sensitive even with those limits.
 
 ## Verify delivery
 
 1. Wait for rule loading to finish. The startup check covers only the first few seconds. Inspect both logs and repeat status after a minute. Look for driver errors, capture errors, repeated restarts or dropped events.
 2. Check journal delivery locally. The commands below may show private host or network details. Keep the output private.
-3. Confirm the AEGIS service can read the same entries. Keep `scan_host_journal` enabled. Check **Host monitoring → Show host findings** after the next scheduled scan (15 minutes by default). Compare a known sensor event with its [accepted format](host-monitoring.md#journal-and-external-tools). Startup messages alone won't create findings.
+3. Confirm the ALYA service can read the same entries. Keep `scan_host_journal` enabled. Check **Host monitoring → Show host findings** after the next scheduled scan (15 minutes by default). Compare a known sensor event with its [accepted format](host-monitoring.md#journal-and-external-tools). Startup messages alone won't create findings.
 
 ```bash
 docker logs --tail 30 aegis-falco
@@ -93,7 +93,7 @@ journalctl --since '30 min ago' CONTAINER_NAME=aegis-falco -o cat -n 10
 journalctl --since '30 min ago' CONTAINER_NAME=aegis-suricata -o cat -n 10
 ```
 
-For the supplied systemd unit, the optional drop-in below gives AEGIS **broad read access to the system journal**, including unrelated services. Use only if that access is acceptable. Otherwise keep journal checks disabled or arrange appropriately restricted access.
+For the supplied systemd unit, the optional drop-in below gives ALYA **broad read access to the system journal**, including unrelated services. Use only if that access is acceptable. Otherwise keep journal checks disabled or arrange appropriately restricted access.
 
 ```bash
 sudo install -D -m 0644 deploy/sensors/journal-access.conf /etc/systemd/system/aegis-soc.service.d/30-journal.conf
@@ -110,7 +110,7 @@ To revoke this grant remove just that drop-in, reload systemd and restart the se
 
 ## Prepare an offline copy
 
-On a trusted connected Linux machine with Docker and the target architecture, use the same AEGIS revision as the target.
+On a trusted connected Linux machine with Docker and the target architecture, use the same ALYA revision as the target.
 
 ```bash
 ./scripts/sensors bundle
@@ -131,7 +131,7 @@ tar --no-same-owner -xf ../aegis-sensors.tar
 ./scripts/sensors up --offline --interface eno1
 ```
 
-Offline mode refuses missing images or rules instead of downloading them. It applies to the helper. Review any separately configured AEGIS provider, feed and integration settings for disconnected environments.
+Offline mode refuses missing images or rules instead of downloading them. It applies to the helper. Review any separately configured ALYA provider, feed and integration settings for disconnected environments.
 
 ## Updates and removal
 
@@ -145,7 +145,7 @@ The rules are cached until you refresh them. Schedule a maintenance window for u
 
 Refresh replaces Suricata rules after validation. For offline hosts, rebuild the bundle on the connected machine and repeat the transfer with the old cache moved aside. Engine and packaged Falco rule changes follow image pins. Stop the pair before updating the checkout, then prepare and start again. If the generated stock configuration differs, move the indicated config directory aside while stopped and rerun setup. Retain the previous trusted revision and cache until verification passes.
 
-To remove the pair, run `./scripts/sensors down`. This removes the managed containers and keeps cached files and images for reuse. It leaves AEGIS, the journal drop-in and native services alone.
+To remove the pair, run `./scripts/sensors down`. This removes the managed containers and keeps cached files and images for reuse. It leaves ALYA, the journal drop-in and native services alone.
 
 ## Use existing services
 
@@ -153,4 +153,4 @@ Skip the pair if you manage your own engines. Configure Falco JSON and Suricata 
 
 ## Add ClamAV separately
 
-Install [ClamAV](https://docs.clamav.net/manual/Installing.html) from a trusted distribution source. Configure freshclam updates and verify database freshness. Choose scheduled scans of selected upload directories or on-access scanning according to your workload. Start with reporting only and review detections before quarantining files. Confirm a detection ending in ` FOUND` reaches the journal from a recognized ClamAV source. AEGIS neither starts scans nor updates antivirus databases.
+Install [ClamAV](https://docs.clamav.net/manual/Installing.html) from a trusted distribution source. Configure freshclam updates and verify database freshness. Choose scheduled scans of selected upload directories or on-access scanning according to your workload. Start with reporting only and review detections before quarantining files. Confirm a detection ending in ` FOUND` reaches the journal from a recognized ClamAV source. ALYA neither starts scans nor updates antivirus databases.

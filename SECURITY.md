@@ -1,4 +1,4 @@
-# AEGIS security
+# ALYA security
 
 **oh shit i pasted a key. i deleted the message tho. am i good?**
 
@@ -6,7 +6,7 @@ i'd rotate it now. you can figure out who saw it after the old one stops working
 
 [which key did i leak](#which-key-did-i-leak) · [report a vulnerability](#report-a-vulnerability) · [first install or upgrade](#first-start-and-upgrades) · [model credentials](#model-credentials) · [missing files](#the-dashboard-is-empty-after-a-restart)
 
-if you're here because the dashboard looks quiet, check [when the last scan finished](README.md#service-health) and whether AEGIS could read the journal. those are two different questions
+if you're here because the dashboard looks quiet, check [when the last scan finished](README.md#service-health) and whether ALYA could read the journal. those are two different questions
 
 ## which key did i leak
 
@@ -23,18 +23,18 @@ first figure out what the key could actually do. the file name matters here
 
 **wait the webhook can cost me money too?**
 
-yeah. it can't sign in to the dashboard. it can submit alerts. if those alerts qualify for live review, AEGIS can spend money on them
+yeah. it can't sign in to the dashboard. it can submit alerts. if those alerts qualify for live review, ALYA can spend money on them
 
-if you need to pause inference, restart with `AEGIS_PROVIDER_DIR=off`. check that setting in the environment of the service that actually runs AEGIS. changing it in a random terminal won't change an already running process
+if you need to pause inference, restart with `AEGIS_PROVIDER_DIR=off`. check that setting in the environment of the service that actually runs ALYA. changing it in a random terminal won't change an already running process
 
-revoking a provider key still matters. somebody with a copy can use it outside AEGIS
+revoking a provider key still matters. somebody with a copy can use it outside ALYA
 
 ### how do i replace a local password
 
-1. stop AEGIS. if you're changing the webhook token, pause the sender too
+1. stop ALYA. if you're changing the webhook token, pause the sender too
 2. as the service account, replace **only** the affected `viewer`, `operator` or `webhook` file. use 32 fresh random bytes encoded as 64 hex characters. keep the file owner-only, mode `0600`. each credential needs its own value
 3. update the affected client. think browser logins, a Prometheus password file or the protected CrowdSec notification config
-4. restart AEGIS. check that the new credential works and the old one fails. resume delivery and confirm a synthetic alert arrives once
+4. restart ALYA. check that the new credential works and the old one fails. resume delivery and confirm a synthetic alert arrives once
 
 **DON'T DELETE THE ACCESS DIRECTORY.** the audit key in there belongs to the existing audit history. swapping it out breaks verification. if the whole directory leaked, treat every credential in it as exposed
 
@@ -70,7 +70,7 @@ start with the [local demo](README.md#run-locally). you can test delivery and re
 
 for the real service i'd do this in order
 
-1. use Linux with Go 1.26.12 or a newer patched version. run AEGIS under a dedicated unprivileged account on a trusted host
+1. use Linux with Go 1.26.12 or a newer patched version. run ALYA under a dedicated unprivileged account on a trusted host
 2. put the queue in a private directory. use numeric loopback addresses for both listeners. keep the config outside the data mount
 3. keep model credentials out of JSON. set `AEGIS_PROVIDER_DIR=off` and leave all three `AEGIS_VIGIL_*` variables unset for the first local run
 4. run `./scripts/build.sh` then `./scripts/run.sh`. both listeners need to bind before scanning starts. unknown config fields, unsupported resource modes and invalid allowlist entries stop startup
@@ -102,7 +102,7 @@ it limits what they can do over HTTP. the CLI uses filesystem permissions. someo
 
 ### upgrading an existing server?
 
-**stop AEGIS before copying anything.** back up the matching set together and protect it like a password
+**stop ALYA before copying anything.** back up the matching set together and protect it like a password
 
 | default path | why you need it |
 | --- | --- |
@@ -110,7 +110,7 @@ it limits what they can do over HTTP. the CLI uses filesystem permissions. someo
 | `data/events.json.audit` | the audit history |
 | `data/events.json.access/` | all four files, including the key that verifies that history |
 
-check ownership before changing permissions. the queue should be a regular file owned by the service account, mode `0600`. AEGIS rejects symlinks, duplicate IDs and queue files readable by other users
+check ownership before changing permissions. the queue should be a regular file owned by the service account, mode `0600`. ALYA rejects symlinks, duplicate IDs and queue files readable by other users
 
 older releases allowed unauthenticated delivery. an upgrade can't prove where an old alert came from or remove sensitive text that was already saved. check pending entries before enabling inference. the startup scan can assess them immediately
 
@@ -129,7 +129,7 @@ since v0.8.0 a partial set stops startup. if **everything** disappears, the firs
 
 a complete older backup can still pass verification. check the timestamps against another source. an old snapshot can also roll back request counts and reservations
 
-if a queue save fails after rename, the new file can already be visible. AEGIS marks readiness unhealthy and refuses more writes. check the filesystem and reconcile recent reservations before restarting. don't resend a Vigil case until you check whether it already exists
+if a queue save fails after rename, the new file can already be visible. ALYA marks readiness unhealthy and refuses more writes. check the filesystem and reconcile recent reservations before restarting. don't resend a Vigil case until you check whether it already exists
 
 one upgrade edge case. some older installs never wrote a queue if they never got an alert. only if you can independently confirm that installation was empty, stop it and have the service account create a new owner-only file containing `[]` at the missing queue path. never overwrite an existing snapshot. missing data alone is no proof the queue was empty
 
@@ -137,25 +137,25 @@ one upgrade edge case. some older installs never wrote a queue if they never got
 
 even older configs now default to enabling three [local checks](docs/host-monitoring.md). grant only the access you intend. leave both journal switches off if broad journal access is inappropriate. don't change sudo policy or file permissions just to clear a warning
 
-the [full installer](docs/sensors.md#install-the-stack) enables AEGIS, Docker and both sensors at boot. it grants broad system journal read access. use `--core-only` to skip those sensor and access changes. verify your archive before running anything as root. keep offline kits private and build them from a clean release with the sample config
+the [full installer](docs/sensors.md#install-the-stack) enables ALYA, Docker and both sensors at boot. it grants broad system journal read access. use `--core-only` to skip those sensor and access changes. verify your archive before running anything as root. keep offline kits private and build them from a clean release with the sample config
 
-the [sensor helper](docs/sensors.md) runs separately as a Docker admin. keep the checkout and cache under trusted ownership. never give the AEGIS service Docker access. Falco can observe host processes and Suricata can read traffic on the selected interface. restrict journal access and retention because original alerts can include addresses and other sensitive details. verify offline archives through a trusted channel before unpacking them
+the [sensor helper](docs/sensors.md) runs separately as a Docker admin. keep the checkout and cache under trusted ownership. never give the ALYA service Docker access. Falco can observe host processes and Suricata can read traffic on the selected interface. restrict journal access and retention because original alerts can include addresses and other sensitive details. verify offline archives through a trusted channel before unpacking them
 
 the first file sample is a baseline, even if somebody already changed a file. keep a trusted copy elsewhere. protect and back up `<queue_path>.host-state` with the queue. it contains fixed target names and fingerprints. it isn't authenticated by the audit chain. missing state on startup creates a new baseline even with `require_existing_state`. while running, losing the established file raises a readiness error
 
-host events use fixed labels, summaries, counts and a cursor digest for journal deduplication. AEGIS doesn't put raw host journal messages or monitored file contents into these alerts. local process names and messages can be misleading. verify the original evidence before taking action. host findings never qualify for automatic assessments or uncapped chat
+host events use fixed labels, summaries, counts and a cursor digest for journal deduplication. ALYA doesn't put raw host journal messages or monitored file contents into these alerts. local process names and messages can be misleading. verify the original evidence before taking action. host findings never qualify for automatic assessments or uncapped chat
 
 ## what can chat actually run
 
 only the operator can post to `/api/assistant`. same origin, JSON and the same session headers as alert chat. each check writes a fixed audit label. keep the console on loopback
 
-there's no interactive shell. AEGIS runs `/usr/bin/systemctl is-active --quiet` for two fixed units, `crowdsec.service` and `clamav-daemon.service`. one second each, minimal environment, exit status only. messages and model replies never supply command arguments. don't give the service sudo
+there's no interactive shell. ALYA runs `/usr/bin/systemctl is-active --quiet` for two fixed units, `crowdsec.service` and `clamav-daemon.service`. one second each, minimal environment, exit status only. messages and model replies never supply command arguments. don't give the service sudo
 
 **Investigate with agent** is a separate operator action on the same endpoint. it streams local observations separately from the model answer. the model can select host categories and counts, collection status, pending counts, an hourly comparison, local monitoring status, service status or cached maintenance notices. there are no model-supplied arguments. the server checks the entire selection before running it. unknown and repeated checks stop the review
 
 each review has a 35 second deadline and at most three routine model attempts. each attempt gets its own audit entry and reservation. selecting a tool also writes an audit entry. a cancelled request may already have reached the provider
 
-the provider gets your question, excerpts of up to two earlier successful agent exchanges in that thread and the results of selected checks. AEGIS doesn't automatically attach IPs, raw alerts, journal lines, headlines or other threads. your own text and previous model replies can contain sensitive information. reload to clear the tab. treat model answers as advice and verify them against local observations
+the provider gets your question, excerpts of up to two earlier successful agent exchanges in that thread and the results of selected checks. ALYA doesn't automatically attach IPs, raw alerts, journal lines, headlines or other threads. your own text and previous model replies can contain sensitive information. reload to clear the tab. treat model answers as advice and verify them against local observations
 
 host explanations are opt-in per question. the provider gets your question, aggregate alert counts, host finding categories and coverage, monitoring warnings, service status and maintenance timestamps and counts. the latest queue entry stores the routine reservation. raw logs, alert IDs, headlines and earlier chats stay out of this prompt. keep secrets out of your question too
 
@@ -171,7 +171,7 @@ scheduled assessments and operator chat share one [provider profile](README.md#c
 
 - make a new directory outside Git for each destination. use `0700` for the directory and `0600` for its files. the service account owns them. protect the parent directories and launch environment too
 - put `protocol`, `base-url` and `model` in separate files. a remote profile gets a dedicated, limited `key`. local profiles reject key files
-- never change the host under an existing key. AEGIS rejects symlinked profile files, mixed legacy environment settings and keys in the host JSON. the dashboard displays the host and model, so keep secrets out of both
+- never change the host under an existing key. ALYA rejects symlinked profile files, mixed legacy environment settings and keys in the host JSON. the dashboard displays the host and model, so keep secrets out of both
 - set a provider spending limit where available. [six routine requests](README.md#routine-and-high-risk-requests) doesn't cap live high-risk spending
 
 remote profiles require HTTPS. the client ignores proxy environment variables, refuses redirects and limits response bodies to 256 KiB
@@ -184,7 +184,7 @@ check which process owns the loopback port. whoever runs that listener gets the 
 
 **did i get the provider settings wrong?**
 
-a 409 by itself doesn’t tell you that. reload the dashboard first. after a restart, AEGIS refuses requests from an old tab so yesterday's chat doesn't accidentally go to today's provider
+a 409 by itself doesn’t tell you that. reload the dashboard first. after a restart, ALYA refuses requests from an old tab so yesterday's chat doesn't accidentally go to today's provider
 
 writing your own client? get `chat_session` from `GET /api/activity` and pass it in `X-Aegis-Session` with each chat request. a stale session returns HTTP 409 before a reservation. you still need operator authentication
 
@@ -192,7 +192,7 @@ restart after rotating credentials. reload open tabs and check the host and mode
 
 ### what if the alert itself contains a key
 
-AEGIS withholds webhook text fields containing recognized credentials, private key headers, common secret assignments or URLs with embedded passwords. chat rejects recognized secrets. redaction can miss unfamiliar formats and encodings
+ALYA withholds webhook text fields containing recognized credentials, private key headers, common secret assignments or URLs with embedded passwords. chat rejects recognized secrets. redaction can miss unfamiliar formats and encodings
 
 keep raw logs out of chat. [automatic summaries](README.md#what-leaves-the-machine) omit raw messages. your question is text you're choosing to send
 
@@ -221,7 +221,7 @@ at 10,000 live signatures a fresh valid signed request gets `503` until a slot e
 
 ## runtime storage checks
 
-before replacing the queue or appending to the audit log, AEGIS checks file identity, size, modification time, owner and permissions
+before replacing the queue or appending to the audit log, ALYA checks file identity, size, modification time, owner and permissions
 
 leave both files out of automatic log rotation. if a check fails, look for a replaced file, changed permissions or a mount problem before restarting. check disk space separately
 
@@ -238,11 +238,11 @@ using the [systemd unit](deploy/aegis-soc.service)? it runs without Linux capabi
 
 **the audit says a webhook authenticated. did the alert get saved?**
 
-check the response and queue too. authentication happens before AEGIS validates the alert. a valid sender can send malformed JSON
+check the response and queue too. authentication happens before ALYA validates the alert. a valid sender can send malformed JSON
 
 the owner-only `.audit` file records starts, authenticated deliveries, chat and assessment requests, and CLI review actions. entries include timestamps, fixed action labels and event IDs where applicable
 
-AEGIS verifies a keyed chain when opening the service or reviewing an alert. a failed check stops that operation. preserve the evidence and investigate before restoring a verified backup
+ALYA verifies a keyed chain when opening the service or reviewing an alert. a failed check stops that operation. preserve the evidence and investigate before restoring a verified backup
 
 the chain can't prove nobody removed the end of the file, restored a complete older copy or forged entries with the key. compare with independent records and monitor free space
 
@@ -287,7 +287,7 @@ gitleaks git --redact=100 --config .gitleaks.toml --log-opts='HEAD --branches --
 
 after an upgrade run `./scripts/check.sh` for formatting, `go vet ./...`, `go test -race` and a build. run `govulncheck ./...` for known Go vulnerabilities. Dependabot checks Go modules and GitHub Actions weekly. repository admins manage security alerts, push protection and branch rules separately
 
-AEGIS uses the Go standard library. CrowdSec and Vigil run separately and need their own updates. the reference revisions are CrowdSec `c3a73287ec372692d031e4f87176f9ccdb10ed1f` and Vigil `9148923fbed6232ee4f02cf0266e8a356ac3431d`
+ALYA uses the Go standard library. CrowdSec and Vigil run separately and need their own updates. the reference revisions are CrowdSec `c3a73287ec372692d031e4f87176f9ccdb10ed1f` and Vigil `9148923fbed6232ee4f02cf0266e8a356ac3431d`
 
 ## integration coverage
 
