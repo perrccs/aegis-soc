@@ -1,12 +1,12 @@
-# AEGIS setup and optimization
+# ALYA setup and optimization
 
 [Quick start](README.md) · [Sample JSON](configs/aegis.json) · [Access controls](SECURITY.md)
 
 ## Start with one host
 
-Start with the native Go binary and a local CrowdSec installation. Keep the bouncer running independently so stopping AEGIS for maintenance leaves enforcement in place. Run the [isolated lab](README.md#run-locally), then [verify delivery and case access](docs/verification.md) before enabling real notifications.
+Start with the native Go binary and a local CrowdSec installation. Keep the bouncer running independently so stopping ALYA for maintenance leaves enforcement in place. Run the [isolated lab](README.md#run-locally), then [verify delivery and case access](docs/verification.md) before enabling real notifications.
 
-Run AEGIS as an unprivileged user with write access to the queue directory.
+Run ALYA as an unprivileged user with write access to the queue directory.
 
 ### Make local settings survive updates
 
@@ -21,7 +21,7 @@ Edit the local file, then restart with `./scripts/run.sh`. Git ignores this file
 
 | Setting | Recommendation |
 | --- | --- |
-| `allowlist` | The sample allowlists only IPv4 loopback. Review any local overrides. Use individual IP addresses. CIDR ranges are unsupported. Matches still get recorded and affect only AEGIS routing. |
+| `allowlist` | The sample allowlists only IPv4 loopback. Review any local overrides. Use individual IP addresses. CIDR ranges are unsupported. Matches still get recorded and affect only ALYA routing. |
 | `crowdsec_webhook_addr` | Keep `127.0.0.1:9001` for a local sender. A container has its own loopback unless it shares the host network. |
 | `listen_addr` | Keep `127.0.0.1:8088` for local metrics. Use an authenticated proxy for remote access. |
 | `queue_path` | Use a private local directory and one writer per file. Leave the adjacent `.lock` file in place. Linux releases the lock when the writer exits. Avoid shared storage. |
@@ -43,13 +43,13 @@ Use the [host monitoring guide](docs/host-monitoring.md) to verify file integrit
 
 ### SSH journal checks
 
-Set `scan_ssh_journal` and `scan_host_journal` to false on hosts without systemd. Otherwise the service user needs permission to read the SSH service journal. Check visibility as that user with `journalctl -n 5 _COMM=sshd _COMM=sshd-session _COMM=sshd-auth`. Missing access may look like an empty journal. Avoid running AEGIS as root.
+Set `scan_ssh_journal` and `scan_host_journal` to false on hosts without systemd. Otherwise the service user needs permission to read the SSH service journal. Check visibility as that user with `journalctl -n 5 _COMM=sshd _COMM=sshd-session _COMM=sshd-auth`. Missing access may look like an empty journal. Avoid running ALYA as root.
 
 Each scan reads up to 5,000 recent SSH entries over the longer of 30 minutes and two scan intervals. It recognizes standard English OpenSSH password, public-key and keyboard-interactive PAM messages. It groups attempts by IP, ignores allowlisted sources and skips already stored journal cursors. High volume or long downtime can leave gaps. Monitor `aegis_journal_findings_total` and `aegis_journal_errors_total`.
 
 ### Model setup and spending limits
 
-Choose a [provider profile](README.md#choose-a-model-provider) for a compatible hosted or local model. Start with a synthetic queue and confirm the host in **Ask AEGIS**. For a local model, check response time against the 30-second timeout before enabling automatic reviews. A slow model can still consume compute after the client disconnects.
+Choose a [provider profile](README.md#choose-a-model-provider) for a compatible hosted or local model. Start with a synthetic queue and confirm the host in main chat. For a local model, check response time against the 30-second timeout before enabling automatic reviews. A slow model can still consume compute after the client disconnects.
 
 Use a dedicated profile and a scoped key for each remote service. See [credential safety](SECURITY.md#model-credentials).
 
@@ -98,17 +98,17 @@ Poll [service health](README.md#service-health) from a separate local monitor. T
 
 - **Scan overdue** — Check the clock, process load, available storage and service logs. On startup allow the first scan to finish.
 - **SSH collection failed** — Check journal access under the service account and look for storage errors. Verify a known event against the actual journal.
-- **Queue or audit changed** — Keep CrowdSec enforcement running. Pause notification delivery if possible, stop AEGIS and preserve both the active and moved files. Check for log rotation, a restore, permission changes or another writer. Identify the authoritative snapshot and its matching audit history and credentials before restarting. Never clear the audit log to silence a warning.
-- **Write failed** — Check free space, ownership and filesystem errors. A directory sync failure after replacement leaves the latest snapshot visible with uncertain durability. Writes stop. Check the disk and inspect the snapshot, reservations and external deliveries before restarting. After repair, verify successful delivery and readiness. Reconcile missed events with CrowdSec. AEGIS cannot guarantee that the sender will retry.
+- **Queue or audit changed** — Keep CrowdSec enforcement running. Pause notification delivery if possible, stop ALYA and preserve both the active and moved files. Check for log rotation, a restore, permission changes or another writer. Identify the authoritative snapshot and its matching audit history and credentials before restarting. Never clear the audit log to silence a warning.
+- **Write failed** — Check free space, ownership and filesystem errors. A directory sync failure after replacement leaves the latest snapshot visible with uncertain durability. Writes stop. Check the disk and inspect the snapshot, reservations and external deliveries before restarting. After repair, verify successful delivery and readiness. Reconcile missed events with CrowdSec. ALYA cannot guarantee that the sender will retry.
 
 ## Protect the queue
 
 The service and each review command load the entire snapshot into memory. The list limit only controls output. Marking events reviewed does not reclaim space. There is no automatic expiration or deduplication. Repeated deliveries create separate records. A growing queue increases memory use and the cost of every write.
 
-1. Before maintenance, pause notification delivery and account for alerts the sender may need to replay. Stop AEGIS. Leave CrowdSec enforcement running.
+1. Before maintenance, pause notification delivery and account for alerts the sender may need to replay. Stop ALYA. Leave CrowdSec enforcement running.
 2. Copy the stopped queue, its `.host-state` baseline if enabled, its audit log and the associated private credentials to protected backup storage. Verify the copy with `cmp` and keep it under the same access controls as the original. Messages can contain sensitive log data.
 3. To intentionally start a new queue, use a fresh path and provision it once with `require_existing_state` disabled. Re-enable the setting and update sender credentials. Verify a test alert before resuming delivery. Archived pending events remain in the old file and IDs can repeat across files.
-4. To restore a snapshot, stop the service and point `queue_path` back to a verified copy. Preserve newer events separately. AEGIS does not merge snapshots.
+4. To restore a snapshot, stop the service and point `queue_path` back to a verified copy. Preserve newer events separately. ALYA does not merge snapshots.
 
 If snapshot writes become a bottleneck, prioritize retention and a transactional store such as SQLite before adding more workers. Keep a single writer until the storage layer supports concurrency across processes.
 

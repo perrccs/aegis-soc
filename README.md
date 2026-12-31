@@ -1,6 +1,8 @@
-# AEGIS SOC
+# ALYA
 
-AEGIS is a Linux security console that brings host changes, CrowdSec alerts and reports from Falco, Suricata and ClamAV into one local review queue. it runs as a Go service on the machine you're watching. you can start with just that binary and a browser
+**Autonomous Lookout for Your Assets**
+
+ALYA is a Linux security console that brings host changes, CrowdSec alerts and reports from Falco, Suricata and ClamAV into one local review queue. it runs as a Go service on the machine you're watching. you can start with just that binary and a browser
 
 one weird connection and suddenly i've got 6 tabs open trying to figure out what the hell happened at 2am. the container logs are in one place, the firewall decision is somewhere else and i'm scrolling through half an hour of journal entries looking for the same timestamp
 
@@ -9,7 +11,7 @@ so here's the idea. let the sensors do their jobs. keep the evidence on the box.
 **local monitoring uses zero tokens.** you can add a model for high-risk reviews and operator questions, connect Vigil for restricted cases and use CrowdSec with a bouncer for blocking. each of those has its own setup
 
 > [!IMPORTANT]
-> AEGIS is experimental. verify collection, alert delivery and firewall enforcement separately before relying on it. keep the console and webhook on loopback.
+> ALYA is experimental. verify collection, alert delivery and firewall enforcement separately before relying on it. keep the console and webhook on loopback.
 
 [download for Linux](#just-give-me-the-download) · [try the local lab](#run-locally) · [install on a server](#install-on-a-server) · [security and recovery](SECURITY.md) · [Q&A](#qa)
 
@@ -17,13 +19,13 @@ so here's the idea. let the sensors do their jobs. keep the evidence on the box.
 
 [open the dark screenshot](./docs/alerts-dark.png) · [open the light screenshot](./docs/alerts-explorer.png) · [mobile view](./docs/alerts-mobile.png) · [follow the screenshots](#security-console)
 
-[walkthrough](#a-night-on-one-server) · [data flow](#data-flow) · [scoring](#how-scoring-works) · [host checks](#host-monitoring) · [CrowdSec](#connect-crowdsec) · [SSH](#read-the-ssh-journal) · [console](#security-console) · [chat](#ask-aegis) · [Vigil](#send-an-alert-to-vigil) · [providers](#choose-a-model-provider) · [operations](#service-health)
+[walkthrough](#a-night-on-one-server) · [data flow](#data-flow) · [scoring](#how-scoring-works) · [host checks](#host-monitoring) · [CrowdSec](#connect-crowdsec) · [SSH](#read-the-ssh-journal) · [console](#security-console) · [chat](#ask-alya) · [Vigil](#send-an-alert-to-vigil) · [providers](#choose-a-model-provider) · [operations](#service-health)
 
 ## a night on one server
 
 say we run a small web app. the app lives in a container, backups run from cron and somebody on the team just shipped a change to the backup schedule. i'm expecting a little noise tonight
 
-at 02:15 i open AEGIS and see **scheduled task changed**, a **runtime warning** and a **network signature alert**. all three say 02:15. that looks like one hell of a coincidence until you look at the scan time
+at 02:15 i open ALYA and see **scheduled task changed**, a **runtime warning** and a **network signature alert**. all three say 02:15. that looks like one hell of a coincidence until you look at the scan time
 
 here's a made-up incident. the times in the left column come from the deployment history and the original sensor records. the dashboard gives me a place to start looking
 
@@ -33,7 +35,7 @@ here's a made-up incident. the times in the left column come from the deployment
 | 02:03 | the deployment log shows a change under `/etc/cron.d` | compare the installed schedule, owner and command with the approved change |
 | 02:06 | Falco recorded a warning in a container | read the rule and identify the workload and process that triggered it |
 | 02:08 | Suricata recorded an alert on an outbound connection | check the signature, destination and flow in the original EVE record |
-| 02:15 | AEGIS compared the files and read the journal | open **Host findings** and match each category to the source records |
+| 02:15 | ALYA compared the files and read the journal | open **Host findings** and match each category to the source records |
 
 the cron edit happened at 02:03 according to the deploy log. the file check only tells me something changed between scans. if the backup runs at 03:00, a schedule change alone doesn't explain a connection at 02:08
 
@@ -49,13 +51,13 @@ i'd leave the network finding pending and put those notes in [Vigil](#send-an-al
 
 the Go process runs two local HTTP listeners, a scheduled scanner and a worker for automatic assessments. the dashboard reads the saved queue through the console listener. a second process can use the CLI to inspect the latest snapshot while the service is running
 
-traffic takes two different paths into that queue. CrowdSec can deliver a notification as soon as a profile matches. file, TCP and journal checks run at startup and every 15 minutes by default. a sensor can raise an alert immediately and AEGIS can still take a few minutes to show it
+traffic takes two different paths into that queue. CrowdSec can deliver a notification as soon as a profile matches. file, TCP and journal checks run at startup and every 15 minutes by default. a sensor can raise an alert immediately and ALYA can still take a few minutes to show it
 
 ```mermaid
 flowchart TD
     C[CrowdSec Security Engine] --> H[HTTP notification]
     C --> B[CrowdSec decisions and bouncer]
-    H --> V[AEGIS webhook validation]
+    H --> V[ALYA webhook validation]
     D[Host files, journal and TCP counters] -->|Local review| Q
     J[Local SSH journal] --> S[Scheduled SSH check]
     V --> P[Allowlist and local scoring]
@@ -72,9 +74,9 @@ flowchart TD
     R -. Operator confirms .-> F[Vigil restricted case]
 ```
 
-CrowdSec and Vigil stay stock. AEGIS owns the receiver, local checks, scoring, queue, console and model request policy. each external service keeps its own configuration, credentials and storage
+CrowdSec and Vigil stay stock. ALYA owns the receiver, local checks, scoring, queue, console and model request policy. each external service keeps its own configuration, credentials and storage
 
-CrowdSec makes its own decisions. a bouncer applies them to traffic. stopping AEGIS leaves that path independent, though you can miss notifications while the receiver is down. check the sender's delivery behavior before planning downtime
+CrowdSec makes its own decisions. a bouncer applies them to traffic. stopping ALYA leaves that path independent, though you can miss notifications while the receiver is down. check the sender's delivery behavior before planning downtime
 
 the dashboard is custom. we took ideas from [CrowdSec’s Alerts Explorer](https://docs.crowdsec.net/) and [Vigil’s findings workflow](https://github.com/Vigil-SOC/vigil). the binary includes the UI, so there's no separate dashboard service, JS build step, remote fonts or external analytics
 
@@ -107,7 +109,7 @@ the first decision is whether an event needs a human review. the second is wheth
 | matching SSH pattern from another IP | level 1, `pending` | yes |
 | host or sensor finding | level 1, `pending`, `local_review` | yes, without an automatic model request |
 
-the sample only allowlists `127.0.0.1`. check your own overrides. AEGIS compares individual IPs and normalizes IPv4-mapped IPv6 addresses. CIDR ranges won't work here. changing this list won't change CrowdSec's decisions
+the sample only allowlists `127.0.0.1`. check your own overrides. ALYA compares individual IPs and normalizes IPv4-mapped IPv6 addresses. CIDR ranges won't work here. changing this list won't change CrowdSec's decisions
 
 ### correlation and cooldowns
 
@@ -143,6 +145,8 @@ you'll see this distinction in the lab. the scanner logs the latest event ID for
 
 ## just give me the download
 
+**a quick heads up** · v0.12.0 still uses the old AEGIS name in the console and downloads. keep the commands, service names and config keys below as written
+
 open [releases](https://github.com/perrccs/aegis-soc/releases) and grab the latest Linux archive for your machine plus `SHA256SUMS`. use `amd64` for `x86_64` or `arm64` for `aarch64`. check with `uname -m` if you're unsure
 
 for example, in a fresh directory with just the amd64 download and its checksum file
@@ -176,15 +180,15 @@ you need Linux, Bash, Git, Go 1.26.12 or newer and curl
 ### 1. build it
 
 ```bash
-git clone https://github.com/perrccs/aegis-soc.git
-cd aegis-soc
+git clone https://github.com/perrccs/aegis-soc.git alya-soc
+cd alya-soc
 go version
 ./scripts/build.sh
 ```
 
 if you already cloned it, just run the build script from the repo. it writes `./aegis-soc`
 
-### 2. start AEGIS in terminal A
+### 2. start ALYA in terminal A
 
 run this from the repo root. keep the path it prints, you'll need it in terminal B
 
@@ -285,9 +289,9 @@ sudo systemctl status aegis-soc.service --no-pager
 sudo /opt/aegis-sensors/scripts/sensors status
 ```
 
-the installer enables AEGIS and Docker at boot and starts Falco and Suricata with Docker's unless-stopped policy. Falco gets access to host processes. Suricata watches the sole IPv4 default interface unless you choose one with `--interface eno1` on the first install. only monitor traffic you're authorized to inspect
+the installer enables ALYA and Docker at boot and starts Falco and Suricata with Docker's unless-stopped policy. Falco gets access to host processes. Suricata watches the sole IPv4 default interface unless you choose one with `--interface eno1` on the first install. only monitor traffic you're authorized to inspect
 
-AEGIS gets broad journal read access. the Go service doesn't need the Docker socket. the installer leaves CrowdSec, the firewall bouncer, Vigil, provider credentials and ClamAV to you
+ALYA gets broad journal read access. the Go service doesn't need the Docker socket. the installer leaves CrowdSec, the firewall bouncer, Vigil, provider credentials and ClamAV to you
 
 first setup downloads the pinned images and rules. restarts and upgrades with the same pins reuse them. for several machines of the same architecture, [prepare one offline kit](docs/sensors.md#one-download-for-several-servers). keep the kit private and review the [redistribution terms](THIRD-PARTY-LICENSES.md#sensor-images-and-rules)
 
@@ -307,7 +311,7 @@ the installed service uses `/etc/aegis-soc/config.json`. the default operator pa
 
 on a fresh install leave `require_existing_state` at `false` for the first start. once you've verified the queue, credentials and audit log, set `"require_existing_state": true` in the persistent config and restart the service. keep the config outside the data volume
 
-if the disk with your queue disappears you want AEGIS to stop. an empty dashboard looks a little too reassuring when the whole point is to find out if something went wrong. back up the file baseline too. a missing `.host-state` file can produce a new baseline on startup even with this setting enabled
+if the disk with your queue disappears you want ALYA to stop. an empty dashboard looks a little too reassuring when the whole point is to find out if something went wrong. back up the file baseline too. a missing `.host-state` file can produce a new baseline on startup even with this setting enabled
 
 [verify sensor delivery](docs/sensors.md#verify-delivery) · [add ClamAV](docs/sensors.md#add-clamav-separately) · [update rules](docs/sensors.md#updates-and-removal) · [manage several servers](docs/fleet.md)
 
@@ -330,7 +334,7 @@ it loads one file over the built-in defaults. it doesn't merge the two JSON file
 
 open [**Host monitoring → Show host findings**](#reading-the-queue) to see individual records. for the cron example, look for `scheduled-tasks`. the first readable scan establishes the comparison point. compare that starting state to a trusted copy before relying on future changes
 
-file checks, host journal checks and TCP pressure default to enabled, including on upgrade. an explicit `false` for `file_integrity`, `scan_host_journal` or `tcp_pressure` turns that check off. restart AEGIS after editing and verify the baseline and journal access
+file checks, host journal checks and TCP pressure default to enabled, including on upgrade. an explicit `false` for `file_integrity`, `scan_host_journal` or `tcp_pressure` turns that check off. restart ALYA after editing and verify the baseline and journal access
 
 the baseline stores fingerprints. it can't restore a file or show you the old contents. keep a separate trusted copy of important configs. a change that happens and gets reverted between samples can escape the comparison entirely
 
@@ -357,7 +361,7 @@ one object. even an array with one alert in it will get a `400`. yep, those two 
 | `source_ip` | required plain IPv4 or IPv6 address. omit ports, zone suffixes and CIDR masks. |
 | `severity` | required. accepts `info`, `low`, `medium`, `high` and `critical`. case and surrounding whitespace are normalized. |
 | `message` | optional string. saved locally as `payload`. avoid secrets. |
-| `timestamp` | an optional string is accepted. AEGIS uses its own receipt time for correlation. |
+| `timestamp` | an optional string is accepted. ALYA uses its own receipt time for correlation. |
 
 ### notification format
 
@@ -391,13 +395,13 @@ check [CrowdSec's docs](https://docs.crowdsec.net/docs/notification_plugins/intr
 in a container, `127.0.0.1` usually points back into that container. check which network namespace each process uses before changing listeners
 
 > [!WARNING]
-> put the separate webhook token in CrowdSec's protected config. **never put your model key here**. both AEGIS listeners require numeric loopback addresses. [signed delivery](SECURITY.md#crowdsec-notifications) needs a sender that can sign each request
+> put the separate webhook token in CrowdSec's protected config. **never put your model key here**. both ALYA listeners require numeric loopback addresses. [signed delivery](SECURITY.md#crowdsec-notifications) needs a sender that can sign each request
 
 ## read the SSH journal
 
 verify the reader separately from the timer. check the journal directly if the read failed, entries were unreadable or you hit the entry limit
 
-run this as the account that runs AEGIS. your own account might have access the service doesn't. these are the three process names the default reader checks
+run this as the account that runs ALYA. your own account might have access the service doesn't. these are the three process names the default reader checks
 
 ```bash
 journalctl --no-pager -n 5 _COMM=sshd _COMM=sshd-session _COMM=sshd-auth
@@ -434,7 +438,7 @@ for the cron example, open **Host findings** and expand **Host monitoring**. the
 
 ![Host findings with simulated runtime, network and configuration alerts](./docs/host-monitoring.png)
 
-## ask AEGIS
+## ask ALYA
 
 sign in as an operator and hit **Ask AEGIS** beside refresh. you can use the local checks with an empty queue and no provider. start in main chat with this
 
@@ -442,14 +446,14 @@ sign in as an operator and hit **Ask AEGIS** beside refresh. you can use the loc
 
 that runs a local check. zero tokens. you get the last hour of pending level 1 alerts, which one scored highest, when the SSH reader last ran and whether systemd sees CrowdSec, its firewall bouncer and ClamAV running. service results can be up to 15 seconds old
 
-**unknown** means AEGIS couldn't verify the result. the service check can tell you a bouncer is running. verifying a particular decision still takes a look at the actual firewall
+**unknown** means ALYA couldn't verify the result. the service check can tell you a bouncer is running. verifying a particular decision still takes a look at the actual firewall
 
-![Ask AEGIS recommends reviewing alert 251 after checking recent activity without a model](./docs/operator-chat.png)
+![main chat recommends reviewing alert 251 after checking recent activity without a model](./docs/operator-chat.png)
 
 [open the main chat screenshot](./docs/operator-chat.png)
 
 - **side question** keeps a separate draft and transcript. switch back to main and your half-written question is still there
-- **security updates** reads the last maintenance snapshot. AEGIS checks the existing Ubuntu update notice, reboot marker and ClamAV daily file timestamp at startup and every six hours. other distros may show unknown. it doesn't install patches or scan files
+- **security updates** reads the last maintenance snapshot. ALYA checks the existing Ubuntu update notice, reboot marker and ClamAV daily file timestamp at startup and every six hours. other distros may show unknown. it doesn't install patches or scan files
 - **threat news** shows up to three dated Microsoft Threat Intelligence headlines. set `"threat_feed": true` in your config and restart to opt in. someone writing about malware doesn't mean it's on your server
 
 tick **Ask model to explain this snapshot** to send your question and a fresh summary to the configured provider. previous messages stay out of it. this always uses the routine allowance when sent, even if there's a critical alert. with an empty queue there's nowhere to save a reservation yet so you still get the local results
@@ -460,13 +464,13 @@ each group shows the highest severity and risk alongside the latest time and fin
 
 main chat picked #251 as the highest scoring pending alert in the last hour. close chat, go to **Alerts**, search for `#251` and open the row. check the local evidence and timeline before reading the saved assessment
 
-![AEGIS evidence, assessment and timeline panel](./docs/investigation.png)
+![ALYA evidence, assessment and timeline panel](./docs/investigation.png)
 
 [open the investigation screenshot](./docs/investigation.png)
 
 ### alert chat
 
-stay on #251 and switch from **Overview** to **Ask AEGIS**. you can jump back to that conversation from main chat. “check what's happening” still runs the local host check
+stay on #251 and switch from **Overview** to the chat tab. you can jump back to that conversation from main chat. “check what's happening” still runs the local host check
 
 **Overview** has the local rule and saved report. the console checks progress every four seconds so you might miss a quick step. the status bar shows the last scan, matching source groups and how many routine requests you have left
 
@@ -476,7 +480,7 @@ stay on #251 and switch from **Overview** to **Ask AEGIS**. you can jump back to
 
 [open the chat screenshot](./docs/alert-chat.png) · this example uses a simulated local model. saved reports stay out of the prompt
 
-alert chat sends your question, parts of up to two previous model exchanges and a summary of the alert. AEGIS leaves out the raw payload and source IP. anything you type yourself goes with your question. **DON’T PASTE SECRETS INTO CHAT**
+alert chat sends your question, parts of up to two previous model exchanges and a summary of the alert. ALYA leaves out the raw payload and source IP. anything you type yourself goes with your question. **DON’T PASTE SECRETS INTO CHAT**
 
 reload and the chat clears from browser memory. the daily count stays in the queue. you can see what the worker did and read the model's explanation. replies are advice. private reasoning traces aren't displayed
 
@@ -496,7 +500,7 @@ the model chooses from six read-only checks. it can summarize host findings and 
 
 you can ask a follow-up. the provider gets this question, the selected results and excerpts from up to two earlier successful agent exchanges in the same thread. **side question** keeps its own context. reload to clear both
 
-a completed review takes **two or three routine requests**. you need a saved alert, a configured model that follows JSON instructions and at least two routine requests left. if the model asks for an unknown check or repeats one, AEGIS stops. you can also hit **Stop review**. requests already reserved still count
+a completed review takes **two or three routine requests**. you need a saved alert, a configured model that follows JSON instructions and at least two routine requests left. if the model asks for an unknown check or repeats one, ALYA stops. you can also hit **Stop review**. requests already reserved still count
 
 ## send an alert to Vigil
 
@@ -509,7 +513,7 @@ you need two things from Vigil
 - a dedicated token with `cases.read` and `cases.write`
 - the intended reader’s **principal ID**. the account submitting the case can lose access as soon as it's created
 
-store the token outside the repo. the AEGIS service user should own the file with mode `0600`. stop the old process first. set all three variables where you launch AEGIS and replace the example origin and reader
+store the token outside the repo. the ALYA service user should own the file with mode `0600`. stop the old process first. set all three variables where you launch ALYA and replace the example origin and reader
 
 ```bash
 export AEGIS_VIGIL_URL=https://vigil.example.org
@@ -522,11 +526,11 @@ sign in as **operator** and open a pending test alert. hit **Create restricted V
 
 now confirm it. check the case ID in Vigil as the intended reader. try an unrelated account too. that account shouldn't see it. a dashboard viewer can't submit cases
 
-on confirmation AEGIS sends one `POST /api/v1/cases` with the alert number, UTC receipt time, risk score, priority, reader ID and fixed case text. zero model calls
+on confirmation ALYA sends one `POST /api/v1/cases` with the alert number, UTC receipt time, risk score, priority, reader ID and fixed case text. zero model calls
 
-the finding list is empty on purpose. alert 42 in AEGIS and finding 42 in Vigil could be completely unrelated. the IP, raw messages, chat and model report stay out of that request
+the finding list is empty on purpose. alert 42 in ALYA and finding 42 in Vigil could be completely unrelated. the IP, raw messages, chat and model report stay out of that request
 
-AEGIS remembers the case ID. comments and status changes stay in Vigil
+ALYA remembers the case ID. comments and status changes stay in Vigil
 
 if the result says **unconfirmed**, check Vigil as the intended reader before doing anything else. [recovery steps](#vigil-and-recovery)
 
@@ -541,17 +545,17 @@ use the same `--config` as the running service for every command. otherwise you 
 | `./scripts/run.sh show 2` | print the complete event, including any assessment | yes |
 | `./scripts/run.sh review 2` | mark a pending event reviewed and update its timestamp | stop the writer first |
 
-you can read the latest saved snapshot while AEGIS runs. marking an alert reviewed writes to it
+you can read the latest saved snapshot while ALYA runs. marking an alert reviewed writes to it
 
 the service keeps its own copy in memory and holds an exclusive writer lock in a sibling `.lock` file. if another process edited the snapshot, the service could overwrite that change on its next save
 
-pause upstream notifications where possible. stop AEGIS, review the right IDs, restart it and check delivery. leave the lock file alone. Linux releases the lock when the writer exits
+pause upstream notifications where possible. stop ALYA, review the right IDs, restart it and check delivery. leave the lock file alone. Linux releases the lock when the writer exits
 
 reviewing a row keeps the history. it won't free up disk space
 
 ## when the model gets a request
 
-getting a webhook doesn't start a model call. AEGIS saves the event and replies to the sender
+getting a webhook doesn't start a model call. ALYA saves the event and replies to the sender
 
 the scheduled check decides what qualifies for automatic review. in main chat, **Send** runs the local check unless you ask for a model explanation. **Investigate with agent** starts a separate model review
 
@@ -589,7 +593,7 @@ you still see the evidence and you can still ask about it. it can also help anot
 
 ### routine and high-risk requests
 
-| request | AEGIS daily limit |
+| request | ALYA daily limit |
 | --- | --- |
 | routine chat across the entire queue | six attempts, reset at midnight UTC |
 | Investigate with agent | two or three routine attempts per completed review, even during a high-risk incident |
@@ -604,15 +608,15 @@ routine attempts count even if the provider errors out. restarting with the same
 
 the client asks for at most 512 output tokens per request. shadow mode has its own token budget
 
-**there's no daily spending cap for live high-risk requests in AEGIS.** only give trusted users and senders access to the dashboard and webhook. set a spending limit with your provider if they offer one
+**there's no daily spending cap for live high-risk requests in ALYA.** only give trusted users and senders access to the dashboard and webhook. set a spending limit with your provider if they offer one
 
-a failed or interrupted attempt keeps its reservation. AEGIS won't automatically retry the same event. three consecutive client failures pause requests for 30 minutes
+a failed or interrupted attempt keeps its reservation. ALYA won't automatically retry the same event. three consecutive client failures pause requests for 30 minutes
 
 that pause lives in memory. reservations live in the queue and survive a restart. switching files or restoring an older snapshot can lose that history
 
 ## what leaves the machine
 
-with Vigil settings and model credentials unset and no profile selected, AEGIS processes alerts locally. CrowdSec handles its own upstream connections
+with Vigil settings and model credentials unset and no profile selected, ALYA processes alerts locally. CrowdSec handles its own upstream connections
 
 the optional threat feed makes an HTTPS request to Microsoft at startup and every six hours in normal or economy mode. Microsoft sees the connection IP. the feed respects `HTTPS_PROXY` and `NO_PROXY`. no alerts or chat go with it. it’s off by default
 
@@ -631,7 +635,7 @@ here's roughly what the model gets for the SSH example. the automatic summary us
 
 the endpoint gets the model name and normal connection metadata. a remote service also gets its dedicated credential. keep it in a private file outside Git and shell history
 
-the report is text for a human reviewer. AEGIS can't run commands from the report, change your firewall or forward that report to Vigil. check the full local record before sharing it. there's usually more in there than the model saw
+the report is text for a human reviewer. ALYA can't run commands from the report, change your firewall or forward that report to Vigil. check the full local record before sharing it. there's usually more in there than the model saw
 
 ## choose a model provider
 
@@ -649,11 +653,11 @@ choose by API format. one profile per process handles both chat and automatic re
 | local Chat Completions | `local` | `http://127.0.0.1:1234/v1` | none |
 | native Ollama | `ollama` | `http://127.0.0.1:11434/api` | none |
 
-use the base URL in the table. AEGIS adds `/chat/completions`, `/responses`, `/messages`, `/models/{model}:generateContent` or `/chat` for you
+use the base URL in the table. ALYA adds `/chat/completions`, `/responses`, `/messages`, `/models/{model}:generateContent` or `/chat` for you
 
 for Gemini give it the bare model ID without `models/`. on Azure use your resource hostname and the deployment name
 
-check the endpoint and model capabilities together. AEGIS needs system instructions, non-streaming text and support for the output limit. Chat Completions sends `max_tokens`. for a different payload, signed auth or a required query string, use a trusted gateway that speaks one of the supported formats. AEGIS won't silently send the same alert to another provider if the first one fails
+check the endpoint and model capabilities together. ALYA needs system instructions, non-streaming text and support for the output limit. Chat Completions sends `max_tokens`. for a different payload, signed auth or a required query string, use a trusted gateway that speaks one of the supported formats. ALYA won't silently send the same alert to another provider if the first one fails
 
 [credential safety](SECURITY.md#model-credentials) · [migrating existing installations](docs/provider-migration.md)
 
@@ -661,7 +665,7 @@ check the endpoint and model capabilities together. AEGIS needs system instructi
 
 do the [local lab](#run-locally) first. look through pending alerts before connecting a real queue. the startup scan can make requests right away
 
-run this in Bash as the service user after building AEGIS. use a fresh directory for every destination. verify the hostname **before** you enter the key
+run this in Bash as the service user after building ALYA. use a fresh directory for every destination. verify the hostname **before** you enter the key
 
 ```bash
 (
@@ -706,7 +710,7 @@ start your model server on the same host. here's the one-time setup for Ollama o
 )
 ```
 
-keyless profiles need a numeric loopback address. leave the `key` file out entirely. check where the local server sends requests too. AEGIS can't control what that server does next
+keyless profiles need a numeric loopback address. leave the `key` file out entirely. check where the local server sends requests too. ALYA can't control what that server does next
 
 ### restart or switch
 
@@ -716,7 +720,7 @@ AEGIS_PROVIDER_DIR="$HOME/.config/aegis/providers/ollama" ./scripts/run.sh
 
 replace `ollama` with your profile name. in a service manager use the full absolute directory path
 
-reload the dashboard after restarting and verify the host and model shown in **Ask AEGIS** before sending a question. a tab from before the restart can't send your old conversation
+reload the dashboard after restarting and verify the host and model shown in main chat before sending a question. a tab from before the restart can't send your old conversation
 
 saved reports stay available locally and out of chat prompts. switching profiles keeps the queue's routine count and previous reservations
 
@@ -761,7 +765,7 @@ to run the checks yourself, use Linux with Go and a C compiler for the race dete
 
 ### license and distribution
 
-original AEGIS code is MIT. keep the [copyright and license](LICENSE) with it. run `./scripts/package.sh` on Linux to package a binary. the archive in `dist/` includes the Go license and the [third-party notices](THIRD-PARTY-LICENSES.md)
+original ALYA code is MIT. keep the [copyright and license](LICENSE) with it. run `./scripts/package.sh` on Linux to package a binary. the archive in `dist/` includes the Go license and the [third-party notices](THIRD-PARTY-LICENSES.md)
 
 CrowdSec and Vigil run separately. the offline sensor cache has its own rules for redistribution. keep it out of public releases
 
@@ -781,7 +785,7 @@ those are three different sets of credentials. keep the files private. if one le
 <details>
 <summary><strong>ok but did it actually block the IP?</strong></summary>
 
-idk yet. seeing the alert here tells you AEGIS got it
+idk yet. seeing the alert here tells you ALYA got it
 
 check the decision in CrowdSec. then check that your bouncer actually applied it. the [fleet guide](docs/fleet.md) walks through installing the stock nftables bouncer and checking each server. [here’s how to test delivery and access](docs/verification.md)
 
@@ -801,7 +805,7 @@ btw one alert can be both critical and pending. don’t add those cards together
 
 by default you get six routine model requests per UTC day. shared across the queue. if you use five and someone else uses one, welp, that's it till midnight UTC
 
-automatic assessments and follow-ups on [active high-risk alerts](#routine-and-high-risk-requests) have no daily cap in AEGIS. the console tells you which limit applies before you send
+automatic assessments and follow-ups on [active high-risk alerts](#routine-and-high-risk-requests) have no daily cap in ALYA. the console tells you which limit applies before you send
 
 **uncapped can still get expensive.** set a spending limit with your provider if they offer one
 
@@ -830,7 +834,7 @@ got a `500`? look at the queue. check free space and directory permissions
 <details>
 <summary><strong>Falco or Suricata saw something. why is Host findings empty?</strong></summary>
 
-check the original report in journald as the AEGIS service account. check the [source name and message format](docs/host-monitoring.md#journal-and-external-tools), `scan_host_journal` and the time of the last completed scan. the reader only sees supported messages inside its window
+check the original report in journald as the ALYA service account. check the [source name and message format](docs/host-monitoring.md#journal-and-external-tools), `scan_host_journal` and the time of the last completed scan. the reader only sees supported messages inside its window
 
 </details>
 
@@ -843,14 +847,14 @@ check Vigil first. search for the alert number and UTC time. check the readers t
 
 a timeout, redirect, unexpected response or crash can leave a reservation behind. it survives a restart and blocks another submission. there's no automatic reconciliation. if you've verified the case really doesn't exist, create it manually in Vigil
 
-got an explicit rejection instead? fix the config and reopen the alert. AEGIS won't retry it as a public case
+got an explicit rejection instead? fix the config and reopen the alert. ALYA won't retry it as a public case
 
 </details>
 
 <details>
 <summary><strong>i stopped it. why is the queue still in use?</strong></summary>
 
-check for another AEGIS process using the same config. if you just stopped it, check whether the service manager started it again
+check for another ALYA process using the same config. if you just stopped it, check whether the service manager started it again
 
 **DON’T DELETE THE LOCK FILE.** a second writer could lock a new file while the first still holds the old one. then both think they can write
 

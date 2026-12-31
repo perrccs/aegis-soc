@@ -1,4 +1,4 @@
-# contributing to aegis
+# contributing to ALYA
 
 found something weird? start with the smallest example that shows it. if it could expose private data, bypass access checks or affect someone’s server, follow [SECURITY.md](SECURITY.md#report-a-vulnerability) privately.
 

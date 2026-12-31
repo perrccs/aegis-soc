@@ -1,4 +1,4 @@
-# AEGIS reference
+# ALYA reference
 
 [back to the guide](../README.md) · [settings](#settings) · [metrics](#service-metrics) · [capacity](#capacity-planning) · [source map](#source-map) · [delivery lab](#delivery-lab)
 
@@ -75,7 +75,7 @@ start with the receiver and local checks. watch available memory, the later swap
 
 ### queue growth
 
-check the queue size. AEGIS keeps every event in memory and writes a replacement snapshot on each change. even if you ask the CLI for ten rows it still loads the file
+check the queue size. ALYA keeps every event in memory and writes a replacement snapshot on each change. even if you ask the CLI for ten rows it still loads the file
 
 - leave space for the current file, a replacement and whatever comes in next
 - one writer per file. keep private backups outside Git
@@ -107,7 +107,7 @@ finish [steps 1–5 of the local lab](../README.md#run-locally) first. keep the 
 
 the next test separates a valid webhook token from a successful delivery. we'll use the same temporary queue so you can also see which state survives a restart
 
-the last thing we did was stop AEGIS and review ID 2. in terminal A restart it with the same lab config. if you closed that terminal, set `lab` to the original directory first. keep the Vigil variables unset like in step 2
+the last thing we did was stop ALYA and review ID 2. in terminal A restart it with the same lab config. if you closed that terminal, set `lab` to the original directory first. keep the Vigil variables unset like in step 2
 
 ```bash
 AEGIS_PROVIDER_DIR=off ./scripts/run.sh --config "$lab/config.json"
