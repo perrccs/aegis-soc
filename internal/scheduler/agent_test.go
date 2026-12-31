@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"aegis-soc/internal/queue"
-	"aegis-soc/internal/testutil"
-	"aegis-soc/pkg/config"
+	"alya-soc/internal/queue"
+	"alya-soc/internal/testutil"
+	"alya-soc/pkg/config"
 )
 
 func agentFixture(t *testing.T, limit int, replies ...string) (*Scheduler, *atomic.Int32) {

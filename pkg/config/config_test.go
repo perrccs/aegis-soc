@@ -11,7 +11,7 @@ func TestEnvironmentOverridesSample(t *testing.T) {
 	t.Setenv("NIM_API_KEY_FILE", "")
 	t.Setenv("NIM_API_KEY", "test")
 	t.Setenv("NIM_MODEL", "override")
-	cfg, err := Load("../../configs/aegis.json")
+	cfg, err := Load("../../configs/alya.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +76,7 @@ func TestCredentialIsolation(t *testing.T) {
 func TestRejectVigilTokenForNIM(t *testing.T) {
 	t.Setenv("NIM_API_KEY_FILE", "")
 	t.Setenv("NIM_API_KEY", "vgl_api_synthetic_test_only")
-	if _, err := Load("../../configs/aegis.json"); err == nil {
+	if _, err := Load("../../configs/alya.json"); err == nil {
 		t.Fatal("accepted Vigil token for NVIDIA")
 	}
 }
@@ -85,7 +85,7 @@ func TestStockCrowdSecCoexistence(t *testing.T) {
 	for _, name := range []string{"NIM_API_KEY", "NIM_API_KEY_FILE", "NIM_BASE_URL"} {
 		t.Setenv(name, "")
 	}
-	for _, path := range []string{"", "../../configs/aegis.json"} {
+	for _, path := range []string{"", "../../configs/alya.json"} {
 		c, err := Load(path)
 		if err != nil {
 			t.Fatal(err)

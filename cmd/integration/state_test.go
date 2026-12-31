@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"aegis-soc/internal/guard"
-	"aegis-soc/internal/testutil"
-	"aegis-soc/pkg/config"
+	"alya-soc/internal/guard"
+	"alya-soc/internal/testutil"
+	"alya-soc/pkg/config"
 )
 
 func initializeAccess(t *testing.T, path string) {

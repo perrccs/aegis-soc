@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"aegis-soc/internal/queue"
-	"aegis-soc/pkg/metrics"
+	"alya-soc/internal/queue"
+	"alya-soc/pkg/metrics"
 )
 
 type activity struct {

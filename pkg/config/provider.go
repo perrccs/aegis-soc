@@ -10,7 +10,7 @@ import (
 	"strings"
 	"syscall"
 
-	"aegis-soc/internal/guard"
+	"alya-soc/internal/guard"
 )
 
 // The Gemini model ID becomes one URL path segment.

@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"aegis-soc/internal/queue"
-	"aegis-soc/internal/testutil"
+	"alya-soc/internal/queue"
+	"alya-soc/internal/testutil"
 )
 
 const fakeVigil = "vgl_api_synthetic_test_only"

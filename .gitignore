@@ -1,5 +1,6 @@
 # Compiled binary
 aegis-soc
+/alya
 
 # Data directory (runtime state)
 data/
@@ -11,6 +12,7 @@ data/
 # OS
 .DS_Store
 /configs/aegis.local.json
+/configs/alya.local.json
 .env
 .env.*
 *.access/

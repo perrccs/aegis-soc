@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"aegis-soc/internal/host"
-	"aegis-soc/pkg/metrics"
+	"alya-soc/internal/host"
+	"alya-soc/pkg/metrics"
 )
 
 type Progress struct {

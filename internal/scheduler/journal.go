@@ -11,10 +11,10 @@ import (
 	"strconv"
 	"time"
 
-	"aegis-soc/internal/host"
-	"aegis-soc/internal/policy"
-	"aegis-soc/internal/queue"
-	"aegis-soc/pkg/metrics"
+	"alya-soc/internal/host"
+	"alya-soc/internal/policy"
+	"alya-soc/internal/queue"
+	"alya-soc/pkg/metrics"
 )
 
 var sshAuth = regexp.MustCompile(`^(Failed|Accepted) (password|publickey|keyboard-interactive/pam) for .+ from ([^ ]+) port [0-9]+`)

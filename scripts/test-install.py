@@ -20,12 +20,12 @@ class InstallTest(unittest.TestCase):
         self.src.mkdir()
         for name in ["configs", "deploy", "scripts"]:
             shutil.copytree(ROOT / name, self.src / name)
-        (self.src / "aegis-soc").write_bytes(b"binary")
+        (self.src / "alya").write_bytes(b"binary")
         self.calls = []
         self.install = runpy.run_path(str(ROOT / "scripts/install"))["install"]
         self.env = self.install.__globals__
-        self.env.update(ROOT=self.src, SENSORS=root/"sensors", BIN=root/"bin/aegis",
-                        UNIT=root/"systemd/aegis.service", CONFIG=root/"etc/config.json",
+        self.env.update(ROOT=self.src, SENSORS=root/"sensors", BIN=root/"bin/alya",
+                        UNIT=root/"systemd/alya-soc.service", CONFIG=root/"etc/config.json",
                         JOURNAL=root/"systemd/override.conf", run=lambda *args: self.calls.append(args))
         self.args = SimpleNamespace(core_only=False, offline=False, interface=None)
 
@@ -33,13 +33,31 @@ class InstallTest(unittest.TestCase):
         self.install(self.args)
         self.assertEqual(self.calls[0], (self.env["SENSORS"]/"scripts/sensors", "up"))
         self.assertIn(("systemctl", "enable", "docker.service"), self.calls)
-        self.assertIn(("systemctl", "enable", "aegis-soc.service"), self.calls)
+        self.assertIn(("systemctl", "enable", "alya-soc.service"), self.calls)
         self.assertTrue(self.env["JOURNAL"].exists())
         for key in ("CONFIG", "UNIT", "JOURNAL"):
             self.env[key].write_text("custom")
         self.install(self.args)
         for key in ("CONFIG", "UNIT", "JOURNAL"):
             self.assertEqual(self.env[key].read_text(), "custom")
+
+    def test_upgrade(self):
+        root = self.src.parent
+        old = root / "etc/systemd/system/aegis-soc.service"
+        config = root / "etc/aegis-soc/config.json"
+        for path in (old, config):
+            path.parent.mkdir(parents=True)
+            path.write_text("custom")
+        self.env["select_layout"](root)
+        self.args.core_only = True
+        self.install(self.args)
+        self.assertEqual((root / "usr/local/bin/aegis-soc").read_bytes(), b"binary")
+        self.assertIn(("systemctl", "restart", "aegis-soc.service"), self.calls)
+        self.assertEqual(old.read_text(), "custom")
+        self.assertEqual(config.read_text(), "custom")
+        (root / "etc/alya-soc").mkdir()
+        with self.assertRaises(SystemExit):
+            self.env["select_layout"](root)
 
     def test_core_only(self):
         self.args.core_only = True

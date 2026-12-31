@@ -98,7 +98,7 @@ func Open(path string) (*Queue, error) {
 }
 
 // unchanged checks the last snapshot before replacement. The writer lock
-// coordinates AEGIS processes, but external restores do not take that lock.
+// coordinates ALYA processes, but external restores do not take that lock.
 func (q *Queue) unchanged() bool {
 	current, err := os.Lstat(q.path)
 	if q.snapshot == nil {

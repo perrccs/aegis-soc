@@ -17,8 +17,8 @@ import (
 	"strings"
 	"time"
 
-	"aegis-soc/internal/guard"
-	"aegis-soc/internal/queue"
+	"alya-soc/internal/guard"
+	"alya-soc/internal/queue"
 )
 
 type Vigil struct {
@@ -58,8 +58,8 @@ func (v *Vigil) create(ctx context.Context, e queue.Event) (id string, rejected 
 	}
 	// Construct from numeric fields only. Never forward webhook text or model output.
 	body, _ := json.Marshal(map[string]any{
-		"title":       fmt.Sprintf("AEGIS alert #%d · %s", e.ID, e.CreatedAt.UTC().Format(time.RFC3339Nano)),
-		"description": fmt.Sprintf("Local risk score %d. Review evidence in the originating AEGIS console.", e.Risk),
+		"title":       fmt.Sprintf("ALYA alert #%d · %s", e.ID, e.CreatedAt.UTC().Format(time.RFC3339Nano)),
+		"description": fmt.Sprintf("Local risk score %d. Review evidence in the originating ALYA console.", e.Risk),
 		"finding_ids": []string{}, "priority": priority, "status": "open", "restricted": true, "readers": []string{v.reader},
 	})
 	req, err := http.NewRequestWithContext(ctx, "POST", v.endpoint, bytes.NewReader(body))

@@ -9,11 +9,11 @@ import (
 	"net/netip"
 	"strings"
 
-	"aegis-soc/internal/guard"
-	"aegis-soc/internal/policy"
-	"aegis-soc/internal/queue"
-	"aegis-soc/internal/scheduler"
-	"aegis-soc/pkg/metrics"
+	"alya-soc/internal/guard"
+	"alya-soc/internal/policy"
+	"alya-soc/internal/queue"
+	"alya-soc/internal/scheduler"
+	"alya-soc/pkg/metrics"
 )
 
 // Handler accepts authenticated CrowdSec notifications.

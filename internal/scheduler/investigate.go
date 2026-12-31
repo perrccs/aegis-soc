@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
-	"aegis-soc/internal/policy"
-	"aegis-soc/internal/queue"
-	"aegis-soc/pkg/metrics"
+	"alya-soc/internal/policy"
+	"alya-soc/internal/queue"
+	"alya-soc/pkg/metrics"
 )
 
 // runAssessments coalesces scan notifications. Re-read the queue after a

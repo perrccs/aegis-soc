@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"aegis-soc/internal/queue"
-	"aegis-soc/internal/testutil"
+	"alya-soc/internal/queue"
+	"alya-soc/internal/testutil"
 )
 
 func TestReview(t *testing.T) {

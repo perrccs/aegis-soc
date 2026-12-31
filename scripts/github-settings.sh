@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Owner setup via GitHub CLI. Never changes repository visibility.
 set -euo pipefail
-repo=perrccs/aegis-soc
+repo=perrccs/alya-soc
 [[ $(gh api user --jq .login) == perrccs ]] || { echo "Use the repository owner's GitHub CLI session." >&2; exit 1; }
-gh api --method PATCH "repos/$repo" -f description="what's actually happening on my server? aegis checks crowdsec alerts, ssh logins and host changes. open a case in vigil or ask ai for a second opinion. no key needed for local checks. still experimental tho" --jq .description
+gh api --method PATCH "repos/$repo" -f description="what's actually happening on my server? alya checks crowdsec alerts, ssh logins and host changes. open a case in vigil or ask ai for a second opinion. no key needed for local checks. still experimental tho" --jq .description
 if [[ $(gh api "repos/$repo" --jq .private) == true ]]; then
     echo 'Still private. Run again after publication for reporting and branch rules.'
     exit 0
@@ -15,7 +15,7 @@ if [[ $(gh api "repos/$repo/branches/main" --jq .protected) == true ]]; then
 fi
 gh api -X POST "repos/$repo/rulesets" --input - --jq .name <<'JSON'
 {
-  "name": "AEGIS main pull requests and CI",
+  "name": "ALYA main pull requests and CI",
   "target": "branch",
   "enforcement": "active",
   "conditions": {"ref_name":{"include":["refs/heads/main"],"exclude":[]}},

@@ -13,10 +13,10 @@ import (
 	"testing"
 	"time"
 
-	"aegis-soc/internal/queue"
-	"aegis-soc/internal/scheduler"
-	"aegis-soc/internal/testutil"
-	"aegis-soc/pkg/config"
+	"alya-soc/internal/queue"
+	"alya-soc/internal/scheduler"
+	"alya-soc/internal/testutil"
+	"alya-soc/pkg/config"
 )
 
 func TestChatSafetyAndBudget(t *testing.T) {

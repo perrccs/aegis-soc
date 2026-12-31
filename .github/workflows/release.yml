@@ -51,7 +51,7 @@ jobs:
             if [[ "$tag" == "$GITHUB_REF_NAME" ]]; then
               latest=true
               title="ALYA $tag"
-              notes="Experimental Linux release. ZIP and tar.gz contain the same files. The executable remains aegis-soc for compatibility. Choose amd64 for x86_64 or arm64 for aarch64 and verify the download with SHA256SUMS. Extract into a fresh directory. Back up existing state before upgrading. See the [changes](https://github.com/$GITHUB_REPOSITORY/blob/$tag/CHANGELOG.md) and [setup guide](https://github.com/$GITHUB_REPOSITORY/blob/$tag/README.md#just-give-me-the-download)."
+              notes="Experimental Linux release. ZIP and tar.gz contain the same files. Run ./alya --version to verify your build. Choose amd64 for x86_64 or arm64 for aarch64 and verify the download with SHA256SUMS. Extract into a fresh directory. Back up existing state before upgrading. See the [changes](https://github.com/$GITHUB_REPOSITORY/blob/$tag/CHANGELOG.md) and [setup guide](https://github.com/$GITHUB_REPOSITORY/blob/$tag/README.md#just-give-me-the-download)."
             fi
             state=$(jq -r --arg t "$tag" '.[] | select(.tag_name==$t) | .draft' "$RUNNER_TEMP/existing.json")
             if [[ "$state" == false ]]; then continue; fi

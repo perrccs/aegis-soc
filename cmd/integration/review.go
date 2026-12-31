@@ -8,11 +8,11 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"aegis-soc/internal/guard"
-	"aegis-soc/internal/queue"
+	"alya-soc/internal/guard"
+	"alya-soc/internal/queue"
 )
 
-const usage = "usage: aegis-soc [--config PATH] [pending [LIMIT] | show ID | review ID]"
+const usage = "usage: alya [--config PATH] [pending [LIMIT] | show ID | review ID]"
 
 // review opens an independent snapshot for reads. Take the writer lock
 // before loading for mutations so we never save a stale snapshot.

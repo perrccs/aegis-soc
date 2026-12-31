@@ -82,8 +82,14 @@ def ready(port, viewer):
 
 
 def report(name, port, viewer):
-    state = {}
-    for key, unit in [("aegis", "aegis-soc"), ("crowdsec", "crowdsec"),
+    legacy = Path("/etc/systemd/system/aegis-soc.service").is_file()
+    service = "aegis-soc" if legacy else "alya-soc"
+    if legacy and Path("/etc/systemd/system/alya-soc.service").is_file():
+        return {"aegis": False, "ready": False, "legacy": legacy}
+    state = {"legacy": legacy}
+    if viewer is None:
+        viewer = f"/var/lib/{service}/data/events.json.access/viewer"
+    for key, unit in [("aegis", service), ("crowdsec", "crowdsec"),
                       ("bouncer", "crowdsec-firewall-bouncer")]:
         state[key] = command("systemctl", "is-active", "--quiet", unit + ".service") is not None
     state["ready"] = ready(port, viewer)
@@ -111,7 +117,7 @@ if __name__ == "__main__":
     module = AnsibleModule(argument_spec={
         "bouncer_name": {"type": "str", "default": ""},
         "port": {"type": "int", "default": 8088},
-        "viewer": {"type": "path", "default": "/var/lib/aegis-soc/data/events.json.access/viewer"}
+        "viewer": {"type": "path"}
     }, supports_check_mode=True)
     if not 1 <= module.params["port"] <= 65535:
         module.fail_json(msg="Invalid local console port")

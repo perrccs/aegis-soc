@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"aegis-soc/internal/host"
-	"aegis-soc/internal/testutil"
-	"aegis-soc/pkg/config"
+	"alya-soc/internal/host"
+	"alya-soc/internal/testutil"
+	"alya-soc/pkg/config"
 )
 
 func TestHostFindingsLocalOnly(t *testing.T) {

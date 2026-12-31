@@ -8,7 +8,7 @@ body:
   - type: input
     id: environment
     attributes:
-      label: AEGIS version, Linux distribution and architecture
+      label: ALYA version, Linux distribution and architecture
       placeholder: v0.10.0, Debian 13, amd64
     validations:
       required: true

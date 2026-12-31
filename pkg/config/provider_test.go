@@ -90,7 +90,7 @@ func TestNoDefaultModel(t *testing.T) {
 		if dir == "off" {
 			t.Setenv("NIM_API_KEY", "inherited")
 		}
-		c, err := Load("../../configs/aegis.json")
+		c, err := Load("../../configs/alya.json")
 		if err != nil || c.HasProvider() || c.ModelURL != "" || c.Protocol != "" || c.Model != "" {
 			t.Fatal("unexpected provider", err)
 		}

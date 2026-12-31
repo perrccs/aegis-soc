@@ -66,7 +66,7 @@ func (a *Access) Console(next http.Handler) http.Handler {
 		user, password, ok := r.BasicAuth()
 		valid := user == "viewer" && hmac.Equal([]byte(password), []byte(a.viewer)) || user == "operator" && hmac.Equal([]byte(password), []byte(a.operator))
 		if !ok || !valid {
-			w.Header().Set("WWW-Authenticate", `Basic realm="AEGIS local"`)
+			w.Header().Set("WWW-Authenticate", `Basic realm="ALYA local"`)
 			http.Error(w, "Sign in required.", 401)
 			return
 		}

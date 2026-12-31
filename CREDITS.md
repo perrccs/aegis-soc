@@ -1,6 +1,6 @@
 # Credits and third-party software
 
-[ALYA contributors](https://github.com/perrccs/aegis-soc/graphs/contributors) maintain the connector, alert queue, review dashboard, scoring rules and model adapters. The [MIT License](LICENSE) covers the original ALYA work. See [third-party licenses and notices](THIRD-PARTY-LICENSES.md) for local copies and redistribution guidance.
+[ALYA contributors](https://github.com/perrccs/alya-soc/graphs/contributors) maintain the connector, alert queue, review dashboard, scoring rules and model adapters. The [MIT License](LICENSE) covers the original ALYA work. See [third-party licenses and notices](THIRD-PARTY-LICENSES.md) for local copies and redistribution guidance.
 
 ## Runtime and integrations
 
