@@ -1,6 +1,23 @@
-# ALYA
+<h1 align="center">✧　ALYA　✧</h1>
 
-**Autonomous Lookout for Your Assets**
+<p align="center">
+  <strong>Autonomous Lookout for Your Assets</strong>
+</p>
+
+<p align="center">
+  <a href="https://github.com/perrccs/alya-soc/releases"><img alt="Linux builds for amd64 and arm64" src="https://img.shields.io/badge/Linux-amd64%20%7C%20arm64-97D6FF?style=flat-square&amp;labelColor=101E36"></a>
+  <a href="#run-locally"><img alt="Local checks use zero tokens" src="https://img.shields.io/badge/local%20checks-0%20tokens-D7E1EF?style=flat-square&amp;labelColor=101E36"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-97D6FF?style=flat-square&amp;labelColor=101E36"></a>
+</p>
+
+<p align="center"><em lang="ru">я вовсе не волновалась. просто проверила логи.</em></p>
+
+<details>
+<summary>❄ translation</summary>
+
+“i wasn't worried at all. i just checked the logs.”
+
+</details>
 
 ALYA is a Linux security console that brings host changes, CrowdSec alerts and reports from Falco, Suricata and ClamAV into one local review queue. it runs as a Go service on the machine you're watching. you can start with just that binary and a browser
 
@@ -72,6 +89,12 @@ flowchart TD
     G -->|No| R
     N -->|Advisory report| Q
     R -. Operator confirms .-> F[Vigil restricted case]
+
+    classDef default fill:#101E36,stroke:#83BCE5,color:#EBF4FF
+    classDef local fill:#D7E1EF,stroke:#567694,color:#101E36
+    classDef focus fill:#97D6FF,stroke:#37789F,color:#08172D,stroke-width:2px
+    class D,J,H,C,B,N,F local
+    class Q,G,R focus
 ```
 
 CrowdSec and Vigil stay stock. ALYA owns the receiver, local checks, scoring, queue, console and model request policy. each external service keeps its own configuration, credentials and storage
@@ -147,7 +170,7 @@ you'll see this distinction in the lab. the scanner logs the latest event ID for
 
 **a quick heads up** · v0.12.0 still uses the old AEGIS name in the console and downloads. keep the commands, service names and config keys below as written
 
-open [releases](https://github.com/perrccs/aegis-soc/releases) and grab the latest Linux archive for your machine plus `SHA256SUMS`. use `amd64` for `x86_64` or `arm64` for `aarch64`. check with `uname -m` if you're unsure
+open [releases](https://github.com/perrccs/alya-soc/releases) and grab the latest Linux archive for your machine plus `SHA256SUMS`. use `amd64` for `x86_64` or `arm64` for `aarch64`. check with `uname -m` if you're unsure
 
 for example, in a fresh directory with just the amd64 download and its checksum file
 
@@ -180,7 +203,7 @@ you need Linux, Bash, Git, Go 1.26.12 or newer and curl
 ### 1. build it
 
 ```bash
-git clone https://github.com/perrccs/aegis-soc.git alya-soc
+git clone https://github.com/perrccs/alya-soc.git
 cd alya-soc
 go version
 ./scripts/build.sh
@@ -769,7 +792,7 @@ original ALYA code is MIT. keep the [copyright and license](LICENSE) with it. ru
 
 CrowdSec and Vigil run separately. the offline sensor cache has its own rules for redistribution. keep it out of public releases
 
-[downloads](https://github.com/perrccs/aegis-soc/releases) · [contributing](CONTRIBUTING.md) · [release notes](CHANGELOG.md) · [security and upgrades](SECURITY.md) · [integration checks](docs/verification.md) · [operations](RECOMMENDATIONS.md) · [MIT license](LICENSE) · [credits](CREDITS.md) · [third-party notices](THIRD-PARTY-LICENSES.md)
+[downloads](https://github.com/perrccs/alya-soc/releases) · [contributing](CONTRIBUTING.md) · [release notes](CHANGELOG.md) · [security and upgrades](SECURITY.md) · [integration checks](docs/verification.md) · [operations](RECOMMENDATIONS.md) · [MIT license](LICENSE) · [credits](CREDITS.md) · [third-party notices](THIRD-PARTY-LICENSES.md)
 
 ## Q&A
 
