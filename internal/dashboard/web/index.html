@@ -17,10 +17,9 @@
           <path fill="#ffb021" d="M12 24h8l-4 5Z" /></svg
         >AEGIS
       </div>
-      <span class="divider">/</span
-      ><span class="context"
-        >Security Console <small id="version"></small
-      ></span>
+      <span class="context"
+        >Workspace <i data-icon="right"></i> <b id="crumb">Alerts</b></span
+      >
       <label class="search"
         ><i data-icon="search"></i
         ><input
@@ -58,134 +57,168 @@
       </button>
     </header>
     <nav aria-label="Workspace">
-      <button
-        data-page="Alerts Explorer"
-        title="Alerts Explorer"
-        aria-label="Alerts Explorer"
-      >
-        <i data-icon="shield"></i>
+      <div class="local"><i data-icon="layers"></i>Local console</div>
+      <span class="caption">Workspace</span>
+      <button data-page="Alerts Explorer">
+        <i data-icon="inbox"></i>Alerts <span id="pending"></span>
       </button>
-      <button
-        data-page="Investigations"
-        title="Investigations"
-        aria-label="Investigations"
-      >
-        <i data-icon="folder"></i>
+      <button data-page="Investigations">
+        <i data-icon="folder"></i>Investigations
       </button>
-      <button
-        data-page="SSH Journal"
-        title="SSH Journal"
-        aria-label="SSH Journal"
-      >
-        <i data-icon="terminal"></i>
+      <button data-page="Vigil cases">
+        <i data-icon="case"></i>Vigil cases
       </button>
-      <a
-        href="/metrics"
-        target="_blank"
-        rel="noopener"
-        title="Prometheus metrics"
-        aria-label="Prometheus metrics"
-        ><i data-icon="chart"></i
-      ></a>
+      <span class="caption">Monitoring</span>
+      <button data-page="Host findings">
+        <i data-icon="pulse"></i>Host findings
+      </button>
+      <button data-page="CrowdSec"><i data-icon="shield"></i>CrowdSec</button>
+      <button data-page="SSH Journal">
+        <i data-icon="terminal"></i>SSH journal
+      </button>
+      <a href="/metrics" target="_blank" rel="noopener"
+        ><i data-icon="chart"></i>Metrics</a
+      >
+      <div class="navfoot">
+        <button id="guideLink"><i data-icon="help"></i>Console guide</button>
+        <small id="version"></small>
+      </div>
     </nav>
     <main>
-      <div class="tools">
-        <div id="tabs" class="buttons"></div>
-        <button id="filters">
-          <i data-icon="filter"></i>Filters<span id="nfilters"></span>
-        </button>
-        <div id="ranges" class="buttons" aria-label="Time window"></div>
-      </div>
-      <div id="options" hidden>
-        <label
-          >Severity<select id="severity">
-            <option value="">Any severity</option>
-            <option>critical</option>
-            <option>high</option>
-            <option>medium</option>
-            <option>low</option>
-            <option>info</option>
-          </select></label
-        >
-        <label
-          >Source<select id="source">
-            <option value="">All sources</option>
-            <option value="crowdsec">CrowdSec</option>
-            <option value="journal">SSH journal</option>
-            <option value="host">Local host</option>
-          </select></label
-        >
-        <label
-          >Decision<select id="decision">
-            <option value="">All decisions</option>
-          </select></label
-        >
-        <button id="reset">Reset filters</button>
-      </div>
       <section class="inner">
         <div class="heading">
           <h1 id="title">Alerts Explorer</h1>
-          <strong id="count">0</strong>
           <div id="sync" role="status">Connecting…</div>
-          <button id="assistant" hidden>Ask AEGIS</button>
-          <button id="refresh"><i data-icon="refresh"></i>Refresh</button>
           <button
-            id="download"
+            id="refresh"
             class="icon"
-            aria-label="Export filtered summaries as JSON"
-            title="Export filtered summaries as JSON"
+            title="Refresh"
+            aria-label="Refresh"
           >
-            <i data-icon="download"></i>
+            <i data-icon="refresh"></i>
+          </button>
+          <select id="ranges" aria-label="Time window">
+            <option value="1h">Last hour</option>
+            <option value="24h" selected>Last 24 hours</option>
+            <option value="7d">Last 7 days</option>
+            <option>All time</option>
+          </select>
+          <button id="assistant" hidden>
+            <i data-icon="chat"></i>Ask AEGIS
           </button>
         </div>
         <div id="health" role="alert" hidden></div>
         <div id="notice" hidden></div>
-        <div id="activity" class="activity" role="status">Checking scan status…</div>
-        <details id="coverage">
-          <summary>Host monitoring</summary>
-          <p id="hostReports"></p>
-          <button id="hostOnly">Show host findings</button>
-        </details>
-        <div id="charts"></div>
-        <div class="sectionhead">
-          <h2 id="subtitle">Alert activity</h2>
-          <span id="summary"></span>
-          <select id="group" aria-label="Group alerts">
-            <option value="ip">Group by origin</option>
-            <option value="event">Individual alerts</option>
-          </select>
-          <select id="sort" aria-label="Sort alerts">
-            <option value="recent">Most recent</option>
-            <option value="risk">Highest risk</option>
-            <option value="volume">Most alerts</option>
-          </select>
-        </div>
-        <div class="tablewrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Last seen <span>UTC</span></th>
-                <th>Origin</th>
-                <th>Scenario</th>
-                <th>Severity</th>
-                <th>Risk</th>
-                <th>Review status</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody id="rows"></tbody>
-          </table>
-          <div id="empty" hidden></div>
-          <footer>
-            <span id="showing"></span
-            ><button id="prev" aria-label="Previous page">
-              <i data-icon="left"></i></button
-            ><span id="page"></span
-            ><button id="next" aria-label="Next page">
-              <i data-icon="right"></i>
+        <div id="stats"></div>
+        <section class="panel volume">
+          <div class="volumeTitle">
+            <h2>Alert volume</h2>
+            <div class="legend">
+              <span>Critical</span><span>High</span><span>Other</span>
+            </div>
+            <button id="breakdown" aria-expanded="false" aria-controls="charts">
+              Breakdown <i data-icon="down"></i>
             </button>
-          </footer>
-        </div>
+          </div>
+          <div id="volume"></div>
+          <div id="charts" hidden></div>
+        </section>
+        <details id="monitor">
+          <summary>
+            <i data-icon="pulse"></i>Host monitoring <span id="scan"></span
+            ><i data-icon="down"></i>
+          </summary>
+          <div id="activity" class="activity" role="status">
+            Checking scan status…
+          </div>
+          <div id="coverage">
+            <b id="coverageSummary">Checking coverage…</b>
+            <p id="hostReports"></p>
+            <button id="hostOnly">Show host findings</button>
+          </div>
+        </details>
+        <section class="queue">
+          <div class="sectionhead">
+            <h2 id="subtitle">Review queue</h2>
+            <strong id="count">0</strong>
+            <span id="summary"></span>
+            <button id="filters" aria-expanded="false" aria-controls="options">
+              <i data-icon="filter"></i>Filters<span id="nfilters"></span>
+            </button>
+            <select id="group" aria-label="Group alerts">
+              <option value="ip">Group by origin</option>
+              <option value="event">Individual alerts</option>
+            </select>
+            <select id="sort" aria-label="Sort alerts">
+              <option value="recent">Most recent</option>
+              <option value="risk">Highest risk</option>
+              <option value="volume">Most alerts</option>
+            </select>
+            <button
+              id="download"
+              class="icon"
+              title="Export filtered JSON"
+              aria-label="Export filtered summaries as JSON"
+            >
+              <i data-icon="download"></i>
+            </button>
+          </div>
+          <div id="options" hidden>
+            <div id="tabs" class="buttons"></div>
+            <label
+              >Severity<select id="severity">
+                <option value="">Any severity</option>
+                <option>critical</option>
+                <option>high</option>
+                <option>medium</option>
+                <option>low</option>
+                <option>info</option>
+              </select></label
+            >
+            <label
+              >Source<select id="source">
+                <option value="">All sources</option>
+                <option value="crowdsec">CrowdSec</option>
+                <option value="journal">SSH journal</option>
+                <option value="host">Local host</option>
+              </select></label
+            >
+            <label
+              >Decision<select id="decision">
+                <option value="">All decisions</option>
+              </select></label
+            >
+            <button id="reset">Reset filters</button>
+          </div>
+          <div class="tablewrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Severity</th>
+                  <th>Finding</th>
+                  <th>Origin</th>
+                  <th id="sourceColumn">Source</th>
+                  <th>Events</th>
+                  <th>Risk</th>
+                  <th>Status</th>
+                  <th>Time · UTC</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="rows"></tbody>
+            </table>
+            <div id="empty" hidden></div>
+            <footer>
+              <span id="showing"></span
+              ><button id="prev" aria-label="Previous page">
+                <i data-icon="left"></i></button
+              ><span id="page"></span
+              ><button id="next" aria-label="Next page">
+                <i data-icon="right"></i>
+              </button>
+            </footer>
+          </div>
+        </section>
       </section>
     </main>
     <dialog id="drawer" aria-labelledby="drawerTitle">

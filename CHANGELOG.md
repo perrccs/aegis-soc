@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.12.0
+
+- Redesign the alert queue with filtered severity trends, pending and reviewed counts, and an expandable breakdown by origin and scenario.
+- Add views for local host findings, CrowdSec alerts and linked Vigil cases. Keep investigations, exports and operator checks available on small screens.
+
 ## v0.11.0
 
 - Include the administrator installer, Falco and Suricata setup, configuration and offline kit builder in both Linux release downloads. Full installation enables services at boot. Use `--core-only` to skip sensors and journal grants. ClamAV remains separate.

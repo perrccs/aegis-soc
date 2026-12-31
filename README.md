@@ -64,7 +64,7 @@ check the decision in CrowdSec. then check that your bouncer actually applied it
 
 back to that 2am cron job. open **Host monitoring → Show host findings** and look for `scheduled-tasks`. the first scan sets a baseline so double check what was already there
 
-![Host monitoring showing four simulated configuration changes](./docs/host-monitoring.png)
+![Host findings with simulated runtime, network and configuration alerts](./docs/host-monitoring.png)
 
 [Open the host screenshot](./docs/host-monitoring.png) · [setup, exact coverage and verification](docs/host-monitoring.md)
 
@@ -103,9 +103,9 @@ look next to search. pick **Dark**, **Light** or **System**. on mobile tap the h
 
 run `./aegis-soc --version` if you're wondering which build you're on
 
-![Dark Alerts Explorer with Ask AEGIS beside Refresh and synthetic alerts grouped by IP](./docs/alerts-dark.png)
+![Dark console with severity trends and synthetic alerts grouped by origin](./docs/alerts-dark.png)
 
-[Open the dark screenshot](./docs/alerts-dark.png) · [Open the light screenshot](./docs/alerts-explorer.png)
+[Open the dark screenshot](./docs/alerts-dark.png) · [Open the light screenshot](./docs/alerts-explorer.png) · [Mobile view](./docs/alerts-mobile.png)
 
 **still opening 8080 out of habit?** if you're coming from v0.5.0 or earlier, the console moved to `8088` so CrowdSec can keep its default local API port. your local overrides still win. check the allowlist and update the address Prometheus scrapes
 
@@ -114,10 +114,18 @@ run `./scripts/build.sh` then `./scripts/run.sh` and open [the dashboard on 8088
 btw the screenshots use fake alerts. a fresh queue is supposed to be empty
 
 - **Ask AEGIS** beside refresh opens [main chat](#can-i-just-ask-it-what-happened). sign in as an operator to see it
-- **Alerts Explorer** groups the latest 5,000 entries by IP or host category. hit `/` to search. click an IP or scenario in the legend for an exact match. try the last hour, day, week or everything loaded
-- **Investigations** shows attempts, including failed ones. click a row for the evidence, report and timeline. your current filters still apply
-- **SSH Journal** shows what the reader found. the chart icon opens Prometheus metrics
+- **Alerts** starts with the last 24 hours. hit `/` and type an IP, a finding or an id like `#251`. on mobile swipe the navigation row sideways for more views
+- **Breakdown** shows which origins and scenarios made up that spike. click a legend entry for an exact match, then switch to **Individual alerts** to see the order things happened in
+- **Filters** lets you narrow it down by status, severity, source and decision. switching views clears those filters and your search but keeps the time window
+- **Host findings**, **CrowdSec** and **SSH Journal** each show one source. expand **Host monitoring** to check what the last scan actually read. **Metrics** opens the Prometheus endpoint
+- **Investigations** includes failed attempts. **Vigil cases** only shows alerts with a case reference in this queue
 - **Export** gives you filtered JSON summaries. local messages, journal cursors and report text stay out. **source IPs are still in the export**
+
+**why does the sidebar say 39 pending when i only see 2?**
+
+the sidebar counts pending alerts across the latest 5,000 loaded events. the cards and chart count individual events after filtering. the queue can group a bunch of those into one row per IP or local finding category. try **All time** and **Reset filters** under **Alerts** if something looks missing
+
+btw one alert can be both critical and pending. don’t add those cards together
 
 the visible dashboard refreshes every 30 seconds with the detail panel closed
 
@@ -300,7 +308,7 @@ for example, in a fresh directory with just the amd64 download and its checksum 
 
 ```bash
 sha256sum --ignore-missing -c SHA256SUMS &&
-tar -xzf aegis-soc-v0.11.0-linux-amd64.tar.gz &&
+tar -xzf aegis-soc-v0.12.0-linux-amd64.tar.gz &&
 ./aegis-soc --version
 ```
 
