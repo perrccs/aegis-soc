@@ -5,7 +5,7 @@
 <h1 align="center">ALYA</h1>
 
 <p align="center">
-  <strong>Autonomous Lookout for Your Assets</strong><br>
+  <strong>Autonomous Log and sYstem Analyst</strong><br>
   <em>alya sometimes hides her alerts in russian</em>
 </p>
 
