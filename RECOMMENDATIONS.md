@@ -37,6 +37,8 @@ Existing local JSON files override the sample. Set `ai_activation.shadow_mode` t
 
 ### Host checks
 
+For a new server use the [full installer](docs/sensors.md#install-the-stack). For multiple matching machines prepare a [reusable kit](docs/sensors.md#one-download-for-several-servers). Keep ClamAV separate.
+
 Use the [host monitoring guide](docs/host-monitoring.md) to verify file integrity, host journal reports and TCP pressure checks after upgrades. All three default on. Follow the [sensor setup guide](docs/sensors.md) for runtime and network coverage, offline installs and rule updates. Verify the first baseline against a trusted deployment. Monitor critical findings and coverage warnings independently of AI.
 
 ### SSH journal checks

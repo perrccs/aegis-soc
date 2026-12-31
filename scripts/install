@@ -1,0 +1,105 @@
+#!/usr/bin/python3 -I
+"""Install AEGIS and optionally provision the paired Docker sensors."""
+import argparse
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+SENSORS = Path("/opt/aegis-sensors")
+BIN = Path("/usr/local/bin/aegis-soc")
+CONFIG = Path("/etc/aegis-soc/config.json")
+UNIT = Path("/etc/systemd/system/aegis-soc.service")
+JOURNAL = UNIT.parent / "aegis-soc.service.d/30-journal.conf"
+
+
+def run(*args):
+    subprocess.run(args, check=True)
+
+
+def put(src, dest, mode, preserve=False):
+    if dest.is_symlink() or (dest.exists() and not dest.is_file()):
+        raise SystemExit("Unexpected destination: " + str(dest))
+    if preserve and dest.exists():
+        return
+    if src.is_symlink() or not src.is_file():
+        raise SystemExit("Missing or indirect installation file: " + str(src))
+    dest.parent.mkdir(mode=0o755, parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
+        staged = Path(tmp) / "new"
+        shutil.copyfile(src, staged)
+        staged.chmod(mode)
+        staged.replace(dest)
+
+
+def provision(offline, interface):
+    if SENSORS.is_symlink():
+        raise SystemExit("Unexpected sensor directory link")
+    SENSORS.mkdir(mode=0o700, parents=True, exist_ok=True)
+    info = SENSORS.stat()
+    if info.st_uid != os.getuid() or info.st_mode & 0o077:
+        raise SystemExit("Expected private administrator-owned " + str(SENSORS))
+    for name in ("scripts/sensors", "deploy/sensors/images.json", "deploy/sensors/alerts.yaml"):
+        put(ROOT / name, SENSORS / name, 0o755 if name == "scripts/sensors" else 0o644)
+    cache = SENSORS / "sensor-cache"
+    source = ROOT / "sensor-cache"
+    if offline and not cache.exists() and (source / "images.tar").is_file():
+        version = json.loads((SENSORS / "deploy/sensors/images.json").read_text())["suricata"]["version"]
+        rules = Path("rules-" + version)
+        with tempfile.TemporaryDirectory(dir=SENSORS) as tmp:
+            stage = Path(tmp) / "cache"
+            stage.mkdir(mode=0o700)
+            for item in ("images.tar", "SHA256SUMS", rules / "suricata.rules", rules / "classification.config"):
+                put(source / item, stage / item, 0o600)
+            stage.rename(cache)
+    args = [SENSORS / "scripts/sensors", "up"]
+    if offline:
+        args.append("--offline")
+    if interface:
+        args.extend(["--interface", interface])
+    run(*args)
+    run("systemctl", "enable", "docker.service")
+
+
+def install(args):
+    if not (ROOT / "aegis-soc").is_file():
+        raise SystemExit("Extract a Linux release or run ./scripts/build.sh as a regular user first.")
+    if not args.core_only:
+        provision(args.offline, args.interface)
+    put(ROOT / "configs/aegis.json", CONFIG, 0o644, preserve=True)
+    put(ROOT / "deploy/aegis-soc.service", UNIT, 0o644, preserve=True)
+    if not args.core_only:
+        put(ROOT / "deploy/sensors/journal-access.conf", JOURNAL, 0o644, preserve=True)
+    put(ROOT / "aegis-soc", BIN, 0o755)
+    run("systemctl", "daemon-reload")
+    run("systemctl", "enable", "aegis-soc.service")
+    run("systemctl", "restart", "aegis-soc.service")
+    run("systemctl", "is-active", "--quiet", "aegis-soc.service")
+    print("AEGIS started. Verify readiness, sensor logs and alert delivery in docs/sensors.md.")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--core-only", action="store_true", help="skip Docker and journal group setup")
+    parser.add_argument("--offline", action="store_true", help="use preloaded images or a transferred sensor kit")
+    parser.add_argument("--interface", help="authorized local capture interface")
+    args = parser.parse_args()
+    if args.core_only and (args.offline or args.interface):
+        parser.error("Sensor options do not apply to --core-only")
+    if os.geteuid() != 0 or not Path("/run/systemd/system").is_dir():
+        parser.error("Run as administrator on a Linux systemd host.")
+    os.environ.clear()
+    os.environ.update(PATH="/usr/sbin:/usr/bin:/sbin:/bin", HOME="/root", LANG="C")
+    os.umask(0o022)
+    install(args)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, subprocess.CalledProcessError) as exc:
+        sys.exit(str(exc))

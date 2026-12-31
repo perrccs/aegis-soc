@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.11.0
+
+- Include the administrator installer, Falco and Suricata setup, configuration and offline kit builder in both Linux release downloads. Full installation enables services at boot. Use `--core-only` to skip sensors and journal grants. ClamAV remains separate.
+- Add fleet status, rolling updates and optional stock CrowdSec firewall bouncer deployment in the source tree. Include bouncer status in local service checks.
+
 ## v0.10.0
 
 - Add Linux amd64 and arm64 release downloads, SHA-256 checksums and contribution templates.
