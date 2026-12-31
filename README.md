@@ -15,7 +15,7 @@ so here's the idea. let the sensors do their jobs. keep the evidence on the box.
 
 ![dark console with severity trends and synthetic alerts grouped by origin](./docs/alerts-dark.png)
 
-[open the dark screenshot](./docs/alerts-dark.png) · [open the light screenshot](./docs/alerts-explorer.png) · [mobile view](./docs/alerts-mobile.png)
+[open the dark screenshot](./docs/alerts-dark.png) · [open the light screenshot](./docs/alerts-explorer.png) · [mobile view](./docs/alerts-mobile.png) · [follow the screenshots](#security-console)
 
 [walkthrough](#a-night-on-one-server) · [data flow](#data-flow) · [scoring](#how-scoring-works) · [host checks](#host-monitoring) · [CrowdSec](#connect-crowdsec) · [SSH](#read-the-ssh-journal) · [console](#security-console) · [chat](#ask-aegis) · [Vigil](#send-an-alert-to-vigil) · [providers](#choose-a-model-provider) · [operations](#service-health)
 
@@ -328,9 +328,7 @@ it loads one file over the built-in defaults. it doesn't merge the two JSON file
 
 ## host monitoring
 
-open **Host monitoring → Show host findings** to see individual records. for the cron example, look for `scheduled-tasks`. the first readable scan establishes the comparison point. compare that starting state to a trusted copy before relying on future changes
-
-![Host findings with simulated runtime, network and configuration alerts](./docs/host-monitoring.png)
+open [**Host monitoring → Show host findings**](#reading-the-queue) to see individual records. for the cron example, look for `scheduled-tasks`. the first readable scan establishes the comparison point. compare that starting state to a trusted copy before relying on future changes
 
 file checks, host journal checks and TCP pressure default to enabled, including on upgrade. an explicit `false` for `file_integrity`, `scan_host_journal` or `tcp_pressure` turns that check off. restart AEGIS after editing and verify the baseline and journal access
 
@@ -423,7 +421,7 @@ open [the dashboard on 8088](http://127.0.0.1:8088/) locally or use [18080](http
 
 ### reading the queue
 
-the screenshots use simulated alerts. the actual console reads up to 5,000 recent events and refreshes every 30 seconds while visible with the detail panel closed. pick **Dark**, **Light** or **System** beside search. on mobile tap the half-filled circle. your browser remembers the choice when local storage is available
+the screenshots follow one demo session with synthetic alerts and a simulated local model. the actual console reads up to 5,000 recent events and refreshes every 30 seconds while visible with the detail panel closed. pick **Dark**, **Light** or **System** beside search. on mobile tap the half-filled circle. your browser remembers the choice when local storage is available
 
 - **Alerts** starts with the last 24 hours. hit `/` and type an IP, a finding or an id like `#251`. on mobile swipe the navigation row sideways for more views
 - **Breakdown** shows which origins and scenarios made up that spike. click a legend entry for an exact match, then switch to **Individual alerts** to see the order things happened in
@@ -432,15 +430,9 @@ the screenshots use simulated alerts. the actual console reads up to 5,000 recen
 - **Investigations** includes failed attempts. **Vigil cases** only shows alerts with a case reference in this queue
 - **Export** gives you filtered JSON summaries. local messages, journal cursors and report text stay out. **source IPs are still in the export**
 
-### from a group to one event
+for the cron example, open **Host findings** and expand **Host monitoring**. the status line shows which checks ran. these demo rows were loaded into the queue with the readers off
 
-each group shows the highest severity and risk alongside the latest time and finding. a critical event at 09:03 and a medium event at 09:07 from the same IP can produce a single critical row stamped 09:07. one pending record keeps the group pending
-
-click the row to read the timeline. start with the local evidence and then compare it with any saved assessment. here's alert #251 with a simulated report. the local check below picks it out as the highest scoring pending alert in the last hour
-
-![AEGIS evidence, assessment and timeline panel](./docs/investigation.png)
-
-[open the investigation screenshot](./docs/investigation.png)
+![Host findings with simulated runtime, network and configuration alerts](./docs/host-monitoring.png)
 
 ## ask AEGIS
 
@@ -462,11 +454,37 @@ that runs a local check. zero tokens. you get the last hour of pending level 1 a
 
 tick **Ask model to explain this snapshot** to send your question and a fresh summary to the configured provider. previous messages stay out of it. this always uses the routine allowance when sent, even if there's a critical alert. with an empty queue there's nowhere to save a reservation yet so you still get the local results
 
+### from a group to one event
+
+each group shows the highest severity and risk alongside the latest time and finding. a critical event at 09:03 and a medium event at 09:07 from the same IP can produce a single critical row stamped 09:07. one pending record keeps the group pending
+
+main chat picked #251 as the highest scoring pending alert in the last hour. close chat, go to **Alerts**, search for `#251` and open the row. check the local evidence and timeline before reading the saved assessment
+
+![AEGIS evidence, assessment and timeline panel](./docs/investigation.png)
+
+[open the investigation screenshot](./docs/investigation.png)
+
+### alert chat
+
+stay on #251 and switch from **Overview** to **Ask AEGIS**. you can jump back to that conversation from main chat. “check what's happening” still runs the local host check
+
+**Overview** has the local rule and saved report. the console checks progress every four seconds so you might miss a quick step. the status bar shows the last scan, matching source groups and how many routine requests you have left
+
+**use a test queue the first time.** the service scans on startup. if you give it a real queue full of eligible alerts it can start making requests immediately
+
+![alert 251 follow-up questions about the SSH journal and a shared VPN](./docs/alert-chat.png)
+
+[open the chat screenshot](./docs/alert-chat.png) · this example uses a simulated local model. saved reports stay out of the prompt
+
+alert chat sends your question, parts of up to two previous model exchanges and a summary of the alert. AEGIS leaves out the raw payload and source IP. anything you type yourself goes with your question. **DON’T PASTE SECRETS INTO CHAT**
+
+reload and the chat clears from browser memory. the daily count stays in the queue. you can see what the worker did and read the model's explanation. replies are advice. private reasoning traces aren't displayed
+
 ### agent review
 
 personally idc how detailed a report is if it just repeats the alert. try asking for a comparison
 
-type a question in **main chat** or **side question** and click **Investigate with agent**. Enter uses **Send**. leave the model checkbox unchecked for a local snapshot
+switch back to **main chat** or **side question**, type your question and click **Investigate with agent**. Enter uses **Send**. leave the model checkbox unchecked for a local snapshot
 
 > check what's happening and compare it to the previous hour
 
@@ -479,22 +497,6 @@ the model chooses from six read-only checks. it can summarize host findings and 
 you can ask a follow-up. the provider gets this question, the selected results and excerpts from up to two earlier successful agent exchanges in the same thread. **side question** keeps its own context. reload to clear both
 
 a completed review takes **two or three routine requests**. you need a saved alert, a configured model that follows JSON instructions and at least two routine requests left. if the model asks for an unknown check or repeats one, AEGIS stops. you can also hit **Stop review**. requests already reserved still count
-
-### alert chat
-
-open one alert and hit **Ask AEGIS** there. you can jump back to that conversation from main chat. “check what's happening” still runs the local host check
-
-**Overview** has the local rule and saved report. the console checks progress every four seconds so you might miss a quick step. the status bar shows the last scan, matching source groups and how many routine requests you have left
-
-**use a test queue the first time.** the service scans on startup. if you give it a real queue full of eligible alerts it can start making requests immediately
-
-![two follow-up questions about a simulated incident](./docs/alert-chat.png)
-
-[open the chat screenshot](./docs/alert-chat.png) · this example uses a simulated local model. saved reports stay out of the prompt
-
-alert chat sends your question, parts of up to two previous model exchanges and a summary of the alert. AEGIS leaves out the raw payload and source IP. anything you type yourself goes with your question. **DON’T PASTE SECRETS INTO CHAT**
-
-reload and the chat clears from browser memory. the daily count stays in the queue. you can see what the worker did and read the model's explanation. replies are advice. private reasoning traces aren't displayed
 
 ## send an alert to Vigil
 
