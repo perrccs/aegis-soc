@@ -13,14 +13,15 @@ done
 
 ./scripts/build.sh
 mkdir -p dist
-archive="dist/aegis-soc-$(go env GOOS)-$(go env GOARCH).tar.gz"
-tmp=$(mktemp dist/package.XXXXXXXX)
-trap 'rm -f -- "$tmp"' EXIT
-tar --mode="u=rwX,go=rX" --owner=0 --group=0 --numeric-owner -czf "$tmp" \
+base="alya-soc-$(go env GOOS)-$(go env GOARCH)"
+tmp=$(mktemp -d dist/package.XXXXXXXX)
+trap 'rm -rf -- "$tmp"' EXIT
+tar --mode="u=rwX,go=rX" --owner=0 --group=0 --numeric-owner -czf "$tmp/$base.tar.gz" \
     scripts/install scripts/sensors scripts/offline-kit configs/aegis.json deploy/aegis-soc.service \
     deploy/sensors/{alerts.yaml,images.json,journal-access.conf} docs/sensors.md \
     aegis-soc LICENSE CREDITS.md THIRD-PARTY-LICENSES.md \
     licenses/go/LICENSE licenses/go/PATENTS licenses/crowdsec/LICENSE \
     licenses/vigil/LICENSE licenses/vigil/data-NOTICE
-mv -f -- "$tmp" "$archive"
-echo "$archive"
+python3 scripts/zip-archive.py "$tmp/$base"
+mv -f -- "$tmp/$base".{tar.gz,zip} dist/
+printf '%s\n' "dist/$base".{tar.gz,zip}

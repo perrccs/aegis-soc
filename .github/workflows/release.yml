@@ -9,7 +9,7 @@ permissions:
 concurrency: linux-releases
 jobs:
   publish:
-    if: github.repository == 'perrccs/aegis-soc' && startsWith(github.ref, 'refs/tags/v')
+    if: github.repository == 'perrccs/alya-soc' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -35,7 +35,7 @@ jobs:
             [[ "$(git rev-parse "refs/tags/$tag^{commit}")" == "$commit" ]]
             ./scripts/release.sh "$commit"
             mkdir "dist/$tag"
-            mv dist/aegis-soc-"$tag"-linux-*.tar.gz dist/SHA256SUMS "dist/$tag/"
+            mv dist/alya-soc-"$tag"-linux-{amd64,arm64}.{tar.gz,zip} dist/SHA256SUMS "dist/$tag/"
             (cd "dist/$tag" && sha256sum -c SHA256SUMS)
           done < "$manifest"
       - name: Upload verified archives and publish finished drafts
@@ -50,8 +50,8 @@ jobs:
             notes="Historical build for reference only. Older versions lack later security fixes. Use the latest release for new installations. Built from $commit with Go 1.26.12 and current distribution notices."
             if [[ "$tag" == "$GITHUB_REF_NAME" ]]; then
               latest=true
-              title="AEGIS SOC $tag"
-              notes="Experimental Linux release. Choose amd64 for x86_64 or arm64 for aarch64 and verify the download with SHA256SUMS. Extract into a fresh directory. Back up existing state before upgrading. See the [changes](https://github.com/$GITHUB_REPOSITORY/blob/$tag/CHANGELOG.md) and [setup guide](https://github.com/$GITHUB_REPOSITORY/blob/$tag/README.md#just-give-me-the-download)."
+              title="ALYA $tag"
+              notes="Experimental Linux release. ZIP and tar.gz contain the same files. The executable remains aegis-soc for compatibility. Choose amd64 for x86_64 or arm64 for aarch64 and verify the download with SHA256SUMS. Extract into a fresh directory. Back up existing state before upgrading. See the [changes](https://github.com/$GITHUB_REPOSITORY/blob/$tag/CHANGELOG.md) and [setup guide](https://github.com/$GITHUB_REPOSITORY/blob/$tag/README.md#just-give-me-the-download)."
             fi
             state=$(jq -r --arg t "$tag" '.[] | select(.tag_name==$t) | .draft' "$RUNNER_TEMP/existing.json")
             if [[ "$state" == false ]]; then continue; fi
