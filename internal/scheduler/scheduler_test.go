@@ -6,13 +6,13 @@ import (
 	"testing"
 	"time"
 
-	"aegis-soc/internal/queue"
-	"aegis-soc/internal/testutil"
-	"aegis-soc/pkg/config"
+	"alya-soc/internal/queue"
+	"alya-soc/internal/testutil"
+	"alya-soc/pkg/config"
 )
 
 func TestShadow(t *testing.T) {
-	cfg, err := config.Load("../../configs/aegis.json")
+	cfg, err := config.Load("../../configs/alya.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +104,7 @@ func TestCriticalAfterMediumAtMaximumThreshold(t *testing.T) {
 }
 
 func TestLocalScan(t *testing.T) {
-	cfg, err := config.Load("../../configs/aegis.json")
+	cfg, err := config.Load("../../configs/alya.json")
 	if err != nil {
 		t.Fatal(err)
 	}

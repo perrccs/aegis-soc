@@ -1,14 +1,14 @@
 [Unit]
-Description=AEGIS SOC local alert monitor
+Description=ALYA local alert monitor
 After=network.target
 
 [Service]
 Type=simple
 DynamicUser=yes
-StateDirectory=aegis-soc
+StateDirectory=alya-soc
 StateDirectoryMode=0700
-WorkingDirectory=/var/lib/aegis-soc
-ExecStart=/usr/local/bin/aegis-soc --config /etc/aegis-soc/config.json
+WorkingDirectory=/var/lib/alya-soc
+ExecStart=/usr/local/bin/alya --config /etc/alya-soc/config.json
 Restart=on-failure
 RestartSec=10
 UMask=0077
@@ -30,10 +30,10 @@ LockPersonality=yes
 MemoryDenyWriteExecute=yes
 LimitCORE=0
 # Optional model profile. Omit the key for local and ollama.
-# LoadCredential=protocol:/etc/aegis-soc/provider/protocol
-# LoadCredential=base-url:/etc/aegis-soc/provider/base-url
-# LoadCredential=model:/etc/aegis-soc/provider/model
-# LoadCredential=key:/etc/aegis-soc/provider/key
+# LoadCredential=protocol:/etc/alya-soc/provider/protocol
+# LoadCredential=base-url:/etc/alya-soc/provider/base-url
+# LoadCredential=model:/etc/alya-soc/provider/model
+# LoadCredential=key:/etc/alya-soc/provider/key
 # Environment=AEGIS_PROVIDER_DIR=%d
 # Optional journal access grants visibility into other services too.
 # SupplementaryGroups=systemd-journal

@@ -6,10 +6,10 @@ import (
 	"testing"
 	"time"
 
-	"aegis-soc/internal/guard"
-	"aegis-soc/internal/queue"
-	"aegis-soc/internal/testutil"
-	"aegis-soc/pkg/config"
+	"alya-soc/internal/guard"
+	"alya-soc/internal/queue"
+	"alya-soc/internal/testutil"
+	"alya-soc/pkg/config"
 )
 
 func TestReadiness(t *testing.T) {

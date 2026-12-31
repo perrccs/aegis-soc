@@ -1,10 +1,10 @@
-// Package testutil provides shared test fixtures for AEGIS components.
+// Package testutil provides shared test fixtures for ALYA components.
 package testutil
 
 import (
 	"testing"
 
-	"aegis-soc/internal/queue"
+	"alya-soc/internal/queue"
 )
 
 // Queue opens a test snapshot and reports errors at the caller.

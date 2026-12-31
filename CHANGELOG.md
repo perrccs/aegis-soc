@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.14.0
+
+- Rename the executable to `alya`, the sample to `configs/alya.json`, the systemd unit to `alya-soc.service` and the fleet module to `alya_status.py`. Use ALYA for exports, offline kit filenames and console labels.
+- Preserve the installed service layout on upgrades and support the old local config override. Update manual commands that use the previous executable name.
+
 ## v0.13.0
 
 - Publish matching `alya-soc` ZIP and tar.gz downloads for Linux amd64 and arm64. Verify either format with the release's SHA256SUMS. The executable, service and configuration retain their existing names.

@@ -1,4 +1,4 @@
-// Package version identifies the AEGIS build in the CLI and dashboard.
+// Package version identifies the ALYA build in the CLI and dashboard.
 package version
 
-const Version = "v0.13.0"
+const Version = "v0.14.0"

@@ -3,18 +3,18 @@
 set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 umask 077
-./aegis-soc --version
+./alya --version
 ./scripts/sensors bundle
 rules="sensor-cache/rules-$(python3 -c 'import json; print(json.load(open("deploy/sensors/images.json"))["suricata"]["version"])')"
 mkdir -p dist
-archive="dist/aegis-offline-$(uname -m).tar"
+archive="dist/alya-offline-$(uname -m).tar"
 tmp=$(mktemp dist/kit.XXXXXXXX)
 trap 'rm -f -- "$tmp"' EXIT
 tar --no-recursion --owner=0 --group=0 --numeric-owner -cf "$tmp" \
-    aegis-soc LICENSE CREDITS.md THIRD-PARTY-LICENSES.md licenses/go/{LICENSE,PATENTS} \
+    alya LICENSE CREDITS.md THIRD-PARTY-LICENSES.md licenses/go/{LICENSE,PATENTS} \
     licenses/crowdsec/LICENSE licenses/vigil/{LICENSE,data-NOTICE} \
-    scripts/{install,sensors,offline-kit} deploy/aegis-soc.service deploy/sensors/{alerts.yaml,images.json,journal-access.conf} \
-    configs/aegis.json docs/sensors.md sensor-cache sensor-cache/{images.tar,SHA256SUMS} \
+    scripts/{install,sensors,offline-kit} deploy/alya-soc.service deploy/sensors/{alerts.yaml,images.json,journal-access.conf} \
+    configs/alya.json docs/sensors.md sensor-cache sensor-cache/{images.tar,SHA256SUMS} \
     "$rules/suricata.rules" "$rules/classification.config"
 mv "$tmp" "$archive"
 sha256sum "$archive"

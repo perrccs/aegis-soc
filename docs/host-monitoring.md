@@ -4,7 +4,7 @@ ALYA collects evidence for review. CrowdSec decisions require a configured bounc
 
 ## Enable the checks
 
-All three checks default to enabled, including on upgrade. Explicit false settings are preserved. To override defaults, change the relevant fields in your active JSON object. The systemd example reads `/etc/aegis-soc/config.json`. The repository runner prefers `configs/aegis.local.json` when present.
+All three checks default to enabled, including on upgrade. Explicit false settings are preserved. To override defaults, change the relevant fields in your active JSON object. The systemd example reads `/etc/alya-soc/config.json`. The repository runner prefers `configs/alya.local.json` when present.
 
 ```json
 {

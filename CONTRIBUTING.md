@@ -5,7 +5,7 @@ found something weird? start with the smallest example that shows it. if it coul
 ## before opening an issue
 
 - check the [release notes](CHANGELOG.md) and search existing issues
-- include the output of `./aegis-soc --version`, your Linux distribution and architecture
+- include the output of `./alya --version`, your Linux distribution and architecture
 - use made-up alerts and documentation addresses like `192.0.2.10`. leave out real logs, API keys, usernames, private endpoints, queue files and screenshots with identifying details
 
 ## changing the code

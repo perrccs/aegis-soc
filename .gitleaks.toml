@@ -1,4 +1,4 @@
-title = "AEGIS credential checks"
+title = "ALYA credential checks"
 
 [extend]
 useDefault = true
@@ -11,7 +11,7 @@ keywords = ["nvapi-", "vgl_api_", "gsk_", "hf_", "AIza"]
 
 [[rules]]
 id = "aegis-operator-credential"
-description = "AEGIS dashboard or webhook credential assignment"
+description = "ALYA dashboard or webhook credential assignment"
 regex = '''(?i)\b(?:webhook|operator|viewer)[_-]?(?:key|token|password)?["\x27]?\s*[:=]\s*["\x27]?([a-f0-9]{64})\b'''
 secretGroup = 1
 keywords = ["webhook", "operator", "viewer"]

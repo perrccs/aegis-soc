@@ -1,6 +1,6 @@
 # ALYA setup and optimization
 
-[Quick start](README.md) · [Sample JSON](configs/aegis.json) · [Access controls](SECURITY.md)
+[Quick start](README.md) · [Sample JSON](configs/alya.json) · [Access controls](SECURITY.md)
 
 ## Start with one host
 
@@ -13,8 +13,8 @@ Run ALYA as an unprivileged user with write access to the queue directory.
 Run these commands from the repository root. The copy step preserves an existing override.
 
 ```bash
-test -e configs/aegis.local.json || cp configs/aegis.json configs/aegis.local.json
-chmod 600 configs/aegis.local.json
+test -e configs/alya.local.json || cp configs/alya.json configs/alya.local.json
+chmod 600 configs/alya.local.json
 ```
 
 Edit the local file, then restart with `./scripts/run.sh`. Git ignores this file. The script uses it in preference to the sample. An explicit `./scripts/run.sh --config /absolute/path/to/config.json` takes priority. The runner resolves relative queue paths from the repository root. The binary reads JSON only.
@@ -81,7 +81,7 @@ Track changes in queue size, memory pressure and delivery latency over a represe
 ```bash
 free -h
 vmstat 1 5
-ps -C aegis-soc -o pid,pcpu,rss,etime
+ps -C alya -o pid,pcpu,rss,etime
 du -h data/events.json
 df -h data
 curl -u viewer -fsS http://127.0.0.1:8088/metrics

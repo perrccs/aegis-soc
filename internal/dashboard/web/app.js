@@ -200,7 +200,7 @@ function render(resetPage = true) {
     events.filter((e) => e.status === "pending").length,
   );
   $("pending").title = "Pending in the entire loaded snapshot";
-  document.title = view + " · AEGIS";
+  document.title = view + " · ALYA";
   buttons(
     "tabs",
     { All: "layers", Pending: "clock", Flagged: "flag", Reviewed: "check" },
@@ -337,7 +337,7 @@ async function details(list, id) {
     if (serial !== detailRequest) return;
     $("details").innerHTML =
       `${severity(e.severity)} <strong>${esc(e.source === "host" ? "Local host" : e.src_ip)}</strong><h3>${esc(e.type)}</h3>
- <div class="inspectTabs"><button id="evidenceTab" aria-pressed="true">Overview</button><button id="chatTab" aria-pressed="false">Ask AEGIS</button></div>
+ <div class="inspectTabs"><button id="evidenceTab" aria-pressed="true">Overview</button><button id="chatTab" aria-pressed="false">Ask Alya</button></div>
  <div id="caseChat" hidden></div><div id="overview">
  <div id="progress"></div>
  <dl><dt>Received</dt><dd>${utc(e.created_at)} UTC</dd><dt>Source</dt><dd>${esc(e.source)}</dd><dt>Risk score</dt><dd>${esc(e.risk_score) || "—"}</dd><dt>Decision</dt><dd>${label(e.ai_decision)}</dd><dt>Review status</dt><dd>${esc(e.status)}</dd></dl>
@@ -530,7 +530,7 @@ $("download").onclick = () => {
   a.href = URL.createObjectURL(
     new Blob([JSON.stringify(visible, null, 2)], { type: "application/json" }),
   );
-  a.download = "aegis-alerts.json";
+  a.download = "alya-alerts.json";
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 };
@@ -616,7 +616,7 @@ function showProgress(e) {
 const hostThreads = ["Main chat", "Side question"];
 function openAssistant(key = hostThreads[0]) {
   const serial = ++detailRequest;
-  drawer("Ask AEGIS");
+  drawer("Ask Alya");
   $("drawer").classList.add("workspace");
   $("details").innerHTML = `
     <div class="sessions">
@@ -765,7 +765,7 @@ function bindCase(e, serial, key = e.id) {
   }
   <section id="messages" aria-live="polite"></section>
   <form id="askForm">
-  <textarea rows="3" id="question" maxlength="1000" aria-label="Question for AEGIS" placeholder="What evidence should I verify first?"></textarea>
+  <textarea rows="3" id="question" maxlength="1000" aria-label="Question for ALYA" placeholder="What evidence should I verify first?"></textarea>
   ${host ? '<label class="explain"><input type="checkbox" id="explain"> Ask model to explain this snapshot</label>' : ""}
   <div class="compose"><small id="cost" role="status"></small><button id="send" disabled>Send</button></div>
   ${host ? `<div class="agentControls"><button id="agent" type="button" disabled>Investigate with agent</button><button type="button" id="stopAgent" hidden>Stop review</button><small id="agentNote"></small></div>` : ""}
@@ -808,7 +808,7 @@ function bindCase(e, serial, key = e.id) {
       thread.turns
         .map(
           (t) =>
-            `<p class="bubble own">${esc(t.question)}</p>${agentEvidence(t.steps)}<p class="bubble"><strong>${t.agent ? "Agent review" : t.local ? "Local check" : host ? "Host review" : "AEGIS"} · ${t.time} UTC</strong>${esc(t.answer)}</p>`,
+            `<p class="bubble own">${esc(t.question)}</p>${agentEvidence(t.steps)}<p class="bubble"><strong>${t.agent ? "Agent review" : t.local ? "Local check" : host ? "Host review" : "ALYA"} · ${t.time} UTC</strong>${esc(t.answer)}</p>`,
         )
         .join("") +
       (thread.busy
@@ -1070,7 +1070,7 @@ async function pollActivity() {
     activity = null;
     $("health").hidden = false;
     $("health").textContent =
-      "Monitoring status unknown. Check the AEGIS service.";
+      "Monitoring status unknown. Check the ALYA service.";
     $("scan").textContent = $("activity").textContent =
       "Scan status unavailable";
     if (activeCase?.serial === detailRequest) showBudget(activeCase.thread);

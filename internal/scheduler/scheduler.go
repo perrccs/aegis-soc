@@ -8,11 +8,11 @@ import (
 	"sync"
 	"time"
 
-	"aegis-soc/internal/guard"
-	"aegis-soc/internal/host"
-	"aegis-soc/internal/provider"
-	"aegis-soc/internal/queue"
-	"aegis-soc/pkg/config"
+	"alya-soc/internal/guard"
+	"alya-soc/internal/host"
+	"alya-soc/internal/provider"
+	"alya-soc/internal/queue"
+	"alya-soc/pkg/config"
 )
 
 // Scheduler decides when and how to investigate queued events.

@@ -21,7 +21,7 @@ with tempfile.TemporaryDirectory() as tmp:
     capture.write_bytes(struct.pack("<IHHIIII", 0xa1b2c3d4, 2, 4, 0, 0, 65535, 1)
                         + struct.pack("<IIII", 1, 0, len(packet), len(packet)) + packet)
     rule = Path(tmp) / "test.rules"
-    rule.write_text('alert icmp any any -> any any (msg:"AEGIS synthetic delivery test"; sid:10000001; rev:1;)\n')
+    rule.write_text('alert icmp any any -> any any (msg:"ALYA synthetic delivery test"; sid:10000001; rev:1;)\n')
     for f in (capture, rule):
         f.chmod(0o644)
     output = docker("run", "--rm", *s["BASE"], "--network=none", "--read-only",

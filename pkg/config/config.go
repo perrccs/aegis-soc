@@ -1,4 +1,4 @@
-// Package config loads AEGIS SOC configuration from JSON and environment.
+// Package config loads ALYA configuration from JSON and environment.
 package config
 
 import (
@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"aegis-soc/internal/guard"
+	"alya-soc/internal/guard"
 )
 
 type Activation struct {
@@ -28,7 +28,7 @@ type Activation struct {
 	CooldownDuration  time.Duration `json:"-"`
 }
 
-// Config holds the full AEGIS SOC configuration.
+// Config holds the full ALYA configuration.
 type Config struct {
 	TCPPressure          bool          `json:"tcp_pressure"`
 	FileIntegrity        bool          `json:"file_integrity"`

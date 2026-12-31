@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"aegis-soc/internal/host"
-	"aegis-soc/internal/queue"
-	"aegis-soc/pkg/metrics"
+	"alya-soc/internal/host"
+	"alya-soc/internal/queue"
+	"alya-soc/pkg/metrics"
 )
 
 type Coverage struct {

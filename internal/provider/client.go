@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"aegis-soc/internal/guard"
+	"alya-soc/internal/guard"
 )
 
 type Client struct {

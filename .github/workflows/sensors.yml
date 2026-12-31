@@ -31,7 +31,7 @@ jobs:
           ./scripts/build.sh
           ./scripts/offline-kit
           mkdir "$RUNNER_TEMP/kit"
-          tar -xf dist/aegis-offline-x86_64.tar -C "$RUNNER_TEMP/kit"
+          tar -xf dist/alya-offline-x86_64.tar -C "$RUNNER_TEMP/kit"
           (cd "$RUNNER_TEMP/kit" && ./scripts/install --help && ./scripts/sensors prepare --offline)
       - name: Verify archive and exercise offline replay
         run: |

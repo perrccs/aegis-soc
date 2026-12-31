@@ -10,6 +10,8 @@
 
 ## Install the stack
 
+The examples use v0.14.0 fresh install paths. On an existing AEGIS systemd installation the installer preserves `aegis-soc.service`, `/etc/aegis-soc`, `/var/lib/aegis-soc`, `/usr/local/bin/aegis-soc` and `/opt/aegis-sensors`. Use those paths when checking the upgraded service. Resolve mixed or incomplete installations before upgrading.
+
 Use a trusted Linux release from v0.11.0 onward. If building from source, run `./scripts/build.sh` as a normal user first. Verify the download and keep the extracted directory away from other writers. The installer runs with administrator permissions.
 
 Check for systemd, systemd-journald, Python 3.9+ at /usr/bin/python3, a running local rootful Docker Engine managed by docker.service, and a kernel with BTF and modern eBPF support. Review [host prerequisites and capabilities](#start-both-sensors) before choosing an interface. The automatic choice is the sole IPv4 default interface. Only monitor traffic you are authorized to inspect.
@@ -18,15 +20,15 @@ Check for systemd, systemd-journald, Python 3.9+ at /usr/bin/python3, a running 
 sudo ./scripts/install
 # Or select a device explicitly on the first run
 # sudo ./scripts/install --interface eno1
-sudo systemctl status aegis-soc.service --no-pager
-sudo /opt/aegis-sensors/scripts/sensors status
+sudo systemctl status alya-soc.service --no-pager
+sudo /opt/alya-sensors/scripts/sensors status
 ```
 
-The installer enables Docker at boot and starts both containers with Docker's unless-stopped policy. It installs the ALYA binary at `/usr/local/bin/aegis-soc`, the systemd unit, a journal access drop-in and the example config at `/etc/aegis-soc/config.json`. It enables and restarts the service. The service has **broad read access to system logs** through systemd-journal. It never receives the Docker socket. The setup does not install CrowdSec, firewall rules, Vigil, model credentials or ClamAV.
+The installer enables Docker at boot and starts both containers with Docker's unless-stopped policy. It installs the ALYA binary at `/usr/local/bin/alya`, the systemd unit, a journal access drop-in and the example config at `/etc/alya-soc/config.json`. It enables and restarts the service. The service has **broad read access to system logs** through systemd-journal. It never receives the Docker socket. The setup does not install CrowdSec, firewall rules, Vigil, model credentials or ClamAV.
 
-With the shipped config, open http://127.0.0.1:8088/ locally. The default operator credential is in `/var/lib/aegis-soc/data/events.json.access/operator`. Keep it private. Check [delivery](#verify-delivery) before relying on the panel. The installer checks initial startup only. If a later step fails, earlier changes can remain active.
+With the shipped config, open http://127.0.0.1:8088/ locally. The default operator credential is in `/var/lib/alya-soc/data/events.json.access/operator`. Keep it private. Check [delivery](#verify-delivery) before relying on the panel. The installer checks initial startup only. If a later step fails, earlier changes can remain active.
 
-For existing installations, back up state first. Reinstalling replaces the binary, preserves existing config, unit and journal drop-in files and leaves explicit false settings alone. Inspect customized service paths and ensure `scan_host_journal` is enabled. Managed files and mounts live under `/opt/aegis-sensors`. Keep this directory in place. You can remove the extracted release after verifying startup. A previous checkout-based sensor pair needs `./scripts/sensors down` from the old checkout before migration. Plan for a monitoring gap.
+For existing installations, back up state first. Reinstalling replaces the binary, preserves existing config, unit and journal drop-in files and leaves explicit false settings alone. Inspect customized service paths and ensure `scan_host_journal` is enabled. Managed files and mounts live under `/opt/alya-sensors`. Keep this directory in place. You can remove the extracted release after verifying startup. A previous checkout-based sensor pair needs `./scripts/sensors down` from the old checkout before migration. Plan for a monitoring gap.
 
 Use `sudo ./scripts/install --core-only` for existing native sensors or hosts without Docker. This skips the Docker and journal grant steps. It leaves existing grants and containers alone. Check journal permissions separately. To disable both readers set `scan_host_journal` and `scan_ssh_journal` to false in the active configuration and restart ALYA.
 
@@ -42,15 +44,15 @@ Transfer the printed tar file privately. Compare its SHA-256 digest against the 
 
 ```bash
 umask 077
-mkdir aegis-install
-tar --no-same-owner -xf aegis-offline-x86_64.tar -C aegis-install
-cd aegis-install
+mkdir alya-install
+tar --no-same-owner -xf alya-offline-x86_64.tar -C alya-install
+cd alya-install
 sudo ./scripts/install --offline --interface eno1
 ```
 
-Replace eno1 with the selected device. The first offline setup imports the cache into /opt/aegis-sensors. Repeats reuse that cache. If importing a replacement, stop the sensors and move the old cache aside first. Keep enough disk space for the tar file, extracted copy, installed cache and Docker layers. Offline mode prevents sensor downloads. It does not disable previously configured feeds or provider traffic.
+Replace eno1 with the selected device. The first offline setup imports the cache into /opt/alya-sensors. Repeats reuse that cache. If importing a replacement, stop the sensors and move the old cache aside first. Keep enough disk space for the tar file, extracted copy, installed cache and Docker layers. Offline mode prevents sensor downloads. It does not disable previously configured feeds or provider traffic.
 
-**Already running ALYA separately?** The rest of this guide covers standalone sensors. For installer-managed containers replace `./scripts/sensors` in lifecycle commands with `sudo /opt/aegis-sensors/scripts/sensors`. Use the original release directory for building kits.
+**Already running ALYA separately?** The rest of this guide covers standalone sensors. For installer-managed containers replace `./scripts/sensors` in lifecycle commands with `sudo /opt/alya-sensors/scripts/sensors`. Use the original release directory for building kits.
 
 ## Start both sensors
 
@@ -96,10 +98,10 @@ journalctl --since '30 min ago' CONTAINER_NAME=aegis-suricata -o cat -n 10
 For the supplied systemd unit, the optional drop-in below gives ALYA **broad read access to the system journal**, including unrelated services. Use only if that access is acceptable. Otherwise keep journal checks disabled or arrange appropriately restricted access.
 
 ```bash
-sudo install -D -m 0644 deploy/sensors/journal-access.conf /etc/systemd/system/aegis-soc.service.d/30-journal.conf
+sudo install -D -m 0644 deploy/sensors/journal-access.conf /etc/systemd/system/alya-soc.service.d/30-journal.conf
 sudo systemctl daemon-reload
-sudo systemctl restart aegis-soc.service
-systemctl show aegis-soc.service -p SupplementaryGroups
+sudo systemctl restart alya-soc.service
+systemctl show alya-soc.service -p SupplementaryGroups
 ```
 
 To revoke this grant remove just that drop-in, reload systemd and restart the service. Check for other grants too.
@@ -115,8 +117,8 @@ On a trusted connected Linux machine with Docker and the target architecture, us
 ```bash
 ./scripts/sensors bundle
 (cd sensor-cache && sha256sum -c SHA256SUMS)
-tar -cf ../aegis-sensors.tar sensor-cache
-sha256sum ../aegis-sensors.tar
+tar -cf ../alya-sensors.tar sensor-cache
+sha256sum ../alya-sensors.tar
 ```
 
 Transfer just that archive privately. Verify its digest through a separate trusted channel before extracting. The included checksums detect corruption but anyone replacing the archive can replace them too. Keep credentials, live queues and local configs out of transfers. Review [sensor redistribution terms](../THIRD-PARTY-LICENSES.md#sensor-images-and-rules) before sharing anything outside your deployment.
@@ -125,7 +127,7 @@ On the destination, place the archive one directory above a matching checkout wi
 
 ```bash
 umask 077
-tar --no-same-owner -xf ../aegis-sensors.tar
+tar --no-same-owner -xf ../alya-sensors.tar
 (cd sensor-cache && sha256sum -c SHA256SUMS)
 ./scripts/sensors prepare --offline
 ./scripts/sensors up --offline --interface eno1

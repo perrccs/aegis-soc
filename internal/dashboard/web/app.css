@@ -1093,7 +1093,7 @@ nav [aria-pressed="true"] {
   padding: 10px 6px;
 }
 #version:not(:empty):before {
-  content: "AEGIS SOC  ";
+  content: "ALYA  ";
 }
 main {
   margin-left: var(--rail);

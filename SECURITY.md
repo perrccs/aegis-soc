@@ -58,7 +58,7 @@ i can reproduce it with these steps ___
 this matters because ___
 ```
 
-get the version with `./aegis-soc --version`. use a role like `viewer`, leave out your actual username. remove emails, real IPs, hostnames and any identifying details from screenshots too
+get the version with `./alya --version`. use a role like `viewer`, leave out your actual username. remove emails, real IPs, hostnames and any identifying details from screenshots too
 
 don't attach a real queue, audit log, access directory, raw journal output or provider profile. if a credential got exposed, revoke it and check usage before sending the report
 
@@ -229,11 +229,11 @@ changes between checks or edits that preserve metadata can slip through. someone
 
 ## isolation and audit
 
-using the [systemd unit](deploy/aegis-soc.service)? it runs without Linux capabilities and has its own private state directory
+using the [systemd unit](deploy/alya-soc.service)? it runs without Linux capabilities and has its own private state directory
 
-- binary at `/usr/local/bin/aegis-soc`
-- root-owned, service-readable config at `/etc/aegis-soc/config.json`, with secrets kept out
-- relative queue paths resolve under `/var/lib/aegis-soc`
+- binary at `/usr/local/bin/alya`
+- root-owned, service-readable config at `/etc/alya-soc/config.json`, with secrets kept out
+- relative queue paths resolve under `/var/lib/alya-soc`
 - the commented credential settings use systemd credentials. journal group membership gives broad access. if that's inappropriate, disable both journal readers
 
 **the audit says a webhook authenticated. did the alert get saved?**

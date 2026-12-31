@@ -2,7 +2,7 @@
 
 Each server keeps its own ALYA queue, credentials and local dashboard. The controller checks readiness and manages deployments over SSH. No public listener or central log database is required.
 
-Use a trusted controller with Ansible Core 2.20. Start with existing Linux installations using the [systemd service](../deploy/aegis-soc.service), Python 3, verified SSH host keys and authorized privilege escalation. Keep the real inventory outside Git.
+Use a trusted controller with Ansible Core 2.20. Start with existing Linux installations using the [systemd service](../deploy/alya-soc.service), Python 3, verified SSH host keys and authorized privilege escalation. Keep the real inventory outside Git.
 
 ```bash
 mkdir -p local
@@ -13,7 +13,9 @@ ansible-playbook -i local/hosts.yml deploy/fleet/site.yml
 
 By default the playbook only reads state. Each host reports ALYA, CrowdSec and bouncer service activity, authenticated readiness, a recent non-revoked bouncer pull (within 120 seconds), and IPv4 and IPv6 input drop rules. False can mean evidence was unavailable. Check the individual console for alerts. The local viewer password stays on its server.
 
-Override inventory variables as needed. Defaults are `aegis_port=8088` and `aegis_viewer=/var/lib/aegis-soc/data/events.json.access/viewer`. Set `aegis_bouncer_name` to the exact registration from `cscli bouncers list` if the package registration ID file is unavailable.
+The fleet module recognizes existing `aegis-soc.service` installs and uses their original viewer path, executable and unit when updating. Keep your existing inventory group and variable names.
+
+Override inventory variables as needed. Defaults are `aegis_port=8088` and `aegis_viewer=/var/lib/alya-soc/data/events.json.access/viewer`. Set `aegis_bouncer_name` to the exact registration from `cscli bouncers list` if the package registration ID file is unavailable.
 
 ## Enable enforcement on one host first
 
@@ -29,10 +31,10 @@ Check `sudo cscli decisions list`, `sudo cscli bouncers list` and `sudo nft list
 
 ## Rolling binary updates
 
-Back up the queue, access files and configuration while stopped. Restart and confirm readiness. Verify the [release archive](https://github.com/perrccs/aegis-soc/releases) against SHA256SUMS before extracting. Use the absolute controller path and digest of the extracted executable. Group machines by architecture.
+Back up the queue, access files and configuration while stopped. Restart and confirm readiness. Verify the [release archive](https://github.com/perrccs/alya-soc/releases) against SHA256SUMS before extracting. Use the absolute controller path and digest of the extracted executable. Group machines by architecture.
 
 ```bash
-binary="$PWD/aegis-soc"
+binary="$PWD/alya"
 ansible-playbook -i local/hosts.yml deploy/fleet/site.yml --limit web01 --tags upgrade \
   -e "aegis_binary=$binary" -e "aegis_binary_sha256=$(sha256sum "$binary" | cut -d' ' -f1)"
 ```

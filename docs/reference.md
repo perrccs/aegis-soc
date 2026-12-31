@@ -4,7 +4,7 @@
 
 ## settings
 
-these are the [sample defaults](../configs/aegis.json). check [which config is active](../README.md#configure-a-real-host) before editing.
+these are the [sample defaults](../configs/alya.json). check [which config is active](../README.md#configure-a-real-host) before editing.
 
 | setting | sample value | what to verify |
 | --- | --- | --- |
@@ -66,7 +66,7 @@ get a baseline on a normal day. run the same commands again when alerts are comi
 ```bash
 free -h
 vmstat 1 5
-ps -C aegis-soc -o pid,pcpu,rss,etime
+ps -C alya -o pid,pcpu,rss,etime
 du -h data/events.json
 df -h data
 ```

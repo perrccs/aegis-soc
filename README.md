@@ -169,7 +169,7 @@ you'll see this distinction in the lab. the scanner logs the latest event ID for
 
 ## just give me the download
 
-grab one `alya-soc` archive and `SHA256SUMS` from [releases](https://github.com/perrccs/alya-soc/releases). both formats contain the same Linux files. the executable is still `aegis-soc` so existing services and scripts keep working
+grab one `alya-soc` archive and `SHA256SUMS` from [releases](https://github.com/perrccs/alya-soc/releases). both formats contain the same Linux files. the executable is now `alya`. update any scripts that launch the extracted binary directly
 
 run `uname -m` to check your machine. pick `amd64` for `x86_64` or `arm64` for `aarch64`. in a fresh directory with only your chosen download and its checksum file, run **one** of these examples. swap in the exact filename you downloaded
 
@@ -177,29 +177,29 @@ run `uname -m` to check your machine. pick `amd64` for `x86_64` or `arm64` for `
 
 ```bash
 sha256sum --ignore-missing -c SHA256SUMS &&
-unzip alya-soc-v0.13.0-linux-amd64.zip &&
-./aegis-soc --version
+unzip alya-soc-v0.14.0-linux-amd64.zip &&
+./alya --version
 ```
 
 **tar.gz**
 
 ```bash
 sha256sum --ignore-missing -c SHA256SUMS &&
-tar -xzf alya-soc-v0.13.0-linux-amd64.tar.gz &&
-./aegis-soc --version
+tar -xzf alya-soc-v0.14.0-linux-amd64.tar.gz &&
+./alya --version
 ```
 
-check that your archive says `OK`. if your ZIP app stripped Linux permissions, run `chmod +x aegis-soc scripts/install scripts/sensors scripts/offline-kit` after verification. for a temporary trial, run the following as a regular user in the extracted directory
+check that your archive says `OK`. if your ZIP app stripped Linux permissions, run `chmod +x alya scripts/install scripts/sensors scripts/offline-kit` after verification. for a temporary trial, run the following as a regular user in the extracted directory
 
 ```bash
-AEGIS_PROVIDER_DIR=off ./aegis-soc --config configs/aegis.json
+AEGIS_PROVIDER_DIR=off ./alya --config configs/alya.json
 ```
 
 open [the console](http://127.0.0.1:8088/) on that machine and use the operator password in `data/events.json.access/operator`. the sample enables local checks, so this trial can record real host findings. the lab below disables those readers
 
 keep the same working directory across restarts. before upgrading, back up your state and extract into a fresh directory so you don't overwrite your config. read the [upgrade instructions](SECURITY.md#first-start-and-upgrades) and [provider migration notes](docs/provider-migration.md). older downloads may lack security fixes
 
-the examples using `./scripts/run.sh` in this guide assume a Git checkout. the release archive ships the binary and installer. run `./aegis-soc --config /absolute/path/to/config.json` from the correct working directory for the equivalent manual launch
+the examples using `./scripts/run.sh` in this guide assume a Git checkout. the release archive ships the binary and installer. run `./alya --config /absolute/path/to/config.json` from the correct working directory for the equivalent manual launch
 
 ## run locally
 
@@ -218,7 +218,7 @@ go version
 ./scripts/build.sh
 ```
 
-if you already cloned it, just run the build script from the repo. it writes `./aegis-soc`
+if you already cloned it, just run the build script from the repo. it writes `./alya`
 
 ### 2. start ALYA in terminal A
 
@@ -309,6 +309,10 @@ when you're done, keep the test credentials private and clean up that specific t
 
 ## install on a server
 
+**upgrading from v0.13.0 or earlier?** back up your config, queue and credentials first. the installer updates an existing `aegis-soc.service` in place using its old paths, including `/usr/local/bin/aegis-soc` and `/opt/aegis-sensors`. the commands below use the new names for fresh installs. don't start both services
+
+from a checkout, `scripts/run.sh` prefers `configs/alya.local.json` and still reads `configs/aegis.local.json` if the new override is absent. existing `AEGIS_*` settings, metrics, webhook headers and sensor container names still work
+
 start with a verified Linux release from v0.11.0 or later. the installer starts services immediately. stop any temporary trial using the same ports, check the [system requirements and privileges](docs/sensors.md#install-the-stack) and back up existing state before upgrading
 
 ### full install
@@ -317,8 +321,8 @@ use this on a supported systemd host with journald, Python 3.9+ at `/usr/bin/pyt
 
 ```bash
 sudo ./scripts/install
-sudo systemctl status aegis-soc.service --no-pager
-sudo /opt/aegis-sensors/scripts/sensors status
+sudo systemctl status alya-soc.service --no-pager
+sudo /opt/alya-sensors/scripts/sensors status
 ```
 
 the installer enables ALYA and Docker at boot and starts Falco and Suricata with Docker's unless-stopped policy. Falco gets access to host processes. Suricata watches the sole IPv4 default interface unless you choose one with `--interface eno1` on the first install. only monitor traffic you're authorized to inspect
@@ -339,7 +343,7 @@ this skips sensor setup and new journal grants. existing containers and permissi
 
 ### first start and persistence
 
-the installed service uses `/etc/aegis-soc/config.json`. the default operator password is in `/var/lib/aegis-soc/data/events.json.access/operator`. open [the local console](http://127.0.0.1:8088/), check the first scan and [verify a known alert](docs/verification.md). check each sensor independently. a running container can be watching the wrong interface
+the installed service uses `/etc/alya-soc/config.json`. the default operator password is in `/var/lib/alya-soc/data/events.json.access/operator`. open [the local console](http://127.0.0.1:8088/), check the first scan and [verify a known alert](docs/verification.md). check each sensor independently. a running container can be watching the wrong interface
 
 on a fresh install leave `require_existing_state` at `false` for the first start. once you've verified the queue, credentials and audit log, set `"require_existing_state": true` in the persistent config and restart the service. keep the config outside the data volume
 
@@ -352,11 +356,11 @@ if the disk with your queue disappears you want ALYA to stop. an empty dashboard
 for a systemd install, edit the file selected by the service unit. for a source checkout, leave the sample in Git and put your own settings in the ignored local file. this keeps an existing copy intact
 
 ```bash
-test -e configs/aegis.local.json || cp configs/aegis.json configs/aegis.local.json
-chmod 600 configs/aegis.local.json
+test -e configs/alya.local.json || cp configs/alya.json configs/alya.local.json
+chmod 600 configs/alya.local.json
 ```
 
-an explicit `--config` wins. otherwise the repository runner looks for `configs/aegis.local.json` first and uses [the sample](configs/aegis.json) if that file is missing
+an explicit `--config` wins. otherwise the repository runner looks for `configs/alya.local.json` first and uses [the sample](configs/alya.json) if that file is missing
 
 it loads one file over the built-in defaults. it doesn't merge the two JSON files. the model and key live in a separate profile
 
@@ -472,7 +476,7 @@ for the cron example, open **Host findings** and expand **Host monitoring**. the
 
 ## ask ALYA
 
-sign in as an operator and hit **Ask AEGIS** beside refresh. you can use the local checks with an empty queue and no provider. start in main chat with this
+sign in as an operator and hit **Ask Alya** beside refresh. you can use the local checks with an empty queue and no provider. start in main chat with this
 
 > check whats happening
 
@@ -549,7 +553,7 @@ store the token outside the repo. the ALYA service user should own the file with
 
 ```bash
 export AEGIS_VIGIL_URL=https://vigil.example.org
-export AEGIS_VIGIL_TOKEN_FILE="$HOME/.config/aegis/vigil.token"
+export AEGIS_VIGIL_TOKEN_FILE="$HOME/.config/alya/vigil.token"
 export AEGIS_VIGIL_READER=person-id-from-vigil
 ./scripts/run.sh
 ```
@@ -704,7 +708,7 @@ run this in Bash as the service user after building ALYA. use a fresh directory 
   set -euo pipefail
   set +x
   umask 077
-  root="$HOME/.config/aegis/providers"
+  root="$HOME/.config/alya/providers"
   mkdir -p "$root"
   dir="$root/openai"
   mkdir "$dir"
@@ -732,7 +736,7 @@ start your model server on the same host. here's the one-time setup for Ollama o
 (
   set -eu
   umask 077
-  dir="$HOME/.config/aegis/providers/ollama"
+  dir="$HOME/.config/alya/providers/ollama"
   mkdir -p "$(dirname "$dir")"
   mkdir "$dir"
   printf '%s\n' ollama > "$dir/protocol"
@@ -747,7 +751,7 @@ keyless profiles need a numeric loopback address. leave the `key` file out entir
 ### restart or switch
 
 ```bash
-AEGIS_PROVIDER_DIR="$HOME/.config/aegis/providers/ollama" ./scripts/run.sh
+AEGIS_PROVIDER_DIR="$HOME/.config/alya/providers/ollama" ./scripts/run.sh
 ```
 
 replace `ollama` with your profile name. in a service manager use the full absolute directory path
@@ -808,7 +812,7 @@ CrowdSec and Vigil run separately. the offline sensor cache has its own rules fo
 <details>
 <summary><strong>i installed it. where's the password?</strong></summary>
 
-use the file matching your login, `viewer` or `operator`. the installer defaults to `/var/lib/aegis-soc/data/events.json.access/`. the source runner defaults to `data/events.json.access/` inside the checkout. the lab uses `$lab/events.json.access/`
+use the file matching your login, `viewer` or `operator`. the installer defaults to `/var/lib/alya-soc/data/events.json.access/`. the source runner defaults to `data/events.json.access/` inside the checkout. the lab uses `$lab/events.json.access/`
 
 those are three different sets of credentials. keep the files private. if one leaked, follow the [rotation guide](SECURITY.md#which-key-did-i-leak)
 

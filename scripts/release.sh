@@ -18,19 +18,30 @@ version=$(awk -F '"' '/^const Version = / {print $2}' internal/version/version.g
 for file in LICENSE PATENTS; do
     cmp "licenses/go/$file" "$(go env GOROOT)/$file"
 done
+binary=alya
+config=configs/alya.json
+unit=deploy/alya-soc.service
+brand=ALYA
+# Historical revisions ship their original filenames and version banner.
+if [[ ! -f $config ]]; then
+    binary=aegis-soc
+    config=configs/aegis.json
+    unit=deploy/aegis-soc.service
+    brand="AEGIS SOC"
+fi
 extras=()
 if [[ -f scripts/install ]]; then
-    extras=(scripts/install scripts/sensors scripts/offline-kit deploy/aegis-soc.service deploy/sensors docs/sensors.md)
+    extras=(scripts/install scripts/sensors scripts/offline-kit "$unit" deploy/sensors docs/sensors.md)
 fi
 files=()
 for arch in amd64 arm64; do
-    CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go build -trimpath -buildvcs=false -o aegis-soc ./cmd/integration
+    CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go build -trimpath -buildvcs=false -o "$binary" ./cmd/integration
     if [[ $(go env GOHOSTOS) == linux && $(go env GOHOSTARCH) == "$arch" ]]; then
-        [[ $(./aegis-soc --version) == "AEGIS SOC $version" ]]
+        [[ $("./$binary" --version) == "$brand $version" ]]
     fi
     base="alya-soc-$version-linux-$arch"
     tar --mode='u=rwX,go=rX' --owner=0 --group=0 --numeric-owner -czf "$base.tar.gz" \
-        aegis-soc configs/aegis.json LICENSE CREDITS.md THIRD-PARTY-LICENSES.md licenses "${extras[@]}"
+        "$binary" "$config" LICENSE CREDITS.md THIRD-PARTY-LICENSES.md licenses "${extras[@]}"
     python3 "$zipper" "$base"
     files+=("$base.tar.gz" "$base.zip")
 done

@@ -5,7 +5,7 @@ import (
 	"os"
 	"strings"
 
-	"aegis-soc/internal/guard"
+	"alya-soc/internal/guard"
 )
 
 // Older installs supplied a key separately. Never send it to a custom host.

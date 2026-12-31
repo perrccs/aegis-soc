@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"aegis-soc/internal/queue"
-	"aegis-soc/internal/testutil"
-	"aegis-soc/pkg/config"
+	"alya-soc/internal/queue"
+	"alya-soc/internal/testutil"
+	"alya-soc/pkg/config"
 )
 
 func TestLocalScansContinueDuringInference(t *testing.T) {

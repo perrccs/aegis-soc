@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"aegis-soc/internal/policy"
-	"aegis-soc/internal/scheduler"
-	"aegis-soc/internal/testutil"
-	"aegis-soc/pkg/config"
+	"alya-soc/internal/policy"
+	"alya-soc/internal/scheduler"
+	"alya-soc/internal/testutil"
+	"alya-soc/pkg/config"
 )
 
 func TestWebhook(t *testing.T) {

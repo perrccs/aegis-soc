@@ -1,12 +1,12 @@
 ---
-- name: Inspect AEGIS and stock CrowdSec protection
+- name: Inspect ALYA and stock CrowdSec protection
   hosts: aegis
   gather_facts: false
   become: true
   tags: [status]
   tasks:
     - name: Read service, polling and packet filter evidence
-      aegis_status:
+      alya_status:
         port: "{{ aegis_port | default(8088) }}"
         viewer: "{{ aegis_viewer | default(omit) }}"
         bouncer_name: "{{ aegis_bouncer_name | default('') }}"
@@ -55,7 +55,7 @@
         state: started
 
     - name: Wait for this registration to poll and for the input drop rule
-      aegis_status:
+      alya_status:
         port: "{{ aegis_port | default(8088) }}"
         viewer: "{{ aegis_viewer | default(omit) }}"
         bouncer_name: "{{ aegis_bouncer_name | default('') }}"
@@ -67,7 +67,7 @@
         verification.evidence.recent_pull and verification.evidence.ipv4_input_drop and
         (not (aegis_require_ipv6 | default(true) | bool) or verification.evidence.ipv6_input_drop)
 
-- name: Roll out a reviewed AEGIS binary to existing systemd installations
+- name: Roll out a reviewed ALYA binary to existing systemd installations
   hosts: aegis
   gather_facts: false
   become: true
@@ -83,7 +83,7 @@
           - aegis_binary_sha256 | default('') is match('^[0-9a-f]{64}$')
 
     - name: Require a healthy starting point and working viewer credential
-      aegis_status:
+      alya_status:
         port: "{{ aegis_port | default(8088) }}"
         viewer: "{{ aegis_viewer | default(omit) }}"
       register: before
@@ -91,7 +91,7 @@
 
     - name: Check the installed binary
       ansible.builtin.stat:
-        path: /usr/local/bin/aegis-soc
+        path: "/usr/local/bin/{{ 'aegis-soc' if before.evidence.legacy else 'alya' }}"
         checksum_algorithm: sha256
       register: installed
 
@@ -106,7 +106,7 @@
         - name: Stage and validate binary before atomic replacement
           ansible.builtin.copy:
             src: "{{ aegis_binary }}"
-            dest: /usr/local/bin/aegis-soc
+            dest: "/usr/local/bin/{{ 'aegis-soc' if before.evidence.legacy else 'alya' }}"
             owner: root
             group: root
             mode: '0755'
@@ -114,13 +114,13 @@
             validate: "/usr/bin/python3 -c 'import hashlib,sys; sys.exit(hashlib.sha256(open(sys.argv[1], \"rb\").read()).hexdigest() != sys.argv[2])' %s {{ aegis_binary_sha256 }}"
           register: replacement
 
-        - name: Restart AEGIS
+        - name: Restart ALYA
           ansible.builtin.systemd_service:
-            name: aegis-soc.service
+            name: "{{ 'aegis-soc.service' if before.evidence.legacy else 'alya-soc.service' }}"
             state: restarted
 
         - name: Require authenticated readiness before moving on
-          aegis_status:
+          alya_status:
             port: "{{ aegis_port | default(8088) }}"
             viewer: "{{ aegis_viewer | default(omit) }}"
           register: probe
@@ -132,13 +132,13 @@
           ansible.builtin.copy:
             remote_src: true
             src: "{{ replacement.backup_file }}"
-            dest: /usr/local/bin/aegis-soc
+            dest: "/usr/local/bin/{{ 'aegis-soc' if before.evidence.legacy else 'alya' }}"
             mode: preserve
           when: replacement.backup_file is defined
 
         - name: Restart the restored version
           ansible.builtin.systemd_service:
-            name: aegis-soc.service
+            name: "{{ 'aegis-soc.service' if before.evidence.legacy else 'alya-soc.service' }}"
             state: restarted
           when: replacement.backup_file is defined
 

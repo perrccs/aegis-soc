@@ -13,9 +13,9 @@ import (
 	"strconv"
 	"time"
 
-	"aegis-soc/internal/queue"
-	"aegis-soc/internal/scheduler"
-	"aegis-soc/internal/version"
+	"alya-soc/internal/queue"
+	"alya-soc/internal/scheduler"
+	"alya-soc/internal/version"
 )
 
 //go:embed web/*

@@ -1,4 +1,4 @@
-// Command integration serves the AEGIS alert receiver and local console.
+// Command integration serves the ALYA alert receiver and local console.
 package main
 
 import (
@@ -14,15 +14,15 @@ import (
 	"syscall"
 	"time"
 
-	"aegis-soc/internal/dashboard"
-	"aegis-soc/internal/guard"
-	"aegis-soc/internal/ingestion"
-	"aegis-soc/internal/policy"
-	"aegis-soc/internal/queue"
-	"aegis-soc/internal/scheduler"
-	"aegis-soc/internal/version"
-	"aegis-soc/pkg/config"
-	"aegis-soc/pkg/metrics"
+	"alya-soc/internal/dashboard"
+	"alya-soc/internal/guard"
+	"alya-soc/internal/ingestion"
+	"alya-soc/internal/policy"
+	"alya-soc/internal/queue"
+	"alya-soc/internal/scheduler"
+	"alya-soc/internal/version"
+	"alya-soc/pkg/config"
+	"alya-soc/pkg/metrics"
 )
 
 func main() {
@@ -33,12 +33,12 @@ func main() {
 
 func run() error {
 	syscall.Umask(0077)
-	showVersion := flag.Bool("version", false, "print the AEGIS version and exit")
-	path := flag.String("config", "configs/aegis.json", "JSON config path")
+	showVersion := flag.Bool("version", false, "print the ALYA version and exit")
+	path := flag.String("config", "configs/alya.json", "JSON config path")
 	flag.Usage = func() { fmt.Fprintln(flag.CommandLine.Output(), usage); flag.PrintDefaults() }
 	flag.Parse()
 	if *showVersion {
-		fmt.Println("AEGIS SOC", version.Version)
+		fmt.Println("ALYA", version.Version)
 		return nil
 	}
 	cfg, err := config.Load(*path)

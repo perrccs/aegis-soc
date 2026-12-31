@@ -48,7 +48,7 @@ jobs:
           tar -xzf "$base.tar.gz" -C "$RUNNER_TEMP/tarball"
           unzip -q "$base.zip" -d "$RUNNER_TEMP/zipped"
           diff -r "$RUNNER_TEMP/tarball" "$RUNNER_TEMP/zipped"
-          for file in aegis-soc scripts/{install,sensors,offline-kit}; do
+          for file in alya scripts/{install,sensors,offline-kit}; do
             test -x "$RUNNER_TEMP/zipped/$file"
           done
           for file in LICENSE THIRD-PARTY-LICENSES.md licenses/*/*; do
