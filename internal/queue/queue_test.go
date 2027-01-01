@@ -111,3 +111,25 @@ func TestDirectorySyncFailureStopsReservations(t *testing.T) {
 		t.Fatal("duplicate reservation", err)
 	}
 }
+
+func TestLastUsableIDStaysReadable(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "events.json")
+	q, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	q.nextID = ^uint(0) - 1
+	if _, err = q.Enqueue(Event{}); err != nil {
+		t.Fatal(err)
+	}
+	q, err = Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = q.Enqueue(Event{}); err == nil {
+		t.Fatal("saved the reserved maximum ID")
+	}
+	if _, err = Open(path); err != nil {
+		t.Fatal(err)
+	}
+}

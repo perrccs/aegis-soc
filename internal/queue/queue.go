@@ -201,6 +201,9 @@ func (q *Queue) Enqueue(e Event) (Event, error) {
 func (q *Queue) EnqueueWith(e Event, evaluate func(*Event, []Event)) (Event, error) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
+	if q.nextID == ^uint(0) {
+		return Event{}, fmt.Errorf("event IDs exhausted")
+	}
 	e.ID = q.nextID
 	e.CreatedAt = time.Now()
 	e.UpdatedAt = e.CreatedAt
