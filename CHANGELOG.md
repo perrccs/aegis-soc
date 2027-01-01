@@ -1,5 +1,9 @@
 # changelog
 
+## v0.17.1
+
+- rewrote the docs, issue forms, console guide and chat messages. same commands and config. if you match CLI output in a script, check the new wording for pending and reviewed alerts
+
 ## v0.17.0
 
 - did the sensors go quiet or did they die? full installs now check the managed Falco and Suricata containers every minute. the console, chat and readiness endpoint tell you if a sensor went down or the checks stopped. [setup and recovery](docs/sensors.md#managed-sensor-watchdog)
