@@ -781,7 +781,7 @@ $("assistant").onclick = () => openAssistant();
 function localCheck(thread) {
   if (!activity?.can_check) return false;
   if (activeCase.e.id === null) return !$("explain").checked;
-  return /^(?:check )?(?:what['’]?s happening|what['’]?s going on|host status|threat news|security updates|incidents?|ip list|indicators)[?!.]*$/i.test(
+  return /^(?:check )?(?:what['’]?s happening|what['’]?s going on|host status|threat news|security updates|incidents?|ip list|indicators|sensors|sensor status|watchdog)[?!.]*$/i.test(
     thread.draft.trim(),
   );
 }
@@ -882,7 +882,7 @@ function bindCase(e, serial, key = e.id) {
   ${
     host
       ? `<div class="checkActions">
-    <button>Check what's happening</button><button>Security updates</button><button>Threat news</button>
+    <button>Check what's happening</button><button>Security updates</button><button>Threat news</button><button>Check sensors</button>
   </div>`
       : ""
   }
@@ -1096,6 +1096,15 @@ function renderActivity(a) {
     h.journal === "off"
       ? "Host journal collection is off. External reports are not being read."
       : `Matching ClamAV, Falco or Suricata reports in the scan window: ${h.reports || "none observed"}. Missing reports can mean a quiet system, missing software or restricted journal access. Host findings require local review.`;
+  const sensors = a.health.sensors;
+  const status = $("sensorStatus");
+  status.hidden = !sensors;
+  if (sensors) {
+    status.classList.toggle("coverageWarning", sensors.state !== "running");
+    status.textContent = sensors.checked
+      ? `Falco ${sensors.falco} · Suricata ${sensors.suricata} · checked ${utc(sensors.checked * 1000)} UTC. Container state only. Verify alert delivery separately.`
+      : "Sensor watchdog " + sensors.state + ". Check alya-watchdog.timer.";
+  }
   const health = $("health");
   health.hidden = a.health.ready;
   health.textContent = a.health.problems.join(" ");
@@ -1189,6 +1198,7 @@ async function pollActivity() {
     }
   } catch {
     $("coverageSummary").textContent = "Host monitoring · status unknown";
+    $("sensorStatus").hidden = true;
     $("hostReports").textContent = "";
     activity = null;
     $("health").hidden = false;

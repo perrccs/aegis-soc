@@ -195,7 +195,7 @@ run `uname -m` to check your machine. pick `amd64` for `x86_64` or `arm64` for `
 
 ```bash
 sha256sum --ignore-missing -c SHA256SUMS &&
-unzip alya-soc-v0.16.1-linux-amd64.zip &&
+unzip alya-soc-v0.17.0-linux-amd64.zip &&
 ./alya --version
 ```
 
@@ -203,7 +203,7 @@ unzip alya-soc-v0.16.1-linux-amd64.zip &&
 
 ```bash
 sha256sum --ignore-missing -c SHA256SUMS &&
-tar -xzf alya-soc-v0.16.1-linux-amd64.tar.gz &&
+tar -xzf alya-soc-v0.17.0-linux-amd64.tar.gz &&
 ./alya --version
 ```
 
@@ -344,6 +344,8 @@ sudo /opt/alya-sensors/scripts/sensors status
 the installer enables ALYA and Docker at boot and starts Falco and Suricata with Docker's unless-stopped policy. Falco gets access to host processes. Suricata watches the sole IPv4 default interface unless you choose one with `--interface eno1` on the first install. only monitor traffic you're authorized to inspect
 
 ALYA gets broad journal read access. the Go service doesn't need the Docker socket. the installer leaves CrowdSec, the firewall bouncer, Vigil, provider credentials and ClamAV to you
+
+**is it quiet or did a sensor die?** the full install checks the managed Falco and Suricata containers every minute. open **Host monitoring** or click **Check sensors** in chat. no tokens. if either stops or the watchdog goes stale, readiness returns 503. a running container can still miss events, so [check delivery and troubleshoot the watchdog](docs/sensors.md#managed-sensor-watchdog). upgrading from an older version? rerun the full installer to enable it
 
 first setup downloads the pinned images and rules. restarts and upgrades with the same pins reuse them. for several machines of the same architecture, [prepare one offline kit](docs/sensors.md#one-download-for-several-servers). keep the kit private and review the [redistribution terms](THIRD-PARTY-LICENSES.md#sensor-images-and-rules)
 
@@ -792,7 +794,7 @@ curl -u viewer --max-time 5 --fail-with-body http://127.0.0.1:8088/-/ready
 | check | expected response | what to do if it fails |
 | --- | --- | --- |
 | `/-/healthy` | HTTP 200 and `ok` | check the process, listener and credentials. |
-| `/-/ready` | HTTP 200 with `{"ready":true,"problems":[]}` | read the HTTP 503 response and follow the [recovery guide](RECOMMENDATIONS.md#readiness-failures). |
+| `/-/ready` | HTTP 200 with `ready` true, an empty `problems` array and optional `sensors` status | read the HTTP 503 response and follow the [recovery guide](RECOMMENDATIONS.md#readiness-failures). |
 | either endpoint without credentials | HTTP 401 | use a local viewer credential. |
 
 readiness looks for a completed local scan within two scan intervals or 30 seconds, whichever is longer. it checks for journal errors, an unavailable configured IP list, unexpected queue or audit changes and unresolved write failures too

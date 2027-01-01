@@ -26,6 +26,9 @@ func (s *Scheduler) Assist(ctx context.Context, question string, explain bool) (
 		}
 		return false
 	}
+	if !explain && (has("watchdog", "sensor status", "check sensors") || q == "sensors") {
+		return sensorStatus(s.watchdogPath, time.Now()).summary() + " Container state alone cannot verify alert delivery.", nil
+	}
 	if !explain && has("incident", "ip list", "indicator") {
 		return s.incidentSummary(), nil
 	}
@@ -89,6 +92,9 @@ func (s *Scheduler) Assist(ctx context.Context, question string, explain bool) (
 		answer += fmt.Sprintf("\nReview alert #%d first (highest pending risk %d in the last hour).", top, risk)
 	}
 	if !explain {
+		if p.Health.Sensors != nil && p.Health.Sensors.State == "running" {
+			answer += "\n" + p.Health.Sensors.summary()
+		}
 		summary, _, _ := strings.Cut(s.incidentSummary(), "\nService snapshot")
 		return answer + "\n\n" + summary, nil
 	}

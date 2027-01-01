@@ -43,7 +43,7 @@ def provision(offline, interface):
     info = SENSORS.stat()
     if info.st_uid != os.getuid() or info.st_mode & 0o077:
         raise SystemExit("Expected private administrator-owned " + str(SENSORS))
-    for name in ("scripts/sensors", "deploy/sensors/images.json", "deploy/sensors/alerts.yaml"):
+    for name in ("scripts/sensors", "deploy/sensors/images.json", "deploy/sensors/alerts.yaml", "deploy/sensors/watchdog.py"):
         put(ROOT / name, SENSORS / name, 0o755 if name == "scripts/sensors" else 0o644)
     cache = SENSORS / "sensor-cache"
     source = ROOT / "sensor-cache"
@@ -86,8 +86,14 @@ def install(args):
     put(ROOT / "deploy/alya-soc.service", UNIT, 0o644, preserve=True)
     if not args.core_only:
         put(ROOT / "deploy/sensors/journal-access.conf", JOURNAL, 0o644, preserve=True)
+        put(ROOT / "deploy/sensors/watchdog.conf", JOURNAL.parent / "40-watchdog.conf", 0o644)
+        for name in ("alya-watchdog.service", "alya-watchdog.timer"):
+            put(ROOT / "deploy/sensors" / name, UNIT.parent / name, 0o644)
     put(ROOT / "alya", BIN, 0o755)
     run("systemctl", "daemon-reload")
+    if not args.core_only:
+        run("systemctl", "enable", "--now", "alya-watchdog.timer")
+        run("systemctl", "start", "alya-watchdog.service")
     run("systemctl", "enable", UNIT.name)
     run("systemctl", "restart", UNIT.name)
     run("systemctl", "is-active", "--quiet", UNIT.name)

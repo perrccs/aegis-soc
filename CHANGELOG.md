@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.17.0
+
+- Full installs now monitor managed Falco and Suricata containers every minute. The local console, chat and readiness endpoint report failures and stale samples. [Setup and recovery](docs/sensors.md#managed-sensor-watchdog).
+
 ## v0.16.1
 
 - Keep IP matches in sync with the loaded alerts. When matches disappear or checks are switched off, an active matches filter stays empty until you clear it.

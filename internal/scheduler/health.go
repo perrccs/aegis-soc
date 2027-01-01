@@ -4,6 +4,7 @@ import "time"
 
 // Health covers local monitoring only. Checks never contact an external service.
 type Health struct {
+	Sensors  *Sensors `json:"sensors,omitempty"`
 	Ready    bool     `json:"ready"`
 	Problems []string `json:"problems"`
 }
@@ -46,5 +47,9 @@ func (s *Scheduler) Readiness(now time.Time) Health {
 	if s.access != nil && !s.access.AuditHealthy() {
 		problems = append(problems, "Audit log unavailable or changed. Check storage and permissions.")
 	}
-	return Health{Ready: len(problems) == 0, Problems: problems}
+	sensors := sensorStatus(s.watchdogPath, now)
+	if sensors != nil && sensors.State != "running" {
+		problems = append(problems, sensors.summary())
+	}
+	return Health{Sensors: sensors, Ready: len(problems) == 0, Problems: problems}
 }

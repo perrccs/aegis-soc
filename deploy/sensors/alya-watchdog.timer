@@ -1,0 +1,10 @@
+[Unit]
+Description=Check ALYA sensors every minute
+
+[Timer]
+OnActiveSec=1s
+OnUnitActiveSec=60s
+AccuracySec=2s
+
+[Install]
+WantedBy=timers.target

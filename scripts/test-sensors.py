@@ -36,3 +36,21 @@ with tempfile.TemporaryDirectory() as tmp:
     if len(alerts) != 1 or alerts[0]["alert"]["signature_id"] != 10000001:
         raise SystemExit("Missing test alert")
     print("Offline Suricata alert verified")
+
+# Use a private name and the pinned image without capture privileges.
+watch = runpy.run_path(str(Path(__file__).resolve().parents[1]/"deploy/sensors/watchdog.py"))
+with tempfile.TemporaryDirectory() as tmp:
+    name = "test-" + Path(tmp).name
+    image = s["image"]("suricata")
+    cid = docker("run", "-d", *s["BASE"], "--network=none", "--read-only",
+                 "--name", "alya-" + name, "--label", s["LABEL"] + "=" + name,
+                 "--entrypoint", "/bin/sh", image, "-c", "exec sleep 60", capture=True)
+    try:
+        if watch["probe"](name, image) != "running":
+            raise SystemExit("Watchdog missed running container")
+        docker("kill", cid)
+        docker("wait", cid)
+        if watch["probe"](name, image) != "exited":
+            raise SystemExit("Watchdog missed stopped container")
+    finally:
+        docker("rm", "-f", cid)

@@ -4,6 +4,7 @@ package scheduler
 import (
 	"fmt"
 	"log"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -17,6 +18,7 @@ import (
 
 // Scheduler decides when and how to investigate queued events.
 type Scheduler struct {
+	watchdogPath   string
 	baseline       host.Baseline
 	tcp            host.TCP
 	access         *guard.Access
@@ -33,7 +35,11 @@ type Scheduler struct {
 
 // New creates a scheduler.
 func New(q *queue.Queue, cfg *config.Config) *Scheduler {
-	return &Scheduler{q: q, cfg: cfg, client: provider.NewClient(cfg.Protocol, cfg.ModelURL, cfg.ModelKey, cfg.Model)}
+	var path string
+	if os.Getenv("ALYA_SENSOR_WATCHDOG") == "1" {
+		path = "/run/alya-watchdog/status.json"
+	}
+	return &Scheduler{watchdogPath: path, q: q, cfg: cfg, client: provider.NewClient(cfg.Protocol, cfg.ModelURL, cfg.ModelKey, cfg.Model)}
 }
 
 // SetAccess installs the service credentials before the worker starts.
