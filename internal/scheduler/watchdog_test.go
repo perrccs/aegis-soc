@@ -1,7 +1,9 @@
 package scheduler
 
 import (
+	"fmt"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -38,5 +40,18 @@ func TestSensorWatchdog(t *testing.T) {
 		if h.Sensors.State != tc.state || h.Ready != (tc.state == "running") {
 			t.Fatal(h, h.Sensors)
 		}
+	}
+}
+
+func TestWatchdogChat(t *testing.T) {
+	dir := t.TempDir()
+	s := New(testutil.Queue(t, dir+"/events"), &config.Config{})
+	s.watchdogPath = dir + "/status"
+	if err := os.WriteFile(s.watchdogPath, []byte(fmt.Sprintf(`{"checked":%d,"falco":"running","suricata":"exited"}`, time.Now().Unix())), 0644); err != nil {
+		t.Fatal(err)
+	}
+	answer, err := s.Assist(t.Context(), "check sensors", false)
+	if err != nil || !strings.Contains(answer, "Falco running · Suricata exited") {
+		t.Fatal(answer, err)
 	}
 }
