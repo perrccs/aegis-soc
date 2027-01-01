@@ -33,8 +33,8 @@ func main() {
 
 func run() error {
 	syscall.Umask(0077)
-	showVersion := flag.Bool("version", false, "print the ALYA version and exit")
-	path := flag.String("config", "configs/alya.json", "JSON config path")
+	showVersion := flag.Bool("version", false, "show which ALYA build you're running and exit")
+	path := flag.String("config", "configs/alya.json", "where to find your JSON config")
 	flag.Usage = func() { fmt.Fprintln(flag.CommandLine.Output(), usage); flag.PrintDefaults() }
 	flag.Parse()
 	if *showVersion {

@@ -29,7 +29,7 @@ func review(path string, args []string, out io.Writer) error {
 		if len(args) == 2 {
 			n, err := strconv.Atoi(args[1])
 			if err != nil || n < 1 || n > 1000 {
-				return fmt.Errorf("limit must be between 1 and 1000")
+				return fmt.Errorf("pick a limit from 1 to 1000")
 			}
 			limit = n
 		}
@@ -42,11 +42,11 @@ func review(path string, args []string, out io.Writer) error {
 			return err
 		}
 		if len(events) == 0 {
-			_, err := fmt.Fprintln(out, "No pending alerts.")
+			_, err := fmt.Fprintln(out, "nothing pending right now")
 			return err
 		}
 		rows := events[:min(limit, len(events))]
-		fmt.Fprintf(out, "Showing %d of %d pending alerts (oldest first)\n", len(rows), len(events))
+		fmt.Fprintf(out, "%d of %d pending alerts, oldest first\n", len(rows), len(events))
 		w := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
 		fmt.Fprintln(w, "ID\tRECEIVED (UTC)\tSEVERITY\tRISK\tAI DECISION\tORIGIN\tSCENARIO")
 		for _, e := range rows {
@@ -63,7 +63,7 @@ func review(path string, args []string, out io.Writer) error {
 		}
 		n, err := strconv.ParseUint(args[1], 10, strconv.IntSize)
 		if err != nil {
-			return fmt.Errorf("expected an unsigned event ID")
+			return fmt.Errorf("use the alert number without the #, like 251")
 		}
 		id := uint(n)
 		if args[0] == "show" {
@@ -105,7 +105,7 @@ func review(path string, args []string, out io.Writer) error {
 		if err := access.Record(fmt.Sprintf("cli.review.complete %d", id)); err != nil {
 			return err
 		}
-		_, err = fmt.Fprintf(out, "Marked event %d reviewed.\n", id)
+		_, err = fmt.Fprintf(out, "marked alert #%d as reviewed\n", id)
 		return err
 	default:
 		return fmt.Errorf("%s", usage)

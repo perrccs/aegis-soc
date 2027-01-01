@@ -86,7 +86,7 @@ func (s *Scheduler) Activity() Progress {
 	case c.ResourceMode != "normal" && c.ResourceMode != "economy":
 		p.Disabled = "Resource mode pauses model requests."
 	case !c.HasProvider():
-		p.Disabled = "Chat disabled. Configure a model provider and restart."
+		p.Disabled = "no model set up yet. pick a provider and restart ALYA to enable chat"
 	}
 	return p
 }
@@ -102,19 +102,19 @@ func (s *Scheduler) Chat(ctx context.Context, id uint, question string, history 
 func (s *Scheduler) chat(ctx context.Context, id uint, question string, history []Turn, facts string) (string, error) {
 	question = strings.TrimSpace(question)
 	if question == "" || len(question) > 1000 || len(history) > 2 {
-		return "", errors.New("Use a question of up to 1,000 bytes and at most two prior exchanges.")
+		return "", errors.New("keep it to 1,000 bytes and 2 earlier exchanges max")
 	}
 	for _, t := range history {
 		if s.sensitive(t.Question) || s.sensitive(t.Answer) {
-			return "", errors.New("Remove credentials from chat history.")
+			return "", errors.New("there might be a key or password in your chat history. remove it first")
 		}
 	}
 	if s.sensitive(question) {
-		return "", errors.New("Remove credentials before sending.")
+		return "", errors.New("that looks like it contains credentials. take them out before sending")
 	}
 	e, err := s.q.Lookup(id)
 	if err != nil {
-		return "", errors.New("Alert not found.")
+		return "", errors.New("couldn't find that alert")
 	}
 	// Never add free-form webhook data or addresses to model context.
 	kind := "CrowdSec notification"
@@ -147,24 +147,24 @@ func (s *Scheduler) chat(ctx context.Context, id uint, question string, history 
 // between calls so background assessments can run while tools collect data.
 func (s *Scheduler) modelTurn(ctx context.Context, id uint, prompt, action string, alert bool) (string, error) {
 	if !s.modelMu.TryLock() {
-		return "", errors.New("Another model request is active. Try again shortly.")
+		return "", errors.New("still waiting on another model call. try again in a bit")
 	}
 	defer s.modelMu.Unlock()
 	p := s.Activity()
 	if !s.q.Healthy() {
-		return "", errors.New("Queue unavailable. No request sent.")
+		return "", errors.New("can't access the queue. nothing sent")
 	}
 	if p.Disabled != "" {
 		return "", errors.New(p.Disabled)
 	}
 	if !s.client.Ready() {
-		return "", errors.New("Model requests are paused after repeated errors.")
+		return "", errors.New("the model call failed a few times so requests are paused")
 	}
 	exempt := false
 	if alert {
 		e, err := s.q.Lookup(id)
 		if err != nil {
-			return "", errors.New("Alert not found.")
+			return "", errors.New("couldn't find that alert")
 		}
 		exempt = s.HighRisk(e, time.Now())
 	}
@@ -173,15 +173,15 @@ func (s *Scheduler) modelTurn(ctx context.Context, id uint, prompt, action strin
 	}
 	now := time.Now()
 	if err := s.record(action, id); err != nil {
-		return "", errors.New("Audit unavailable. No request sent.")
+		return "", errors.New("couldn't write the audit log. nothing sent")
 	}
 	if !exempt {
 		ok, err := s.q.ReserveChat(id, now, p.Limit)
 		if err != nil {
-			return "", errors.New("Could not save request count. No request sent.")
+			return "", errors.New("couldn't save the request count. nothing sent")
 		}
 		if !ok {
-			return "", errors.New("Routine request limit reached. Resets at midnight UTC.")
+			return "", errors.New("routine limit reached. you get more at midnight UTC")
 		}
 	} else {
 		metrics.Inc("alya_high_risk_chats_total")
@@ -191,10 +191,10 @@ func (s *Scheduler) modelTurn(ctx context.Context, id uint, prompt, action strin
 	reply, err := s.client.Investigate(ctx, prompt)
 	if err != nil {
 		metrics.Inc("alya_model_errors_total")
-		return "", errors.New("Model request failed. Check the selected profile, endpoint and model access. Failed routine attempts count toward the daily limit.")
+		return "", errors.New("model call failed. check your profile, endpoint and model access. failed routine calls still count toward today's limit")
 	}
 	if s.sensitive(reply) {
-		return "", errors.New("Sensitive response withheld.")
+		return "", errors.New("the reply might contain sensitive info so i hid it")
 	}
 	return reply, nil
 }
