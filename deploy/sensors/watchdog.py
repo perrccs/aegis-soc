@@ -9,7 +9,7 @@ import time
 
 STATUS = Path("/run/alya-watchdog/status.json")
 FORMAT = ('{{.Image}} {{index .Config.Labels "org.alya-soc.sensor"}} '
-          '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}')
+          '{{.State.Status}} {{with index .State "Health"}}{{.Status}}{{else}}none{{end}}')
 
 
 def probe(name, image):

@@ -35,6 +35,10 @@ class InstallTest(unittest.TestCase):
         self.assertIn(("systemctl", "enable", "docker.service"), self.calls)
         self.assertIn(("systemctl", "enable", "alya-soc.service"), self.calls)
         self.assertTrue(self.env["JOURNAL"].exists())
+        self.assertTrue((self.env["SENSORS"]/"deploy/sensors/watchdog.py").is_file())
+        self.assertIn(("systemctl", "enable", "--now", "alya-watchdog.timer"), self.calls)
+        self.assertLess(self.calls.index(("systemctl", "start", "alya-watchdog.service")),
+                        self.calls.index(("systemctl", "restart", "alya-soc.service")))
         for key in ("CONFIG", "UNIT", "JOURNAL"):
             self.env[key].write_text("custom")
         self.install(self.args)
@@ -61,6 +65,8 @@ class InstallTest(unittest.TestCase):
         self.install(self.args)
         self.assertFalse(self.env["SENSORS"].exists())
         self.assertFalse(self.env["JOURNAL"].exists())
+        self.assertFalse((self.env["UNIT"].parent / "alya-watchdog.timer").exists())
+        self.assertFalse((self.env["JOURNAL"].parent / "40-watchdog.conf").exists())
         self.assertTrue(all(cmd[0] == "systemctl" for cmd in self.calls))
 
     def test_failure(self):

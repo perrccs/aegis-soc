@@ -18,7 +18,7 @@ tmp=$(mktemp -d dist/package.XXXXXXXX)
 trap 'rm -rf -- "$tmp"' EXIT
 tar --mode="u=rwX,go=rX" --owner=0 --group=0 --numeric-owner -czf "$tmp/$base.tar.gz" \
     scripts/install scripts/sensors scripts/offline-kit configs/alya.json deploy/alya-soc.service \
-    deploy/sensors/{alerts.yaml,images.json,journal-access.conf} docs/sensors.md \
+    deploy/sensors/{alerts.yaml,images.json,journal-access.conf,watchdog.py,watchdog.conf,alya-watchdog.service,alya-watchdog.timer} docs/sensors.md \
     alya LICENSE CREDITS.md THIRD-PARTY-LICENSES.md \
     licenses/go/LICENSE licenses/go/PATENTS licenses/crowdsec/LICENSE \
     licenses/vigil/LICENSE licenses/vigil/data-NOTICE
