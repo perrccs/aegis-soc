@@ -1526,3 +1526,18 @@ td small {
     max-width: 100%;
   }
 }
+#sweep {
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+#showMatches {
+  margin-left: 8px;
+}
+#reviewSteps {
+  padding-left: 18px;
+  line-height: 1.55;
+}
+#reviewSteps li {
+  margin-bottom: 6px;
+}

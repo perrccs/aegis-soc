@@ -17,16 +17,18 @@ import (
 
 // Scheduler decides when and how to investigate queued events.
 type Scheduler struct {
-	baseline   host.Baseline
-	tcp        host.TCP
-	access     *guard.Access
-	modelMu    sync.Mutex
-	monitor    hostMonitor
-	progressMu sync.RWMutex
-	progress   Progress
-	client     *provider.Client
-	q          *queue.Queue
-	cfg        *config.Config
+	baseline       host.Baseline
+	tcp            host.TCP
+	access         *guard.Access
+	modelMu        sync.Mutex
+	monitor        hostMonitor
+	sweep          IndicatorSweep
+	incidentReport string
+	progressMu     sync.RWMutex
+	progress       Progress
+	client         *provider.Client
+	q              *queue.Queue
+	cfg            *config.Config
 }
 
 // New creates a scheduler.

@@ -36,6 +36,7 @@ type Config struct {
 	Protocol             string        `json:"-"`
 	RequireExistingState bool          `json:"require_existing_state"`
 	SignedWebhook        bool          `json:"signed_webhook"`
+	IndicatorFile        string        `json:"indicator_file,omitempty"`
 	ThreatFeed           bool          `json:"threat_feed"`
 	Journal              bool          `json:"scan_ssh_journal"`
 	ScanInterval         string        `json:"scan_interval"`

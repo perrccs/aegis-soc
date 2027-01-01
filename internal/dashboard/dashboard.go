@@ -21,7 +21,7 @@ import (
 //go:embed web/*
 var assets embed.FS
 
-const limit = 5000
+const limit = scheduler.ReviewLimit
 
 // Mount keeps the console off wildcard and non-loopback metrics listeners.
 func Mount(mux *http.ServeMux, addr net.Addr, q *queue.Queue, sched *scheduler.Scheduler, vigil *Vigil) bool {
@@ -47,6 +47,8 @@ func Mount(mux *http.ServeMux, addr net.Addr, q *queue.Queue, sched *scheduler.S
 	ui.Handle("GET /", http.FileServerFS(root))
 	ui.HandleFunc("GET /api/events", func(w http.ResponseWriter, r *http.Request) {
 		events, total := q.Latest(limit)
+		sweep := sched.Indicators()
+		incidents := sched.Incidents(events, sweep)
 		for i := range events {
 			e := &events[i]
 			e.Payload = ""
@@ -59,7 +61,7 @@ func Mount(mux *http.ServeMux, addr net.Addr, q *queue.Queue, sched *scheduler.S
 			}
 		}
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]any{"version": version.Version, "events": events, "total": total, "now": time.Now().UTC()})
+		json.NewEncoder(w).Encode(map[string]any{"incidents": incidents, "indicators": sweep, "version": version.Version, "events": events, "total": total, "now": time.Now().UTC()})
 	})
 	ui.HandleFunc("GET /api/events/{id}", func(w http.ResponseWriter, r *http.Request) {
 		id, err := strconv.ParseUint(r.PathValue("id"), 10, strconv.IntSize)
