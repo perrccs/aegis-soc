@@ -795,7 +795,7 @@ curl -u viewer --max-time 5 --fail-with-body http://127.0.0.1:8088/-/ready
 | `/-/ready` | HTTP 200 with `{"ready":true,"problems":[]}` | read the HTTP 503 response and follow the [recovery guide](RECOMMENDATIONS.md#readiness-failures). |
 | either endpoint without credentials | HTTP 401 | use a local viewer credential. |
 
-readiness looks for a completed local scan within two scan intervals or 30 seconds, whichever is longer. it checks for journal errors, unexpected queue or audit changes and unresolved write failures too
+readiness looks for a completed local scan within two scan intervals or 30 seconds, whichever is longer. it checks for journal errors, an unavailable configured IP list, unexpected queue or audit changes and unresolved write failures too
 
 empty reads and hitting the journal entry limit are separate coverage warnings. the readiness check doesn't write files, send a test alert, call your provider or check the firewall
 
