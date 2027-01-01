@@ -53,6 +53,7 @@ const windows = {
 };
 const pageSize = 12;
 let exact = null,
+  indicatorsOff = true,
   matchesOnly = false;
 function review(e, serial, full) {
   const selected = events.find((x) => x.id === e.id);
@@ -254,6 +255,7 @@ function drawOverview() {
 }
 
 function render(resetPage = true) {
+  $("sweep").hidden = indicatorsOff && !matchesOnly;
   $("showMatches").hidden = !matchesOnly && !events.some((e) => e.hit);
   $("showMatches").textContent = matchesOnly
     ? "Show all alerts"
@@ -477,10 +479,10 @@ async function refresh() {
     for (const a of data.incidents) for (const id of a.events) byID.set(id, a);
     const sweep = data.indicators;
     const n = Object.keys(sweep.matches || {}).length;
-    $("sweep").hidden = sweep.state === "off";
-    if (sweep.state === "off") matchesOnly = false;
-    $("sweepStatus").textContent =
-      sweep.state === "checked"
+    indicatorsOff = sweep.state === "off";
+    $("sweepStatus").textContent = indicatorsOff
+      ? "Local IP list is off. Clear the matches filter to view other alerts."
+      : sweep.state === "checked"
         ? "Local IP list · Matches: " +
           n +
           " in " +
