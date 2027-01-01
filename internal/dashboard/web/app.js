@@ -62,18 +62,18 @@ function review(e, serial, full) {
   const history = events.filter((x) => x.incident === a);
   const advice = {
     "Network review":
-      "Compare the Suricata signature and traffic direction with the original flow.",
+      "does the Suricata signature match what you saw in the flow? check the direction too",
     "Runtime review":
-      "Verify the process and parent in Falco against the deployment log.",
+      "check the process and its parent in Falco. did you deploy something around then?",
     "Malware review":
-      "Check the original ClamAV report and confirm quarantine status.",
-    "Host review": "Compare the host finding with the maintenance window.",
+      "check the ClamAV report. did the file actually get quarantined?",
+    "Host review": "were you doing maintenance when this happened?",
     "Sign-in review":
-      "Confirm the login method and account owner in the SSH journal.",
+      "check the SSH journal for the account and login method. ask the owner if it was them",
     "Cross-source review":
-      "Compare the SSH journal and CrowdSec timestamps. A shared IP can represent several people.",
+      "line up the SSH and CrowdSec timestamps. same IP doesn't always mean same person",
     "Source review":
-      "Check the CrowdSec decision and verify enforcement separately in the bouncer.",
+      "check the CrowdSec decision, then see if the bouncer actually applied it",
   };
   $("reviewTitle").textContent =
     a.playbook + " · " + (a.priority ? "Priority" : "Routine");
@@ -173,7 +173,7 @@ function chart(title, key, graphic) {
         `<div class="bar" title="${scale(i)} UTC · ${sum(values)} alerts">${values.map((v, j) => (v ? `<div style="height:${(100 * v) / max}%;background:${colors[j]}"></div>` : "")).join("")}</div>`,
     )
     .join("");
-  return `<article class="panel"><h3>${icon(graphic)}${title}<small>${fmt(totals.size)} unique</small></h3><div class="plot"><div class="key" data-key="${key}">${legend || "<small>No matching alerts</small>"}</div><div class="bars" role="img" aria-label="${title} volume across 24 time buckets, peak ${Math.max(...bins.map(sum))}"><div class="grid">${[max, max / 2, 0].map((n) => `<div><span>${n}</span></div>`).join("")}</div>${bars}<div class="axis">${[0, 8, 16, 24].map((i) => `<span>${tick(i)}</span>`).join("")}</div></div></div></article>`;
+  return `<article class="panel"><h3>${icon(graphic)}${title}<small>${fmt(totals.size)} unique</small></h3><div class="plot"><div class="key" data-key="${key}">${legend || "<small>nothing matches those filters</small>"}</div><div class="bars" role="img" aria-label="${title} volume across 24 time buckets, peak ${Math.max(...bins.map(sum))}"><div class="grid">${[max, max / 2, 0].map((n) => `<div><span>${n}</span></div>`).join("")}</div>${bars}<div class="axis">${[0, 8, 16, 24].map((i) => `<span>${tick(i)}</span>`).join("")}</div></div></div></article>`;
 }
 const severityRank = ["info", "low", "medium", "high", "critical"];
 function severity(v) {
@@ -394,9 +394,9 @@ function drawRows() {
   $("page").textContent = page + 1;
   $("empty").hidden = groups.length > 0;
   $("empty").innerHTML = events.length
-    ? '<h2>No matching alerts</h2><p>Try another time window or view all alerts.</p><button id="clear">Show all alerts</button>'
+    ? '<h2>nothing matches those filters</h2><p>try a wider time range or clear the filters</p><button id="clear">Show all alerts</button>'
     : loaded
-      ? '<h2>Waiting for the first alert</h2><p>Check host monitoring or connect a CrowdSec notification.</p><button id="guide">Open console guide</button>'
+      ? '<h2>no alerts yet</h2><p>check Host monitoring or send a test alert from CrowdSec</p><button id="guide">Open console guide</button>'
       : "<p>No queue snapshot available yet.</p>";
 }
 function drawer(title) {
@@ -453,18 +453,19 @@ async function details(list, id, full = false) {
   } catch {
     if (serial === detailRequest)
       $("details").textContent =
-        "Unable to load this event. Refresh the console and try again.";
+        "couldn't load this alert. refresh and try again";
   }
 }
 function guide() {
   ++detailRequest;
   drawer("Console guide");
   $("details").innerHTML =
-    `<h3>Alerts Explorer</h3><p>View up to 5,000 recent queue events. Times are UTC. Search by IP, scenario or #ID. Open Breakdown and select a legend entry to search for its label.</p>
- <h3>Incidents</h3><p>Same source IP or same host rule, joined while the gap between alerts stays within your correlation window. Priority means critical, flagged or matched to a local IP list. The review uses the full snapshot even when filters narrow the table.</p><h3>Grouped rows</h3><p>The scenario and time come from the latest matching event. Severity and risk show the highest values in the group. A group stays pending while any matching alert needs review. Select a row to inspect its timeline. The sidebar count covers every pending event in the loaded snapshot. Cards and volume reflect filtered events by receipt time, before grouping.</p>
- <h3>Investigations</h3><p>The folder view shows saved assessment attempts, including failures. Reports are advisory. Check billed usage with your provider.</p>
- <h3>SSH Journal</h3><p>The status bar counts visible SSH journal entries in the last scan window. The table shows saved findings. If expected logins are missing, check journal access for the service account.</p>
- <h3>Local access</h3><p>Operators can ask the model a question and, when configured, open a restricted Vigil case. Use the CLI to mark an alert reviewed. The table refreshes every 30 seconds when the drawer is closed.</p>`;
+    `<h3>where do i even start?</h3><p>try an IP, a scenario or an alert number like #251. wanna see everything behind a spike? open Breakdown and click a label. you've got the latest 5,000 alerts here and all times are UTC.</p>
+ <h3>why are these together?</h3><p>same source IP or same host rule, with each gap inside your correlation window. critical, flagged or on your IP list? that's priority. filters narrow the table. the review still looks at the full incident.</p>
+ <h3>why does the time look off?</h3><p>the row shows the latest matching alert's time and scenario but the highest severity and risk in the group. even one pending alert keeps the group pending. click it for the timeline.</p><p>the sidebar counts all pending alerts in the snapshot. the charts count filtered alerts by receipt time before grouping.</p>
+ <h3>did the model actually answer?</h3><p>open Investigations. failed attempts show up there too. check the evidence before acting on a reply and check your provider for actual charges.</p>
+ <h3>where'd my SSH logins go?</h3><p>the status bar counts journal entries ALYA could read last scan. the table only shows saved findings. missing something? check journal access as the service user.</p>
+ <h3>what can i do here?</h3><p>operators can ask the model a question and open a restricted Vigil case if it's set up. mark alerts reviewed from the CLI. close this panel to let the table refresh every 30 seconds.</p>`;
 }
 async function refresh() {
   if (loading) return;
@@ -673,16 +674,16 @@ let activity;
 let activeCase;
 const decisions = {
   local_review:
-    "Host finding for local review. No automatic model request or IP ban.",
+    "check this one locally. no automatic model call or IP ban",
   flagged:
-    "Risk reached the flag threshold. Eligible high-risk assessments have no daily cap.",
-  below_threshold: "Risk fell below the configured activation threshold.",
-  cooldown: "An earlier flag for this IP suppressed a repeat escalation.",
-  disabled: "Automated scoring was disabled at arrival.",
-  deferred: "Resource mode paused model work when this alert arrived.",
-  budget_exhausted: "The shadow budget could not cover this assessment.",
+    "this hit your risk threshold. qualifying high-risk reviews have no daily cap",
+  below_threshold: "risk stayed below the threshold you set",
+  cooldown: "already flagged this IP. it's still on cooldown",
+  disabled: "scoring was off when this came in",
+  deferred: "your resource mode paused model calls when this came in",
+  budget_exhausted: "not enough left in the shadow budget for this one",
   would_activate:
-    "Shadow mode simulated an assessment without calling the provider.",
+    "shadow mode ran a simulation. no provider call",
 };
 
 function why(e) {
@@ -712,7 +713,7 @@ function showProgress(e) {
   const a = e.investigation;
   const reason =
     activity?.eventID === e.id && activity.manual_only
-      ? "Manual review only. This scenario is excluded from automatic model requests."
+      ? "you set this scenario to manual review. no automatic model calls"
       : why(e);
   const stage =
     activity?.event === e.id
@@ -827,7 +828,7 @@ function showBudget(thread) {
     $("stopAgent").hidden = !thread.controller;
     $("agent").hidden = !!thread.controller;
     $("agentNote").textContent = thread.controller
-      ? "Stopping cannot refund earlier requests."
+      ? "stopping now won't refund earlier calls"
       : activity?.disabled ||
         (activity?.remaining < 2
           ? "Two routine requests required."
@@ -888,11 +889,11 @@ function bindCase(e, serial, key = e.id) {
   }
   <section id="messages" aria-live="polite"></section>
   <form id="askForm">
-  <textarea rows="3" id="question" maxlength="1000" aria-label="Question for ALYA" placeholder="What evidence should I verify first?"></textarea>
+  <textarea rows="3" id="question" maxlength="1000" aria-label="Question for ALYA" placeholder="what should i check first?"></textarea>
   ${host ? '<label class="explain"><input type="checkbox" id="explain"> Ask model to explain this snapshot</label>' : ""}
   <div class="compose"><small id="cost" role="status"></small><button id="send" disabled>Send</button></div>
   ${host ? `<div class="agentControls"><button id="agent" type="button" disabled>Investigate with agent</button><button type="button" id="stopAgent" hidden>Stop review</button><small id="agentNote"></small></div>` : ""}
-  <p class="muted">${host ? "Send runs a local check. With the explanation box selected, Send shares this question and a snapshot with your model. Threat headlines stay local." : "Model requests send your question, two recent model exchanges and an alert summary."} Keep secrets out. Chat clears on reload.</p>
+  <p class="muted">${host ? "Send checks locally. tick the explanation box and your model gets the question and a snapshot. threat headlines stay here" : "your model gets the question, up to two recent model exchanges and an alert summary"} · keep keys out of chat. reloading clears it</p>
   </form>`;
   function switchTab(chat) {
     $("caseChat").hidden = !chat;
@@ -902,7 +903,7 @@ function bindCase(e, serial, key = e.id) {
     if (chat) $("question").focus();
   }
   if (host) {
-    $("question").placeholder = "Check what's happening on this server";
+    $("question").placeholder = "what's going on with my server?";
     $("agent").onclick = () => submit(true);
     $("stopAgent").onclick = () => thread.controller?.abort();
     $("explain").onchange = () => showBudget(thread);
@@ -1054,7 +1055,7 @@ function bindCase(e, serial, key = e.id) {
         });
       } else {
         thread.error =
-          "Connection lost. The request may have used a reservation.";
+          "lost the connection. that request might've counted already";
         thread.draft = question;
       }
     } finally {
@@ -1094,7 +1095,7 @@ function renderActivity(a) {
   );
   $("hostReports").textContent =
     h.journal === "off"
-      ? "Host journal collection is off. External reports are not being read."
+      ? "host journal is off so ALYA can't read external reports"
       : `Matching ClamAV, Falco or Suricata reports in the scan window: ${h.reports || "none observed"}. Missing reports can mean a quiet system, missing software or restricted journal access. Host findings require local review.`;
   const sensors = a.health.sensors;
   const status = $("sensorStatus");
@@ -1203,7 +1204,7 @@ async function pollActivity() {
     activity = null;
     $("health").hidden = false;
     $("health").textContent =
-      "Monitoring status unknown. Check the ALYA service.";
+      "can't tell if monitoring is up. check the ALYA service";
     $("scan").textContent = $("activity").textContent =
       "Scan status unavailable";
     if (activeCase?.serial === detailRequest) showBudget(activeCase.thread);
@@ -1222,7 +1223,7 @@ function bindVigil(e) {
   }
   if (e.vigil_state === "reserved") {
     panel.textContent =
-      "Vigil submission pending or unconfirmed. Check Vigil before taking further action.";
+      "still waiting on Vigil or missing confirmation. check Vigil before doing anything else";
     return;
   }
   if (!e.can_send_vigil) return;
@@ -1256,7 +1257,7 @@ function bindVigil(e) {
       }
       panel.textContent = "Vigil case · " + (await r.json()).case_id;
     } catch {
-      panel.textContent = "Connection lost. Check Vigil and reopen the alert.";
+      panel.textContent = "lost the connection. check Vigil first, then reopen the alert";
     }
   };
 }
