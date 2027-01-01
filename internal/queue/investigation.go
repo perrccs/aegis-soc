@@ -22,6 +22,12 @@ var ErrPaced = errors.New("automatic assessment interval active")
 // Reserve persists the attempt before network I/O. An interrupted request
 // still counts because the provider may have received it.
 func (q *Queue) Reserve(id uint, now time.Time, cost int, cooldown, interval time.Duration) (bool, error) {
+	return q.ReserveWithAudit(id, now, cost, cooldown, interval, nil)
+}
+
+// ReserveWithAudit records intent after eligibility checks but before consuming
+// an attempt. The callback runs under the queue lock and must not reenter it.
+func (q *Queue) ReserveWithAudit(id uint, now time.Time, cost int, cooldown, interval time.Duration, audit func() error) (bool, error) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	index := -1
@@ -55,6 +61,11 @@ func (q *Queue) Reserve(id uint, now time.Time, cost int, cooldown, interval tim
 	}
 	if paced {
 		return false, ErrPaced
+	}
+	if audit != nil {
+		if err := audit(); err != nil {
+			return false, fmt.Errorf("audit unavailable: %w", err)
+		}
 	}
 	e.Investigation = &Investigation{Started: now, Tokens: cost, State: "reserved"}
 	if err := q.save(func() { e.Investigation = nil }); err != nil {

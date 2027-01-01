@@ -47,7 +47,7 @@ func Mount(mux *http.ServeMux, addr net.Addr, q *queue.Queue, sched *scheduler.S
 	ui.Handle("GET /", http.FileServerFS(root))
 	ui.HandleFunc("GET /api/events", func(w http.ResponseWriter, r *http.Request) {
 		events, total := q.Latest(limit)
-		sweep := sched.Indicators()
+		sweep := sched.Indicators(events)
 		incidents := sched.Incidents(events, sweep)
 		for i := range events {
 			e := &events[i]

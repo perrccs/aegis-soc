@@ -105,7 +105,7 @@ func correlate(events []queue.Event, sweep IndicatorSweep, window time.Duration)
 func (s *Scheduler) reviewIncidents(ctx context.Context) {
 	s.phase("Reviewing related alerts")
 	events, _ := s.q.Latest(ReviewLimit)
-	sweep := s.Indicators()
+	sweep := s.Indicators(events)
 	groups := s.Incidents(events, sweep)
 	var ids []uint
 	cross := 0

@@ -53,6 +53,7 @@ const windows = {
 };
 const pageSize = 12;
 let exact = null,
+  indicatorsOff = true,
   matchesOnly = false;
 function review(e, serial, full) {
   const selected = events.find((x) => x.id === e.id);
@@ -254,6 +255,8 @@ function drawOverview() {
 }
 
 function render(resetPage = true) {
+  $("sweep").hidden = indicatorsOff && !matchesOnly;
+  $("showMatches").hidden = !matchesOnly && !events.some((e) => e.hit);
   $("showMatches").textContent = matchesOnly
     ? "Show all alerts"
     : "Show matches";
@@ -275,6 +278,7 @@ function render(resetPage = true) {
   );
   $("ranges").value = range;
   const query = $("search").value.trim().toLowerCase();
+  const alertID = /^#\d+$/.test(query) ? query.slice(1) : null;
   const filters = ["severity", "decision", "source"].filter((k) => $(k).value);
   $("nfilters").textContent =
     filters.filter((k) => k !== "source" || !sources[view]).length +
@@ -296,11 +300,13 @@ function render(resetPage = true) {
       ) &&
       (exact
         ? e[exact] === $("search").value
-        : !query ||
-          e.origin.toLowerCase().includes(query) ||
-          e.type.toLowerCase().includes(query) ||
-          finding(e).toLowerCase().includes(query) ||
-          String(e.id) === query.replace(/^#/, "")),
+        : alertID !== null
+          ? String(e.id) === alertID
+          : !query ||
+            e.origin.toLowerCase().includes(query) ||
+            e.type.toLowerCase().includes(query) ||
+            finding(e).toLowerCase().includes(query) ||
+            String(e.id) === query),
   );
   $("download").disabled = !visible.length;
   $("count").textContent = fmt(visible.length);
@@ -473,11 +479,10 @@ async function refresh() {
     for (const a of data.incidents) for (const id of a.events) byID.set(id, a);
     const sweep = data.indicators;
     const n = Object.keys(sweep.matches || {}).length;
-    $("sweep").hidden = sweep.state === "off";
-    if (!n) matchesOnly = false;
-    $("showMatches").hidden = !n;
-    $("sweepStatus").textContent =
-      sweep.state === "checked"
+    indicatorsOff = sweep.state === "off";
+    $("sweepStatus").textContent = indicatorsOff
+      ? "Local IP list is off. Clear the matches filter to view other alerts."
+      : sweep.state === "checked"
         ? "Local IP list · Matches: " +
           n +
           " in " +
@@ -758,10 +763,11 @@ function openAssistant(key = hostThreads[0]) {
     button.textContent = "Alert #" + id;
     button.onclick = async () => {
       const pending = detailRequest + 1;
-      const source = events.find((item) => item.id === id)?.origin;
+      const incident = events.find((item) => item.id === id)?.incident;
       await details(
-        events.filter((item) => item.origin === source),
+        incident ? events.filter((item) => item.incident === incident) : [],
         id,
+        !!incident,
       );
       if (pending === detailRequest) $("chatTab")?.click();
     };

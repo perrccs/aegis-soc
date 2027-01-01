@@ -13,6 +13,7 @@ type Health struct {
 func (s *Scheduler) Readiness(now time.Time) Health {
 	s.progressMu.RLock()
 	p := s.progress
+	indicators := s.sweep.State
 	s.progressMu.RUnlock()
 	problems := []string{}
 	switch {
@@ -20,6 +21,9 @@ func (s *Scheduler) Readiness(now time.Time) Health {
 		problems = append(problems, "Waiting for the first local scan.")
 	case now.Before(p.LastScan) || now.Sub(p.LastScan) > max(30*time.Second, 2*s.cfg.ScanDuration):
 		problems = append(problems, "Local scan overdue or system clock changed.")
+	}
+	if s.cfg.IndicatorFile != "" && indicators == "unavailable" {
+		problems = append(problems, "Local IP list unavailable. Check its format, path and permissions.")
 	}
 	if s.cfg.Journal && p.Journal == "error" {
 		problems = append(problems, "SSH collection failed. Check journal access and service logs.")

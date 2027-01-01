@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.16.1
+
+- Keep IP matches in sync with the loaded alerts. When matches disappear or checks are switched off, an active matches filter stays empty until you clear it.
+- Report an unavailable configured IP list in readiness and recover on the next successful scan.
+- Keep reopened chat timelines within one incident and match numeric `#ID` searches exactly.
+- Keep unsent assessments eligible for retry when an audit write fails. Refuse to save an event ID that would prevent queue recovery.
+
 ## v0.16.0
 
 - Group alerts by incident, show source-specific review steps and suggest a single priority alert for operator-confirmed Vigil handoff.

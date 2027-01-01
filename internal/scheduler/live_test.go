@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"alya-soc/internal/guard"
 	"alya-soc/internal/queue"
 	"alya-soc/internal/testutil"
 	"alya-soc/pkg/config"
@@ -79,6 +80,22 @@ func TestJournalAndLiveGate(t *testing.T) {
 	cfg.ModelKey = "dummy"
 	if calls.Load() != 0 {
 		t.Fatal("unexpected request")
+	}
+	access, err := guard.Open(path, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer access.Close()
+	s.SetAccess(access)
+	if err := os.Rename(path+".audit", path+".moved"); err != nil {
+		t.Fatal(err)
+	}
+	run()
+	if e, err := s.q.Lookup(0); err != nil || e.Investigation != nil || calls.Load() != 0 {
+		t.Fatal("audit failure consumed or sent an assessment", err)
+	}
+	if err := os.Rename(path+".moved", path+".audit"); err != nil {
+		t.Fatal(err)
 	}
 	run()
 	s = New(testutil.Queue(t, path), cfg)

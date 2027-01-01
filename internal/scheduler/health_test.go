@@ -80,3 +80,20 @@ func TestQueueReplacement(t *testing.T) {
 		t.Fatal("replacement changed", err)
 	}
 }
+
+func TestIndicatorReadinessRecovers(t *testing.T) {
+	dir := t.TempDir()
+	s := New(testutil.Queue(t, dir+"/events"), &config.Config{IndicatorFile: dir + "/list", ScanDuration: time.Minute})
+	s.progress.LastScan = time.Now()
+	s.scanIndicators()
+	if s.Readiness(time.Now()).Ready {
+		t.Fatal("missing configured indicators reported healthy")
+	}
+	if err := os.WriteFile(dir+"/list", []byte("192.0.2.1"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	s.scanIndicators()
+	if !s.Readiness(time.Now()).Ready {
+		t.Fatal("valid list did not restore readiness")
+	}
+}
