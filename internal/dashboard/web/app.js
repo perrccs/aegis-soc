@@ -276,6 +276,7 @@ function render(resetPage = true) {
   );
   $("ranges").value = range;
   const query = $("search").value.trim().toLowerCase();
+  const alertID = /^#\d+$/.test(query) ? query.slice(1) : null;
   const filters = ["severity", "decision", "source"].filter((k) => $(k).value);
   $("nfilters").textContent =
     filters.filter((k) => k !== "source" || !sources[view]).length +
@@ -297,11 +298,13 @@ function render(resetPage = true) {
       ) &&
       (exact
         ? e[exact] === $("search").value
-        : !query ||
-          e.origin.toLowerCase().includes(query) ||
-          e.type.toLowerCase().includes(query) ||
-          finding(e).toLowerCase().includes(query) ||
-          String(e.id) === query.replace(/^#/, "")),
+        : alertID !== null
+          ? String(e.id) === alertID
+          : !query ||
+            e.origin.toLowerCase().includes(query) ||
+            e.type.toLowerCase().includes(query) ||
+            finding(e).toLowerCase().includes(query) ||
+            String(e.id) === query),
   );
   $("download").disabled = !visible.length;
   $("count").textContent = fmt(visible.length);
