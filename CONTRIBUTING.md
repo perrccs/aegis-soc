@@ -1,6 +1,6 @@
 # contributing to ALYA
 
-found something weird? start with the smallest example that shows it. if it could expose private data, bypass access checks or affect someone’s server, follow [SECURITY.md](SECURITY.md#report-a-vulnerability) privately.
+found something weird? send the smallest example that still breaks. idc if the setup looks messy, i just need to be able to run it. if it could expose private data, bypass access checks or affect someone’s server, follow [SECURITY.md](SECURITY.md#report-a-vulnerability) privately.
 
 ## before opening an issue
 
@@ -26,8 +26,8 @@ use the [local lab](README.md#run-locally) for delivery changes. keep providers 
 
 ## sending a pull request
 
-target `main` and describe the behavior before and after. mention changes to defaults, network requests, permissions, storage and upgrade steps. update the guide if someone needs to do anything differently.
+aim the PR at `main`. tell me what changed. does it call anything new, need more permissions or write to disk? did the defaults change? if i need to do anything on upgrade, put that in the PR too. update the guide if someone needs to do anything differently.
 
 check your commit email before pushing. use your GitHub noreply address if you want it private. make sure you can contribute the code under the [MIT license](LICENSE) and preserve [third-party notices](THIRD-PARTY-LICENSES.md).
 
-For release builds, `./scripts/release.sh` packages committed HEAD for Linux amd64 and arm64 with the tracked example config, notices and SHA-256 checksums. Run it from a reviewed revision and verify the archives before publishing.
+building a release? `./scripts/release.sh` packages whatever's committed at `HEAD` for Linux amd64 and arm64. it includes the example config, notices and SHA-256 checksums. review the commit and check both archives before publishing. uncommitted fixes won't make it in
