@@ -79,7 +79,7 @@ func (s *Scheduler) investigate(ctx context.Context, events []queue.Event) bool 
 		if e.Investigation != nil || s.ManualOnly(e) || !s.HighRisk(e, time.Now()) {
 			continue
 		}
-		ok, err := s.q.Reserve(e.ID, time.Now(), c.TokenBudgetPerInc, c.Activation.CooldownDuration, c.Activation.AutomaticDuration)
+		ok, err := s.q.ReserveWithAudit(e.ID, time.Now(), c.TokenBudgetPerInc, c.Activation.CooldownDuration, c.Activation.AutomaticDuration, func() error { return s.record("automatic.assessment.requested", e.ID) })
 		if errors.Is(err, queue.ErrPaced) {
 			metrics.Inc("alya_automatic_deferred_total")
 			return true
@@ -90,10 +90,6 @@ func (s *Scheduler) investigate(ctx context.Context, events []queue.Event) bool 
 		}
 		if !ok {
 			continue
-		}
-		if err := s.record("automatic.assessment.requested", e.ID); err != nil {
-			log.Print("Audit unavailable")
-			return false
 		}
 		kind := "CrowdSec alert"
 		if e.Source == "journal" {
