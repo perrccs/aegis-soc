@@ -254,6 +254,7 @@ function drawOverview() {
 }
 
 function render(resetPage = true) {
+  $("showMatches").hidden = !matchesOnly && !events.some((e) => e.hit);
   $("showMatches").textContent = matchesOnly
     ? "Show all alerts"
     : "Show matches";
@@ -474,8 +475,7 @@ async function refresh() {
     const sweep = data.indicators;
     const n = Object.keys(sweep.matches || {}).length;
     $("sweep").hidden = sweep.state === "off";
-    if (!n) matchesOnly = false;
-    $("showMatches").hidden = !n;
+    if (sweep.state === "off") matchesOnly = false;
     $("sweepStatus").textContent =
       sweep.state === "checked"
         ? "Local IP list · Matches: " +
