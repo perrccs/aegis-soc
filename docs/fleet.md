@@ -27,7 +27,7 @@ ansible-playbook -i local/hosts.yml deploy/fleet/site.yml --limit web01 --tags e
 
 the stock nftables bouncer applies CrowdSec decisions independently of ALYA. no model receives firewall privileges. the play stops on missing evidence. for an IPv4-only deployment use `-e alya_require_ipv6=false`. empty decision feeds may have no rule yet. custom tables, set-only mode and proxy bouncers require separate verification
 
-check `sudo cscli decisions list`, `sudo cscli bouncers list` and `sudo nft list ruleset` on that host. confirm an expected decision reaches the right set and verify packet handling from a controlled test client. an installed rule alone can't prove end-to-end blocking. check forwarding and container paths separately. A failed check leaves the installed bouncer in place. use console access and your firewall recovery plan if connectivity changes. expand the limit only after verification
+check `sudo cscli decisions list`, `sudo cscli bouncers list` and `sudo nft list ruleset` on that host. confirm an expected decision reaches the right set and verify packet handling from a controlled test client. an installed rule alone can't prove end-to-end blocking. check forwarding and container paths separately. a failed check leaves the installed bouncer in place. use console access and your firewall recovery plan if connectivity changes. expand the limit only after verification
 
 ## rolling binary updates
 

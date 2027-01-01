@@ -20,7 +20,7 @@ The MIT license for ALYA excludes these engines, images, dependencies and rule s
 
 the idea for the alert explorer came from [CrowdSec Console](https://docs.crowdsec.net/) for grouping and filtering, and [Vigil](https://github.com/Vigil-SOC/vigil) for incident review. the screenshots show the ALYA dashboard with synthetic data. the adapters use public API formats and communicate with separately configured services
 
-the optional headline reader uses the [Microsoft threat intelligence feed](https://www.microsoft.com/en-us/security/blog/topic/threat-intelligence/feed/). headlines remain attributed to Microsoft
+the optional headline reader uses the [Microsoft Threat Intelligence feed](https://www.microsoft.com/en-us/security/blog/topic/threat-intelligence/feed/). headlines remain attributed to Microsoft
 
 ## design references
 

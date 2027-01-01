@@ -24,7 +24,7 @@ edit the local file, then restart with `./scripts/run.sh`. Git ignores this file
 | setting | recommendation |
 | --- | --- |
 | `allowlist` | the sample allowlists only IPv4 loopback. review any local overrides. use individual IP addresses. CIDR ranges are unsupported. matches still get recorded and affect only ALYA routing. |
-| `crowdsec_webhook_addr` | keep `127.0.0.1:9001` for a local sender. A container has its own loopback unless it shares the host network. |
+| `crowdsec_webhook_addr` | keep `127.0.0.1:9001` for a local sender. a container has its own loopback unless it shares the host network. |
 | `listen_addr` | keep `127.0.0.1:8088` for local metrics. use an authenticated proxy for remote access. |
 | `queue_path` | use a private local directory and one writer per file. leave the adjacent `.lock` file in place. Linux releases the lock when the writer exits. avoid shared storage. |
 | `resource_mode` | leave `normal` for the initial test. in `critical` and `offline` the scheduler records deferral for qualifying alerts. events still accumulate. the current level 1 path behaves the same in `economy` and `normal`. |
@@ -33,7 +33,7 @@ set `ALYA_PROVIDER_DIR=off` during local tests. follow the [security setup](SECU
 
 ## tune local checks
 
-i'd leave `scan_interval` at the default `15m` to start. you can go down to `1s` for testing tho. the lookback is one hour or one interval, whichever is longer. watch `alya_scans_total` for completed checks and `alya_scan_findings_total` for findings. an unchanged finding stays quiet until restart. A new pending alert from that source can trigger another log entry
+i'd leave `scan_interval` at the default `15m` to start. you can go down to `1s` for testing tho. the lookback is one hour or one interval, whichever is longer. watch `alya_scans_total` for completed checks and `alya_scan_findings_total` for findings. an unchanged finding stays quiet until restart. a new pending alert from that source can trigger another log entry
 
 existing local JSON files override the sample. set `ai_activation.shadow_mode` to false for immediate local flags. verify with two high alerts from one source using different scenarios. the second should say `flagged` on a fresh queue. use a fresh queue and no key for this test
 
@@ -51,7 +51,7 @@ each scan reads up to 5,000 recent SSH entries over the longer of 30 minutes and
 
 ### model setup and spending limits
 
-choose a [provider profile](README.md#choose-a-model-provider) for a compatible hosted or local model. start with a synthetic queue and confirm the host in main chat. for a local model, check response time against the 30-second timeout before enabling automatic reviews. A slow model can still consume compute after the client disconnects
+choose a [provider profile](README.md#choose-a-model-provider) for a compatible hosted or local model. start with a synthetic queue and confirm the host in main chat. for a local model, check response time against the 30-second timeout before enabling automatic reviews. a slow model can still consume compute after the client disconnects
 
 use a separate profile and a scoped key for each remote service. see [credential safety](SECURITY.md#model-credentials)
 
@@ -61,7 +61,7 @@ the model receives a generic event category, severity, score, same-source event 
 
 routine chat defaults to six attempts per UTC day across the queue. set `ai_activation.daily_request_limit` to adjust it. automatic investigations and manual follow-ups on active high-risk events have no daily cap. the default eligibility window is one hour. reviewed events lose the exemption. provider billing and rate limits still apply. restrict webhook access because forged alerts can generate costs
 
-the automatic worker records one reservation per attempt and observes a per-IP cooldown. the first critical escalation can pass an earlier noncritical cooldown. the global request interval still applies. A failed or interrupted request keeps its reservation and is never retried automatically. three consecutive failures pause requests for 30 minutes. changing queue files resets the history. monitor `alya_model_requests_total` and `alya_model_errors_total`
+the automatic worker records one reservation per attempt and observes a per-IP cooldown. the first critical escalation can pass an earlier noncritical cooldown. the global request interval still applies. a failed or interrupted request keeps its reservation and is never retried automatically. three consecutive failures pause requests for 30 minutes. changing queue files resets the history. monitor `alya_model_requests_total` and `alya_model_errors_total`
 
 ### tuning automatic review
 
@@ -96,16 +96,16 @@ curl -u viewer -fsS http://127.0.0.1:8088/metrics
 
 ## readiness failures
 
-poll [service health](README.md#service-health) from a separate local monitor. treat timeouts and HTTP 503 as reasons to investigate. avoid automatic restarts on storage warnings. A partial snapshot blocks startup. enable `require_existing_state` after provisioning to cover loss of the entire volume
+poll [service health](README.md#service-health) from a separate local monitor. treat timeouts and HTTP 503 as reasons to investigate. avoid automatic restarts on storage warnings. a partial snapshot blocks startup. enable `require_existing_state` after provisioning to cover loss of the entire volume
 
 - **Scan overdue** — check the clock, process load, available storage and service logs. on startup allow the first scan to finish
 - **SSH collection failed** — check journal access under the service account and look for storage errors. verify a known event against the actual journal
 - **Queue or audit changed** — keep CrowdSec enforcement running. pause notification delivery if possible, stop ALYA and preserve both the active and moved files. check for log rotation, a restore, permission changes or another writer. identify the authoritative snapshot and its matching audit history and credentials before restarting. never clear the audit log to silence a warning
-- **Write failed** — check free space, ownership and filesystem errors. A directory sync failure after replacement leaves the latest snapshot visible with uncertain durability. writes stop. check the disk and inspect the snapshot, reservations and external deliveries before restarting. after repair, verify successful delivery and readiness. reconcile missed events with CrowdSec. ALYA can't guarantee that the sender will retry
+- **Write failed** — check free space, ownership and filesystem errors. a directory sync failure after replacement leaves the latest snapshot visible with uncertain durability. writes stop. check the disk and inspect the snapshot, reservations and external deliveries before restarting. after repair, verify successful delivery and readiness. reconcile missed events with CrowdSec. ALYA can't guarantee that the sender will retry
 
 ## protect the queue
 
-the service and each review command load the entire snapshot into memory. the list limit only controls output. marking events reviewed doesn't reclaim space. there is no automatic expiration or deduplication. repeated deliveries create separate records. A growing queue increases memory use and the cost of every write
+the service and each review command load the entire snapshot into memory. the list limit only controls output. marking events reviewed doesn't reclaim space. there is no automatic expiration or deduplication. repeated deliveries create separate records. a growing queue increases memory use and the cost of every write
 
 1. before maintenance, pause notification delivery and account for alerts the sender may need to replay. stop ALYA. leave CrowdSec enforcement running
 2. Copy the stopped queue, its `.host-state` baseline if enabled, its audit log and the associated private credentials to protected backup storage. verify the copy with `cmp` and keep it under the same access controls as the original. Messages can contain sensitive log data
