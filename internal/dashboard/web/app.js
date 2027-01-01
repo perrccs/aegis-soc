@@ -761,10 +761,11 @@ function openAssistant(key = hostThreads[0]) {
     button.textContent = "Alert #" + id;
     button.onclick = async () => {
       const pending = detailRequest + 1;
-      const source = events.find((item) => item.id === id)?.origin;
+      const incident = events.find((item) => item.id === id)?.incident;
       await details(
-        events.filter((item) => item.origin === source),
+        incident ? events.filter((item) => item.incident === incident) : [],
         id,
+        !!incident,
       );
       if (pending === detailRequest) $("chatTab")?.click();
     };
