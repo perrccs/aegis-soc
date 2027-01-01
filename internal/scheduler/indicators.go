@@ -16,13 +16,14 @@ const ReviewLimit = 5000
 
 // Published sweeps are immutable. Never expose the list itself or file errors.
 type IndicatorSweep struct {
+	scanned map[uint]bool
 	State   string        `json:"state"`
 	Checked time.Time     `json:"checked"`
 	Count   int           `json:"count"`
 	Matches map[uint]bool `json:"matches,omitempty"`
 }
 
-func (s *Scheduler) Indicators() IndicatorSweep {
+func (s *Scheduler) Indicators(events []queue.Event) IndicatorSweep {
 	if s == nil || s.cfg.IndicatorFile == "" {
 		return IndicatorSweep{State: "off"}
 	}
@@ -31,7 +32,21 @@ func (s *Scheduler) Indicators() IndicatorSweep {
 	if s.sweep.State == "" {
 		return IndicatorSweep{State: "waiting"}
 	}
-	return s.sweep
+	// Alerts can roll out of the console before the next scheduled scan.
+	// Only report results for IDs shared by both snapshots.
+	view := IndicatorSweep{State: s.sweep.State, Checked: s.sweep.Checked}
+	if view.State == "checked" {
+		view.Matches = make(map[uint]bool)
+		for _, e := range events {
+			if s.sweep.scanned[e.ID] {
+				view.Count++
+			}
+			if s.sweep.Matches[e.ID] {
+				view.Matches[e.ID] = true
+			}
+		}
+	}
+	return view
 }
 
 func (s *Scheduler) scanIndicators() {
@@ -77,12 +92,13 @@ func checkIndicators(path string, events []queue.Event) IndicatorSweep {
 	if len(ips) == 0 {
 		return fail
 	}
-	out := IndicatorSweep{State: "checked", Checked: fail.Checked, Matches: map[uint]bool{}}
+	out := IndicatorSweep{scanned: map[uint]bool{}, State: "checked", Checked: fail.Checked, Matches: map[uint]bool{}}
 	for _, e := range events {
 		if e.Source == "host" {
 			continue
 		}
 		if ip, err := netip.ParseAddr(e.SrcIP); err == nil && ip.Zone() == "" {
+			out.scanned[e.ID] = true
 			out.Count++
 			if ips[ip.Unmap()] {
 				out.Matches[e.ID] = true
