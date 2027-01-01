@@ -2,9 +2,11 @@
 
 [back to the guide](../README.md) · [settings](#settings) · [metrics](#service-metrics) · [capacity](#capacity-planning) · [source map](#source-map) · [delivery lab](#delivery-lab)
 
+looking for that one setting you changed and forgot about? check the config ALYA actually loaded first. editing the sample won't do much if you've got a local override
+
 ## settings
 
-these are the [sample defaults](../configs/alya.json). check [which config is active](../README.md#configure-a-real-host) before editing.
+these are the [sample defaults](../configs/alya.json). check [which config is active](../README.md#configure-a-real-host) before editing
 
 | setting | sample value | what to verify |
 | --- | --- | --- |
@@ -81,7 +83,7 @@ check the queue size. ALYA keeps every event in memory and writes a replacement 
 - one writer per file. keep private backups outside Git
 - plan downtime before rewriting the snapshot gets painfully slow
 - when archiving, keep unresolved events and recent reservations. a fresh file starts over on IDs and spending history
-- follow the [queue maintenance guide](../RECOMMENDATIONS.md#protect-the-queue) for backup and restoration steps.
+- follow the [queue maintenance guide](../RECOMMENDATIONS.md#protect-the-queue) for backup and restoration steps
 
 nothing expires automatically. if you move storage later, keep the review status, journal cursors, reservations and case references with the events
 
@@ -103,7 +105,7 @@ pick one alert and follow it through these files
 
 ## delivery lab
 
-finish [steps 1–5 of the local lab](../README.md#run-locally) first. keep the same two terminals and temporary directory open.
+finish [steps 1–5 of the local lab](../README.md#run-locally) first. keep the same two terminals and temporary directory open
 
 the next test separates a valid webhook token from a successful delivery. we'll use the same temporary queue so you can also see which state survives a restart
 
@@ -152,4 +154,4 @@ the [audit log](../SECURITY.md#isolation-and-audit) records authentication befor
 
 one more check. run `./scripts/run.sh --config "$lab/config.json" show 2` again. the old review should still be there even though the counters started over
 
-stop terminal A with Ctrl+C when you're done. the temporary directory still has the test credentials. keep it private and clean up that specific lab directory when you're finished with the records
+stop terminal A with ctrl+C when you're done. the temporary directory still has the test credentials. keep it private and clean up that specific lab directory when you're finished with the records
