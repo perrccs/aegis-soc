@@ -10,7 +10,7 @@
 
 ## Install the stack
 
-These examples use v0.15.0. [Check the migration steps](#upgrading-to-v0150) before replacing an existing installation.
+These examples use v0.17.0. [Check the migration steps](#upgrading-to-v0150) before replacing an existing installation.
 
 Use a trusted Linux release from v0.11.0 onward. If building from source, run `./scripts/build.sh` as a normal user first. Verify the download and keep the extracted directory away from other writers. The installer runs with administrator permissions.
 
@@ -31,6 +31,26 @@ With the shipped config, open http://127.0.0.1:8088/ locally. The default operat
 For existing installations, back up state first. Reinstalling replaces the binary, preserves existing config, unit and journal drop-in files and leaves explicit false settings alone. Inspect customized service paths and ensure `scan_host_journal` is enabled. Managed files and mounts live under `/opt/alya-sensors`. Keep this directory in place. You can remove the extracted release after verifying startup. A previous checkout-based sensor pair needs `./scripts/sensors down` from the old checkout before migration. Plan for a monitoring gap.
 
 Use `sudo ./scripts/install --core-only` for existing native sensors or hosts without Docker. This skips the Docker and journal grant steps. It leaves existing grants and containers alone. Check journal permissions separately. To disable both readers set `scan_host_journal` and `scan_ssh_journal` to false in the active configuration and restart ALYA.
+
+## Managed sensor watchdog
+
+Full and offline installs from v0.17.0 enable `alya-watchdog.timer` and take an initial sample. Upgrade an existing full installation by backing up state and rerunning the full installer. A binary swap alone leaves the watchdog off. Core-only installs skip setup and leave any previously installed timer and drop-in in place.
+
+Every minute a separate root systemd job checks the two named containers against the expected sensor label, pinned image ID, process state and Docker health when available. The Docker socket grants administrator-level control. Keep the job, its Python file and the pin manifest under administrator ownership. The ALYA service only reads the timestamp and fixed status names from `/run/alya-watchdog/status.json`. It needs no Docker group membership. Container state is visible to local users.
+
+Open **Host monitoring** or use **Check sensors** in local chat. A stopped, paused, restarting, unexpected or unavailable sensor, a failed health check or a missing, future-dated or older-than-three-minute sample makes `/-/ready` return 503. Recovery is automatic after a fresh good sample. A running process can still miss traffic. Verify [delivery](#start-both-sensors) independently. The job never restarts containers, contacts a model or modifies firewall rules.
+
+If readiness fails, inspect these on the host. Check Docker access and the pins for an unexpected identity. A stale sample points to the timer, job or host clock.
+
+```bash
+sudo systemctl status alya-watchdog.timer
+sudo journalctl -u alya-watchdog.service -n 20 --no-pager
+sudo /opt/alya-sensors/scripts/sensors status
+sudo systemctl start alya-watchdog.service
+cat /run/alya-watchdog/status.json
+```
+
+If permanently retiring the pair, disable the timer with `sudo systemctl disable --now alya-watchdog.timer`, move `/etc/systemd/system/alya-soc.service.d/40-watchdog.conf` outside the drop-in directory, then run `sudo systemctl daemon-reload` and `sudo systemctl restart alya-soc`. A full reinstall restores the managed watchdog files.
 
 ## One download for several servers
 
