@@ -195,7 +195,7 @@ run `uname -m` to check your machine. pick `amd64` for `x86_64` or `arm64` for `
 
 ```bash
 sha256sum --ignore-missing -c SHA256SUMS &&
-unzip alya-soc-v0.16.0-linux-amd64.zip &&
+unzip alya-soc-v0.16.1-linux-amd64.zip &&
 ./alya --version
 ```
 
@@ -203,7 +203,7 @@ unzip alya-soc-v0.16.0-linux-amd64.zip &&
 
 ```bash
 sha256sum --ignore-missing -c SHA256SUMS &&
-tar -xzf alya-soc-v0.16.0-linux-amd64.tar.gz &&
+tar -xzf alya-soc-v0.16.1-linux-amd64.tar.gz &&
 ./alya --version
 ```
 
