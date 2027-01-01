@@ -1,15 +1,15 @@
 ## what changed and why
 
-<!-- Link the issue if there is one. Describe the behavior before and after. -->
+<!-- what happened before? what happens now? link the issue if there's one -->
 
 ## how i tested it
 
-<!-- List commands, results and anything still unverified. Use synthetic data only. -->
+<!-- what did you run and did it work? if you skipped something say what and why. fake data only pls -->
 
-## deployment impact
+## what changes on my server
 
-<!-- Mention changes to defaults, permissions, provider traffic, stored data and rollback. -->
+<!-- any new defaults, permissions, provider calls or files? how do i roll it back? -->
 
-- [ ] I checked the diff for credentials and personal data.
-- [ ] I ran the relevant tests and explained any gaps above.
-- [ ] I updated documentation and third-party notices where needed.
+- [ ] i checked the diff for keys and personal info
+- [ ] i ran the tests that apply here and listed anything i couldn't check
+- [ ] i updated the docs and third-party notices where needed

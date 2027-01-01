@@ -1,22 +1,22 @@
-name: Feature request
-description: Suggest a change to monitoring, review or deployment
+name: feature request
+description: got an idea for monitoring, reviewing alerts or setting things up?
 body:
   - type: markdown
     attributes:
-      value: Keep private infrastructure details and credentials out of this issue.
+      value: skip the real server details and keys. this issue is public
   - type: textarea
     id: problem
     attributes:
-      label: What are you trying to do?
+      label: what are you trying to do?
     validations:
       required: true
   - type: textarea
     id: outcome
     attributes:
-      label: How would you know the change works?
+      label: how would you tell if it worked?
     validations:
       required: true
   - type: textarea
     id: impact
     attributes:
-      label: Would this need more permissions, external requests or storage?
+      label: would this need more permissions, external requests or storage?
