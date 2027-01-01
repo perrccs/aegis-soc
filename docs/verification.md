@@ -14,15 +14,15 @@ the Go suite uses local HTTP and TLS fixtures for Chat Completions, Responses, A
 
 the Linux build passed Go vet, race-enabled tests and the README local lab. TLS test servers checked request paths, payloads, authentication headers and response parsing. tests also covered unsafe profile files, mixed credentials, oversized replies, redirects and stale browser sessions
 
-A chromium operator submitted a question through the built dashboard to a loopback test server. the request omitted authentication headers, source IP and raw alert content. the reply appeared in chat. browser checks also exercised viewer restrictions, webhook replay protection, readiness recovery and a test Vigil endpoint. no paid model, production key or live third-party inference endpoint was used. the full upstream integration results below are from v0.8.0
+a Chromium operator submitted a question through the built dashboard to a loopback test server. the request omitted authentication headers, source IP and raw alert content. the reply appeared in chat. browser checks also exercised viewer restrictions, webhook replay protection, readiness recovery and a test Vigil endpoint. no paid model, production key or live third-party inference endpoint was used. the full upstream integration results below are from v0.8.0
 
 ## integration environment
 
-ALYA v0.8.0 was tested with synthetic alerts on Linux. the integration test ran the official CrowdSec v1.8.3 Linux release, the ALYA binary and the [Vigil API at 9148923](https://github.com/Vigil-SOC/vigil/tree/9148923fbed6232ee4f02cf0266e8a356ac3431d). Vigil used a fresh PostgreSQL 16 database migrated with its own upgrade command, its application database role and redis. the test used separate credentials for the submitting account, intended reader and unrelated user
+ALYA v0.8.0 was tested with synthetic alerts on Linux. the integration test ran the official CrowdSec v1.8.3 Linux release, the ALYA binary and the [Vigil API at 9148923](https://github.com/Vigil-SOC/vigil/tree/9148923fbed6232ee4f02cf0266e8a356ac3431d). Vigil used a fresh PostgreSQL 16 database migrated with its own upgrade command, its application database role and Redis. the test used separate credentials for the submitting account, intended reader and unrelated user
 
 ## v0.8.0 end-to-end and restart tests
 
-the CrowdSec local API returned 201 for a synthetic IP alert. its HTTP plugin delivered the notification to ALYA. an authenticated chromium operator opened a restricted Vigil case. the intended reader received 200 and the sender and unrelated account each received 404. the case contained no source IP. after restart with `require_existing_state` enabled, the link remained visible and the Vigil log still contained one successful creation. Vigil reported no default SLA
+the CrowdSec local API returned 201 for a synthetic IP alert. its HTTP plugin delivered the notification to ALYA. an authenticated Chromium operator opened a restricted Vigil case. the intended reader received 200 and the sender and unrelated account each received 404. the case contained no source IP. after restart with `require_existing_state` enabled, the link remained visible and the Vigil log still contained one successful creation. Vigil reported no default SLA
 
 with the service stopped, the test removed each of the seven state components separately. startup failed without recreating any missing component. the strict setting also prevented writes to an absent data path. ALYA saw no recent SSH records in this VM. production log parsing, live model inference and firewall enforcement were outside this test
 
@@ -36,13 +36,13 @@ the local alert lab and Vigil request schema check passed
 
 ## v0.6.0 regression checks
 
-A local HTTP test held an inference request open while the scanner completed another pass. the test also verified priority ordering, manual-only routing and processing of a deferred alert. A separate test reopened the same queue and verified that the next reservation respected the original interval
+a local HTTP test held an inference request open while the scanner completed another pass. the test also verified priority ordering, manual-only routing and processing of a deferred alert. a separate test reopened the same queue and verified that the next reservation respected the original interval
 
 the browser check exercised sign-in, roles, webhook authentication, replay rejection and operator confirmation against a local test endpoint using Vigil’s request schema. the isolated README lab processed four alerts with zero model calls
 
 ## v0.5.2 retest
 
-the updated binary passed a second test with the same CrowdSec and Vigil versions. CrowdSec accepted a synthetic machine alert (HTTP 201). the HTTP notification reached ALYA. A chromium session signed in as the operator and opened a restricted case (HTTP 200). Vigil returned 200 to the reader and 404 to both other accounts. the case contained no test IP. the SSH reader reported no visible recent entries in this environment
+the updated binary passed a second test with the same CrowdSec and Vigil versions. CrowdSec accepted a synthetic machine alert (HTTP 201). the HTTP notification reached ALYA. a Chromium session signed in as the operator and opened a restricted case (HTTP 200). Vigil returned 200 to the reader and 404 to both other accounts. the case contained no test IP. the SSH reader reported no visible recent entries in this environment
 
 the regression suite covers a busy webhook port with a pending high-risk alert, invalid configuration, unsafe queue permissions, duplicate IDs and incomplete journal reads. run `./scripts/check.sh` for formatting, vet, race tests and a local build
 
@@ -51,12 +51,12 @@ the regression suite covers a busy webhook port with a pending high-risk alert, 
 | check | result |
 | --- | --- |
 | CrowdSec plugin | the stock HTTP plugin delivered a synthetic alert through the [example template](../README.md#notification-format). |
-| CrowdSec local API | A local machine authenticated, submitted a synthetic IP alert and received HTTP 201. A notification profile delivered it to ALYA. |
+| CrowdSec local API | a local machine authenticated, submitted a synthetic IP alert and received HTTP 201. a notification profile delivered it to ALYA. |
 | ALYA | the dashboard showed the pending medium alert with risk 40. inference was disabled. |
 | Vigil case creation | operator confirmation returned a case ID. the intended reader fetched the restricted case with HTTP 200. the alert IP was absent. |
 | access control | Vigil returned HTTP 404 for both the submitting account and an unrelated account. both had general case permissions. |
 | restart | reopening the same alert after restarting ALYA retained the link. the Vigil log showed one successful case creation. |
-| interrupted submission | A submission while Vigil was unavailable stayed unconfirmed. ALYA retained the reservation to prevent automatic resubmission. |
+| interrupted submission | a submission while Vigil was unavailable stayed unconfirmed. ALYA retained the reservation to prevent automatic resubmission. |
 | model service | the public model catalog listed the configured model. completion requests were tested with a local test server. paid inference and account access remain unverified. |
 
 Vigil logged that the restricted case opened without a default SLA. verify ownership and deadlines inside Vigil if your process depends on them. the case ID confirms creation only

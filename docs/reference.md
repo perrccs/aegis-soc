@@ -154,4 +154,4 @@ the [audit log](../SECURITY.md#isolation-and-audit) records authentication befor
 
 one more check. run `./scripts/run.sh --config "$lab/config.json" show 2` again. the old review should still be there even though the counters started over
 
-stop terminal A with ctrl+C when you're done. the temporary directory still has the test credentials. keep it private and clean up that specific lab directory when you're finished with the records
+stop terminal A with Ctrl+C when you're done. the temporary directory still has the test credentials. keep it private and clean up that specific lab directory when you're finished with the records

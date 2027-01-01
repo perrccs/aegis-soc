@@ -16,7 +16,7 @@ these examples use v0.17.0. [check the migration steps](#upgrading-to-v0150) bef
 
 use a trusted Linux release from v0.11.0 onward. if building from source, run `./scripts/build.sh` as a normal user first. verify the download and keep the extracted directory away from other writers. the installer runs with administrator permissions
 
-check for systemd, systemd-journald, Python 3.9+ at /usr/bin/python3, a running local rootful Docker engine managed by docker.service, and a kernel with BTF and modern eBPF support. review [host prerequisites and capabilities](#start-both-sensors) before choosing an interface. ALYA can pick the interface for you if there's exactly one IPv4 default interface. only monitor traffic you are authorized to inspect
+check for systemd, systemd-journald, Python 3.9+ at /usr/bin/python3, a running local rootful Docker Engine managed by docker.service, and a kernel with BTF and modern eBPF support. review [host prerequisites and capabilities](#start-both-sensors) before choosing an interface. ALYA can pick the interface for you if there's exactly one IPv4 default interface. only monitor traffic you are authorized to inspect
 
 ```bash
 sudo ./scripts/install
@@ -30,19 +30,19 @@ the installer enables Docker at boot and starts both containers with Docker's un
 
 with the shipped config, open http://127.0.0.1:8088/ locally. the default operator credential is in `/var/lib/alya-soc/data/events.json.access/operator`. keep it private. check [delivery](#verify-delivery) before relying on the panel. the installer checks initial startup only. if a later step fails, earlier changes can remain active
 
-for existing installations, back up state first. reinstalling replaces the binary, preserves existing config, unit and journal drop-in files and leaves explicit false settings alone. inspect customized service paths and ensure `scan_host_journal` is enabled. managed files and mounts live under `/opt/alya-sensors`. keep this directory in place. you can remove the extracted release after verifying startup. A previous checkout-based sensor pair needs `./scripts/sensors down` from the old checkout before migration. plan for a monitoring gap
+for existing installations, back up state first. reinstalling replaces the binary, preserves existing config, unit and journal drop-in files and leaves explicit false settings alone. inspect customized service paths and ensure `scan_host_journal` is enabled. managed files and mounts live under `/opt/alya-sensors`. keep this directory in place. you can remove the extracted release after verifying startup. a previous checkout-based sensor pair needs `./scripts/sensors down` from the old checkout before migration. plan for a monitoring gap
 
 use `sudo ./scripts/install --core-only` for existing native sensors or hosts without Docker. this skips the Docker and journal grant steps. it leaves existing grants and containers alone. check journal permissions separately. to disable both readers set `scan_host_journal` and `scan_ssh_journal` to false in the active configuration and restart ALYA
 
 ## managed sensor watchdog
 
-full and offline installs from v0.17.0 enable `alya-watchdog.timer` and take an initial sample. upgrade an existing full installation by backing up state and rerunning the full installer. A binary swap alone leaves the watchdog off. Core-only installs skip setup and leave any previously installed timer and drop-in in place
+full and offline installs from v0.17.0 enable `alya-watchdog.timer` and take an initial sample. upgrade an existing full installation by backing up state and rerunning the full installer. a binary swap alone leaves the watchdog off. Core-only installs skip setup and leave any previously installed timer and drop-in in place
 
 so how does ALYA know if a sensor died? every minute a separate systemd job runs as root and checks the two named containers against the expected sensor label, pinned image ID, process state and Docker health when available. the Docker socket grants administrator-level control. keep the job, its Python file and the pin manifest under administrator ownership. the ALYA service only reads the timestamp and fixed status names from `/run/alya-watchdog/status.json`. it needs no Docker group membership. container state is visible to local users
 
 open **Host monitoring** or use **Check sensors** in local chat. a stopped, paused, restarting, unexpected or unavailable sensor, a failed health check or a missing, future-dated or older-than-three-minute sample makes `/-/ready` return 503. recovery is automatic after a fresh good sample. both say running? good. you can still miss traffic tho. verify [delivery](#start-both-sensors) independently. the job never restarts containers, contacts a model or modifies firewall rules
 
-if readiness fails, inspect these on the host. check Docker access and the pins for an unexpected identity. A stale sample points to the timer, job or host clock
+if readiness fails, inspect these on the host. check Docker access and the pins for an unexpected identity. a stale sample points to the timer, job or host clock
 
 ```bash
 sudo systemctl status alya-watchdog.timer
@@ -52,7 +52,7 @@ sudo systemctl start alya-watchdog.service
 cat /run/alya-watchdog/status.json
 ```
 
-if permanently retiring the pair, disable the timer with `sudo systemctl disable --now alya-watchdog.timer`, move `/etc/systemd/system/alya-soc.service.d/40-watchdog.conf` outside the drop-in directory, then run `sudo systemctl daemon-reload` and `sudo systemctl restart alya-soc`. A full reinstall restores the managed watchdog files
+if permanently retiring the pair, disable the timer with `sudo systemctl disable --now alya-watchdog.timer`, move `/etc/systemd/system/alya-soc.service.d/40-watchdog.conf` outside the drop-in directory, then run `sudo systemctl daemon-reload` and `sudo systemctl restart alya-soc`. a full reinstall restores the managed watchdog files
 
 ## one download for several servers
 
@@ -78,7 +78,7 @@ replace eno1 with the selected device. the first offline setup imports the cache
 
 ## start both sensors
 
-use a Linux amd64 or arm64 host you administer with Python 3.9+, local rootful Docker engine, systemd-journald and a modern eBPF-capable kernel with BTF. allow space for two images, rules and Docker layers. an offline archive needs additional space. check memory and CPU under normal load before leaving the pair enabled
+use a Linux amd64 or arm64 host you administer with Python 3.9+, local rootful Docker Engine, systemd-journald and a modern eBPF-capable kernel with BTF. allow space for two images, rules and Docker layers. an offline archive needs additional space. check memory and CPU under normal load before leaving the pair enabled
 
 run these checks as a trusted Docker administrator from a persistent checkout. Docker access is powerful enough to control the host. keep it away from the ALYA service account
 
@@ -128,7 +128,7 @@ systemctl show alya-soc.service -p SupplementaryGroups
 
 to revoke this grant remove just that drop-in, reload systemd and restart the service. check for other grants too
 
-**No findings?** check the selected interface, service permissions, journal retention and rate limits. Falco emits warnings and higher. Suricata sends EVE alerts to stdout. normal packets, encrypted content, unmatched activity and traffic outside that interface can all leave the panel empty. A running container proves neither event delivery nor protection. for blocking, verify CrowdSec and its bouncer independently
+**No findings?** check the selected interface, service permissions, journal retention and rate limits. Falco emits warnings and higher. Suricata sends EVE alerts to stdout. normal packets, encrypted content, unmatched activity and traffic outside that interface can all leave the panel empty. a running container proves neither event delivery nor protection. for blocking, verify CrowdSec and its bouncer independently
 
 **BTF or capture denied?** check kernel, VM and container policy with the host administrator. avoid privileged mode. use supported native sensors or stick to the built-in checks if the platform restricts monitoring
 
@@ -173,7 +173,7 @@ to remove the pair, run `./scripts/sensors down`. this removes the managed conta
 
 ## use existing services
 
-skip the pair if you manage your own engines. configure Falco JSON and Suricata EVE alert output to reach journald under the [recognized names](host-monitoring.md#journal-and-external-tools). A standalone eve.json file won't be read. check one known alert per source end to end. the helper manages both containers together
+skip the pair if you manage your own engines. configure Falco JSON and Suricata EVE alert output to reach journald under the [recognized names](host-monitoring.md#journal-and-external-tools). a standalone eve.json file won't be read. check one known alert per source end to end. the helper manages both containers together
 
 ## add ClamAV separately
 
