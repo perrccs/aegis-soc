@@ -1,27 +1,27 @@
-name: Bug report
-description: Something broke or behaved unexpectedly
+name: bug report
+description: something broke or looks off
 body:
   - type: markdown
     attributes:
       value: |
-        Report security issues privately using SECURITY.md. Use synthetic examples only. Remove credentials, IPs, hostnames and identifying details.
+        security issue? use SECURITY.md to report it privately. stick to fake examples here. leave out real IPs, hostnames, keys and anything that identifies you
   - type: input
     id: environment
     attributes:
-      label: ALYA version, Linux distribution and architecture
+      label: which ALYA version, Linux distro and architecture?
       placeholder: v0.10.0, Debian 13, amd64
     validations:
       required: true
   - type: textarea
     id: reproduce
     attributes:
-      label: Steps to reproduce
-      description: Include only the settings needed to reproduce this with synthetic data.
+      label: how do i get this to happen?
+      description: just the settings i need to hit the same bug with fake data pls
     validations:
       required: true
   - type: textarea
     id: result
     attributes:
-      label: What did you expect and what happened instead?
+      label: what did you expect vs what actually happened?
     validations:
       required: true

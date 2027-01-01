@@ -34,10 +34,10 @@ one weird connection and suddenly i've got 6 tabs open trying to figure out what
 
 so here's the idea. let the sensors do their jobs. keep the evidence on the box. give me a timeline i can actually read and let me decide which bits need a closer look. if the server has a quiet night i want to wake up to zero model requests
 
-you can start with just the Go binary and a browser. add a model for high-risk reviews and operator questions, connect Vigil for restricted cases and use CrowdSec with a bouncer for blocking. each of those has its own setup
+you can start with just the Go binary and a browser. wanna ask about an alert or get an automatic second opinion on high-risk stuff? add a model. need private cases? hook up Vigil. for blocking you'll want CrowdSec and a bouncer
 
 > [!IMPORTANT]
-> ALYA is experimental. verify collection, alert delivery and firewall enforcement separately before relying on it. keep the console and webhook on loopback.
+> ALYA is still experimental. pls check all 3 before you trust it on a real server. did the sensor see it? did the alert reach ALYA? did the firewall actually block it? keep the console and webhook on loopback.
 
 ![dark console with severity trends and synthetic alerts grouped by incident](./docs/alerts-dark.png)
 
@@ -195,7 +195,7 @@ run `uname -m` to check your machine. pick `amd64` for `x86_64` or `arm64` for `
 
 ```bash
 sha256sum --ignore-missing -c SHA256SUMS &&
-unzip alya-soc-v0.17.0-linux-amd64.zip &&
+unzip alya-soc-v0.17.1-linux-amd64.zip &&
 ./alya --version
 ```
 
@@ -203,7 +203,7 @@ unzip alya-soc-v0.17.0-linux-amd64.zip &&
 
 ```bash
 sha256sum --ignore-missing -c SHA256SUMS &&
-tar -xzf alya-soc-v0.17.0-linux-amd64.tar.gz &&
+tar -xzf alya-soc-v0.17.1-linux-amd64.tar.gz &&
 ./alya --version
 ```
 
@@ -558,7 +558,7 @@ a completed review takes **two or three routine requests**. you need a saved ale
 
 ## send an alert to Vigil
 
-Vigil is optional. get a test alert into the dashboard before connecting a case system. [first start and upgrades](SECURITY.md#first-start-and-upgrades) covers the local setup
+you can skip Vigil for now. i'd get one fake alert into the dashboard before messing with cases. [first start and upgrades](SECURITY.md#first-start-and-upgrades) covers the local setup
 
 use a trusted Vigil install with restricted cases enabled. demo mode refuses them. check your version against the [Vigil API we tested](https://github.com/Vigil-SOC/vigil/blob/9148923fbed6232ee4f02cf0266e8a356ac3431d/core/api/v1/cases_router.py)
 
@@ -797,7 +797,7 @@ curl -u viewer --max-time 5 --fail-with-body http://127.0.0.1:8088/-/ready
 | `/-/ready` | HTTP 200 with `ready` true, an empty `problems` array and optional `sensors` status | read the HTTP 503 response and follow the [recovery guide](RECOMMENDATIONS.md#readiness-failures). |
 | either endpoint without credentials | HTTP 401 | use a local viewer credential. |
 
-readiness looks for a completed local scan within two scan intervals or 30 seconds, whichever is longer. it checks for journal errors, an unavailable configured IP list, unexpected queue or audit changes and unresolved write failures too
+how late is too late? ALYA gives a local scan two intervals or 30 seconds, whichever's longer. it checks for journal errors, an unavailable configured IP list, unexpected queue or audit changes and unresolved write failures too
 
 empty reads and hitting the journal entry limit are separate coverage warnings. the readiness check doesn't write files, send a test alert, call your provider or check the firewall
 
