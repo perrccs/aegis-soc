@@ -12,10 +12,10 @@ import (
 func (s *Scheduler) Assist(ctx context.Context, question string, explain bool) (string, error) {
 	question = strings.TrimSpace(question)
 	if question == "" || len(question) > 1000 || s.sensitive(question) {
-		return "", errors.New("Use up to 1,000 bytes and remove any credentials.")
+		return "", errors.New("1,000 bytes max and leave any keys or passwords out")
 	}
 	if s.access != nil && s.access.Record("operator.host.check") != nil {
-		return "", errors.New("Audit unavailable. Check cancelled.")
+		return "", errors.New("couldn't write the audit log so i stopped the check")
 	}
 	q := strings.ToLower(question)
 	has := func(words ...string) bool {
@@ -36,18 +36,18 @@ func (s *Scheduler) Assist(ctx context.Context, question string, explain bool) (
 		s.monitor.mu.RLock()
 		defer s.monitor.mu.RUnlock()
 		if s.monitor.news == "" {
-			return "Waiting for the first threat feed check.", nil
+			return "still waiting on the first threat feed check", nil
 		}
 		return s.monitor.news, nil
 	}
 	if !explain && !has("check", "happening", "going on", "status", "alert", "ssh", "crowdsec", "update", "patch", "malware", "clamav", "virus", "vuln", "scan", "health", "summary", "host", "file", "sudo", "network", "process", "firewall", "runtime", "account") {
-		return "Try “check what's happening”, “security updates” or “threat news”. Shell commands are unavailable.", nil
+		return "try “check what's happening”, “security updates” or “threat news”. i can't run shell commands", nil
 	}
 	s.monitor.mu.RLock()
 	updates := s.monitor.updates
 	s.monitor.mu.RUnlock()
 	if updates == "" {
-		updates = "Waiting for the first maintenance snapshot."
+		updates = "still waiting on the first maintenance check"
 	}
 	if !explain && (q == "security updates" || q == "check for updates") {
 		return updates, nil

@@ -53,7 +53,7 @@ func TestReview(t *testing.T) {
 	if err := run("review", "2"); err != nil {
 		t.Fatal(err)
 	}
-	if err := run("pending"); err != nil || out.String() != "No pending alerts.\n" {
+	if err := run("pending"); err != nil || out.String() != "nothing pending right now\n" {
 		t.Fatal(err, out.String())
 	}
 }

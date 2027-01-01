@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -I
-"""Install ALYA and optionally provision the paired Docker sensors."""
+"""install ALYA with Falco and Suricata or just run the core"""
 import argparse
 import json
 import os
@@ -79,7 +79,7 @@ def check_layout(root=Path("/")):
 
 def install(args):
     if not (ROOT / "alya").is_file():
-        raise SystemExit("Extract a Linux release or run ./scripts/build.sh as a regular user first.")
+        raise SystemExit("can't find the binary. unpack a Linux release or run ./scripts/build.sh as a regular user first")
     if not args.core_only:
         provision(args.offline, args.interface)
     put(ROOT / "configs/alya.json", CONFIG, 0o644, preserve=True)
@@ -97,19 +97,19 @@ def install(args):
     run("systemctl", "enable", UNIT.name)
     run("systemctl", "restart", UNIT.name)
     run("systemctl", "is-active", "--quiet", UNIT.name)
-    print("ALYA started. Verify readiness, sensor logs and alert delivery in docs/sensors.md.")
+    print("ALYA started. check readiness, sensor logs and whether an alert actually gets through. see docs/sensors.md")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--core-only", action="store_true", help="skip Docker and journal group setup")
-    parser.add_argument("--offline", action="store_true", help="use preloaded images or a transferred sensor kit")
+    parser.add_argument("--offline", action="store_true", help="use the images or sensor kit you already have")
     parser.add_argument("--interface", help="authorized local capture interface")
     args = parser.parse_args()
     if args.core_only and (args.offline or args.interface):
-        parser.error("Sensor options do not apply to --core-only")
+        parser.error("--core-only skips sensors so leave out --offline and --interface")
     if os.geteuid() != 0 or not Path("/run/systemd/system").is_dir():
-        parser.error("Run as administrator on a Linux systemd host.")
+        parser.error("run this installer as root on Linux with systemd")
     os.environ.clear()
     os.environ.update(PATH="/usr/sbin:/usr/bin:/sbin:/bin", HOME="/root", LANG="C")
     os.umask(0o022)
