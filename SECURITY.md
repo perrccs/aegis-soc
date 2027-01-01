@@ -143,7 +143,11 @@ the [sensor helper](docs/sensors.md) runs separately as a Docker admin. keep the
 
 the first file sample is a baseline, even if somebody already changed a file. keep a trusted copy elsewhere. protect and back up `<queue_path>.host-state` with the queue. it contains fixed target names and fingerprints. it isn't authenticated by the audit chain. missing state on startup creates a new baseline even with `require_existing_state`. while running, losing the established file raises a readiness error
 
-host events use fixed labels, summaries, counts and a cursor digest for journal deduplication. ALYA doesn't put raw host journal messages or monitored file contents into these alerts. local process names and messages can be misleading. verify the original evidence before taking action. host findings never qualify for automatic assessments or uncapped chat
+**wait does that mean my files end up in chat?**
+
+nope. a host alert gets a fixed label, a summary and a count. for journal entries ALYA also saves a hash of the cursor so it can spot repeats. the actual file contents and raw host journal messages stay out of the alert
+
+double check the original evidence tho. a process name or a log line can be misleading. host findings never get automatic model reviews or unlimited chat
 
 ## what can chat actually run
 
@@ -153,7 +157,7 @@ there's no interactive shell. ALYA runs `/usr/bin/systemctl is-active --quiet` f
 
 **Investigate with agent** is a separate operator action on the same endpoint. it streams local observations separately from the model answer. the model can select host categories and counts, collection status, pending counts, an hourly comparison, local monitoring status, service status or cached maintenance notices. there are no model-supplied arguments. the server checks the entire selection before running it. unknown and repeated checks stop the review
 
-each review has a 35 second deadline and at most three routine model attempts. each attempt gets its own audit entry and reservation. selecting a tool also writes an audit entry. a cancelled request may already have reached the provider
+you've got 35 seconds and up to 3 routine model attempts per review. ALYA logs each tool choice and reserves and logs each attempt separately. hit stop halfway through? the provider might've already got the request
 
 the provider gets your question, excerpts of up to two earlier successful agent exchanges in that thread and the results of selected checks. ALYA doesn't automatically attach IPs, raw alerts, journal lines, headlines or other threads. your own text and previous model replies can contain sensitive information. reload to clear the tab. treat model answers as advice and verify them against local observations
 
@@ -240,7 +244,7 @@ using the [systemd unit](deploy/alya-soc.service)? it runs without Linux capabil
 
 check the response and queue too. authentication happens before ALYA validates the alert. a valid sender can send malformed JSON
 
-the owner-only `.audit` file records starts, authenticated deliveries, chat and assessment requests, and CLI review actions. entries include timestamps, fixed action labels and event IDs where applicable
+wanna know when something ran? check the owner-only `.audit` file. it logs starts, authenticated deliveries, chat and assessment requests and CLI reviews. each entry has a timestamp, a fixed action label and an event ID when there's one
 
 ALYA verifies a keyed chain when opening the service or reviewing an alert. a failed check stops that operation. preserve the evidence and investigate before restoring a verified backup
 
